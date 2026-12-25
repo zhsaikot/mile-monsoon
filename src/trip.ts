@@ -1,12 +1,12 @@
 export const clamp = (v: number, a: number, b: number) =>
   Math.min(b, Math.max(a, v))
 export const stops = [
-  'Rivergate Station',
-  'Emerald Tea Estate',
-  'Cedar Ridge',
-  'Hill Market',
-  'Bluebank River',
-  'Lantern Camp',
+  'Surma Ghat',
+  'Malnicherra Tea',
+  'Jaintapur Ridge',
+  'Jaintapur Bazar',
+  'Jaflong',
+  'Bichanakandi Camp',
 ]
 export const km = [0, 390, 660, 1120, 1470, 1770]
 export const fork = (d: number) => d > 510 && d < 1020
@@ -80,7 +80,17 @@ export function restore(raw: string) {
     !['open', 'active', 'declined', 'delivered'].includes(t.parcel) ||
     t.bag.some(
       (i: string) =>
-        !['Snack', 'Water', 'Tea', 'Coffee', 'Meal', 'Parcel'].includes(i),
+        ![
+          'Snack',
+          'Water',
+          'Tea',
+          'Coffee',
+          'Meal',
+          'Parcel',
+          'Fresh leaves',
+          'Seven-layer tea',
+          'Satkora curry',
+        ].includes(i),
     ) ||
     t.day < 1 ||
     t.time < 0 ||
@@ -136,7 +146,9 @@ export function deliver(t: Trip) {
   return true
 }
 export const rainAt = (t: Trip) =>
-  t.d > 510 && t.d < 1040 && (t.day === 1 || (t.seed + t.day) % 3 !== 0)
+  (t.mode === 'drive' ? t.d : t.pd) > 510 &&
+  (t.mode === 'drive' ? t.d : t.pd) < 1040 &&
+  (t.day === 1 || (t.seed + t.day) % 3 !== 0)
 export const obstacles: number[][] = []
 export function clear(x: number, d: number, r: number) {
   return (

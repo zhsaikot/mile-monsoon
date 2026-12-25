@@ -1,3 +1,7 @@
+import { sights, bengali } from './sylhet'
+import { cast } from './people'
+import { door } from './sound'
+import { walk, previousPose, samplePose } from './motion'
 import {
   lightweight,
   scaleResolution,
@@ -36,6 +40,12 @@ import {
   dialog,
 } from './main'
 import { write } from './save'
+let prior: ReturnType<typeof previousPose>
+let sinceMix = 0,
+  stickX = 0,
+  stickY = 0,
+  runningOnFoot = false,
+  walked = 0
 let t: Trip,
   running = false,
   paused = false,
@@ -53,10 +63,15 @@ const missions = [
   ['plan', 'Check the map with Rafi'],
   ['stock', 'Buy water from Mina'],
   ['tea', 'Sip tea at the viewpoint'],
-  ['parcel', 'Carry Nila’s parcel to Hasan'],
-  ['ridge', 'Park and get out at Hill Market'],
+  ['parcel', 'Carry Nabil’s parcel to Hasan'],
+  ['ridge', 'Park and get out at Jaintapur Bazar'],
   ['charge', 'Charge at Salim’s workshop'],
-  ['river', 'Sit for tea at Bluebank'],
+  ['river', 'Sit for tea at Jaflong'],
+  ['bridge', 'Visit Keane Bridge by the Surma'],
+  ['leaves', 'Pick fresh tea at Malnicherra'],
+  ['piyain', 'Watch the boats at Jaflong'],
+  ['seven', 'Sip seven-layer tea'],
+  ['satkora', 'Taste satkora curry at the bazar'],
   ['sleep', 'Pitch camp and sleep'],
 ]
 const names = [
@@ -64,20 +79,23 @@ const names = [
   'Mina',
   'Lali',
   'Viewpoint bench',
-  'Nila',
+  'Nabil',
   'Hasan',
   'Salim',
-  'Bluebank bench',
-  'Lantern Camp',
+  'Jaflong bench',
+  'Bichanakandi Camp',
+  ...sights.map((s) => s.label.split(' · ')[0]),
 ]
 const distance = (x: number, d: number) => Math.hypot(t.px - x, t.pd - d)
 const clock = () =>
   String(Math.floor(t.time / 60)).padStart(2, '0') +
   ':' +
   String(Math.floor(t.time % 60)).padStart(2, '0')
+const focusD = () => (t.mode === 'drive' ? t.d : t.pd)
 const zone = () =>
   km.reduce(
-    (best, d, i) => (Math.abs(t.d - d) < Math.abs(t.d - km[best]) ? i : best),
+    (best, d, i) =>
+      Math.abs(focusD() - d) < Math.abs(focusD() - km[best]) ? i : best,
     0,
   )
 function save() {
@@ -106,7 +124,7 @@ function nearest() {
 function objective() {
   if (t.condition < 40) return 'Condition low · Visit Salim'
   if (!t.fuel) return 'Out of fuel · Pause → Recover'
-  if (t.free) return 'Free Drive · Explore the valley'
+  if (t.free && t.mode === 'drive') return 'Free Drive · Explore Sylhet'
   if (t.mode === 'walk') {
     const p = places.reduce((a, b) =>
       distance(a.x, a.d) < distance(b.x, b.d) ? a : b,
@@ -117,8 +135,10 @@ function objective() {
   }
   if (t.mode === 'sit') return 'Enjoy the view'
   if (t.d < 30 && !has('plan')) return 'Park & exit · Visit Rafi on the left'
-  if (t.d > 475 && t.d < 665) return 'Left · Cedar track   /   Right · Paved'
-  if (t.d > 660 && t.d < 1000) return 'Hill Market ahead · L for low range'
+  if (t.d > 25 && t.d < 365 && !has('leaves'))
+    return 'Malnicherra Tea · ' + Math.round(390 - t.d) + ' m'
+  if (t.d > 475 && t.d < 665) return 'Left · Hill track   /   Right · Paved'
+  if (t.d > 660 && t.d < 1000) return 'Jaintapur Bazar ahead · L for low range'
   if (t.d > 1750)
     return has('sleep')
       ? 'Journey complete · Explore freely'
@@ -134,9 +154,18 @@ function objective() {
         : 'Park & explore')
   )
 }
+function portrait(id: number) {
+  const pic = document.createElement('div')
+  pic.className = 'portrait'
+  pic.style.backgroundPosition =
+    ((id % 4) * 100) / 3 + '% ' + Math.floor(id / 4) * 100 + '%'
+  return pic
+}
 function controls() {
   hud.innerHTML =
     '<div class="nav"></div><div class="cluster" id="buttons"></div><div class="meters"></div><div id="cockpit"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
+  if (t.mode !== 'drive')
+    hud.querySelector('.meters')!.before(portrait(has('blazer') ? 7 : 6))
   const add = (
     name: Parameters<typeof icon>[0],
     label: string,
@@ -154,29 +183,75 @@ function controls() {
   add('Pause', 'Pause', pause)
   const prompt = button('', interact, 'prompt', hud)
   prompt.id = 'prompt'
-  for (const [id, n] of [
-    ['left', 'ChevronLeft'],
-    ['right', 'ChevronRight'],
-    ['back', 'ArrowDown'],
-    ['forward', 'ArrowUp'],
-  ] as const) {
-    const b = button(
-      icon(n),
-      () => {},
+  if (t.mode === 'walk') {
+    const pad = button('<span></span>', () => {}, 'stick', $('left'))
+    pad.setAttribute('aria-label', 'Walk')
+    const move = (e: PointerEvent) => {
+      if (!pad.hasPointerCapture(e.pointerId)) return
+      const b = pad.getBoundingClientRect(),
+        x = (e.clientX - b.x - b.width / 2) / (b.width * 0.34),
+        y = (e.clientY - b.y - b.height / 2) / (b.height * 0.34)
+      const n = Math.max(1, Math.hypot(x, y))
+      stickX = x / n
+      stickY = -y / n
+      ;(pad.firstChild as HTMLElement).style.transform =
+        'translate(' +
+        stickX * b.width * 0.34 +
+        'px,' +
+        -stickY * b.height * 0.34 +
+        'px)'
+    }
+    pad.onpointerdown = (e) => {
+      pad.setPointerCapture(e.pointerId)
+      move(e)
+    }
+    pad.onpointermove = move
+    pad.onlostpointercapture = () => {
+      stickX = stickY = 0
+      ;(pad.firstChild as HTMLElement).style.transform = ''
+    }
+    const run = button(
+      'Run',
+      () => {
+        runningOnFoot = !runningOnFoot
+        run.classList.toggle('held', runningOnFoot)
+      },
       '',
-      $(id === 'left' || id === 'right' ? 'left' : 'right'),
+      $('right'),
     )
-    b.setAttribute('aria-label', id)
-    b.onpointerdown = (e) => {
-      b.setPointerCapture(e.pointerId)
-      held.add(id)
-      b.classList.add('held')
-    }
-    b.onlostpointercapture = () => {
-      held.delete(id)
-      b.classList.remove('held')
-    }
+    button(
+      '↻',
+      () => {
+        t.pa += Math.PI
+      },
+      '',
+      $('right'),
+    ).title = 'Turn view around'
   }
+  if (t.mode === 'drive')
+    for (const [id, n] of [
+      ['left', 'ChevronLeft'],
+      ['right', 'ChevronRight'],
+      ['back', 'ArrowDown'],
+      ['forward', 'ArrowUp'],
+    ] as const) {
+      const b = button(
+        icon(n),
+        () => {},
+        '',
+        $(id === 'left' || id === 'right' ? 'left' : 'right'),
+      )
+      b.setAttribute('aria-label', id)
+      b.onpointerdown = (e) => {
+        b.setPointerCapture(e.pointerId)
+        held.add(id)
+        b.classList.add('held')
+      }
+      b.onlostpointercapture = () => {
+        held.delete(id)
+        b.classList.remove('held')
+      }
+    }
   if (t.mode === 'drive') {
     const hand = button('P', () => {}, '', $('right'))
     hand.title = 'Hold to brake'
@@ -278,6 +353,8 @@ function update() {
 function stop() {
   paused = true
   held.clear()
+  stickX = stickY = 0
+  runningOnFoot = false
   auto = false
   mix()
   save()
@@ -286,7 +363,11 @@ function resume() {
   menu.innerHTML = ''
   paused = false
   last = performance.now()
+  prior = previousPose(t)
+  carry = 0
   held.clear()
+  stickX = stickY = 0
+  runningOnFoot = false
   controls()
   save()
 }
@@ -301,6 +382,20 @@ function panel(
 }
 function pause() {
   panel('Paused', stops[zone()] + ' · Day ' + t.day + ' · ' + clock())
+  const row = document.createElement('div')
+  row.className = 'row outfit'
+  row.append(portrait(has('blazer') ? 7 : 6))
+  $('choices').append(row)
+  button(
+    has('blazer') ? 'Wear mint T-shirt' : 'Wear pinstripe blazer',
+    () => {
+      if (has('blazer')) t.flags = t.flags.filter((f) => f !== 'blazer')
+      else mark('blazer')
+      pause()
+    },
+    '',
+    row,
+  )
   button('Resume', resume, 'primary')
   button('Map & route', map)
   button('Journey diary', diary)
@@ -323,10 +418,14 @@ function pause() {
 function map() {
   panel(
     t.phone ? 'Route map' : 'Paper map',
-    '1.8 km northbound · Estimated range ' +
+    'Sylhet, Bangladesh · Fictional route\n1.8 km northbound · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
-      ' km\nCedar Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain.',
+      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain.',
   )
+  const strip = document.createElement('div')
+  strip.className = 'sylhet'
+  strip.textContent = bengali.join('  •  ')
+  $('choices').append(strip)
   const c = document.createElement('canvas')
   c.id = 'map'
   c.width = 760
@@ -352,7 +451,7 @@ function map() {
   })
   g.fillStyle = '#e45111'
   g.beginPath()
-  g.arc(X(t.x), Y(t.d), 14, 0, 7)
+  g.arc(X(t.mode === 'drive' ? t.x : t.px), Y(focusD()), 14, 0, 7)
   g.fill()
   button('Back to the valley', resume, 'primary')
 }
@@ -425,13 +524,23 @@ function bag() {
       '%',
   )
   t.bag.forEach((s, i) =>
-    button(s === 'Parcel' ? 'Parcel · for Hasan' : 'Use ' + s, () => {
-      if (s === 'Parcel') return
-      t.bag.splice(i, 1)
-      if (s === 'Snack' || s === 'Meal') t.food = Math.min(100, t.food + 48)
-      else t.water = Math.min(100, t.water + 44)
-      bag()
-    }),
+    button(
+      s === 'Fresh leaves'
+        ? 'Fresh leaves · for Lali'
+        : s === 'Parcel'
+          ? 'Parcel · for Hasan'
+          : 'Use ' + s,
+      () => {
+        if (s === 'Parcel' || s === 'Fresh leaves') return
+        if (s === 'Seven-layer tea') mark('seven')
+        if (s === 'Satkora curry') mark('satkora')
+        t.bag.splice(i, 1)
+        if (s === 'Snack' || s === 'Meal' || s === 'Satkora curry')
+          t.food = Math.min(100, t.food + 48)
+        else t.water = Math.min(100, t.water + 44)
+        bag()
+      },
+    ),
   )
   if (t.mode === 'drive') {
     button(t.charging ? 'Disconnect phone' : 'Plug phone into car', () => {
@@ -446,24 +555,48 @@ function bag() {
   button('Done', resume, 'primary')
 }
 function meet(i: number) {
+  if (i >= 9) {
+    const site = sights[i - 9]
+    panel(site.label.split(' · ')[0], site.story, resume, 'Sylhet · Bangladesh')
+    const local = document.createElement('div')
+    local.className = 'sylhet'
+    local.textContent = site.label.split(' · ')[1]
+    $('choices').querySelector('h2')!.after(local)
+    if (!has(site.flag))
+      button(
+        site.action,
+        () => {
+          if (site.flag === 'leaves' && !pay(t, 0, 'Fresh leaves'))
+            return toast('Free one slot first')
+          t.notes.push(site.label + ' — ' + site.story.split('.')[0] + '.')
+          mark(site.flag)
+          resume()
+        },
+        'primary',
+      )
+    button('Take photo', photo)
+    button('Leave', resume)
+    return
+  }
+
   const hub = [0, 0, 1, 1, 1, 3, 3, 4, 5][i]
   mark('visit' + hub)
   if (hub === 3) mark('ridge')
   const messages = [
-    'Morning ferry’s just gone. Trace the road north on my map. You’ll smell the tea before you see the café.',
+    'Welcome to Sylhet! Follow the Surma north past my shop to see Keane Bridge and Ali Amjad’s clock. Malnicherra is the first tea stop.',
     'Water for the climb? Take a snack too. My brother runs the workshop up at the market.',
-    'These leaves came from the top row. Take your cup to the bench just north of here.',
+    'Try seven-layer tea, a specialty of the Sylhet region. You can also pick a bud and two leaves near the garden sign past the bench. Bring them to me for a free brew.',
     'Sit for a moment and watch the mist roll through the tea.',
     t.parcel === 'delivered'
       ? 'Hasan sent his thanks!'
       : t.parcel === 'active'
-        ? 'Hasan has a yellow stall on the left at Hill Market.'
-        : 'Would you take this packet of tea to Hasan at Hill Market? He’ll pay you 350.',
+        ? 'Hasan has a yellow stall on the left at Jaintapur Bazar.'
+        : 'Would you take this packet of tea to Hasan at Jaintapur Bazar? He’ll pay you 350.',
     t.parcel === 'delivered'
       ? 'The tea smells like home. Stay for lunch?'
-      : 'Come in out of the weather. The rice is still warm.',
+      : 'Try the local beef curry with satkora. The citrus rind gives it a sharp, fragrant bite.',
     'Leave your phone at the outlet. I’ll take a look at the suspension.',
-    'The water is slow here. A good place to put the kettle on.',
+    'Welcome to Jaflong. Follow the stones south to the Piyain sign, or brew tea and watch the boats from here.',
     t.tent
       ? 'The lantern is lit. Rest as long as you like.'
       : 'A level clearing above the river. Your kit includes a tent and a chair.',
@@ -475,6 +608,7 @@ function meet(i: number) {
     resume,
     t.money + ' credits · ' + t.bag.length + '/8 slots',
   )
+  if (cast[i] >= 0) $('choices').querySelector('h2')!.before(portrait(cast[i]))
   const action = (label: string, fn: () => void) => button(label, fn, 'primary')
   function buy(item: string, cost: number) {
     button(item + ' · ' + cost, () => {
@@ -493,11 +627,19 @@ function meet(i: number) {
       map()
     })
   if (i === 1 || i === 5) {
+    if (i === 5) buy('Satkora curry', 145)
     buy('Water', 30)
     buy(i === 1 ? 'Snack' : 'Meal', i === 1 ? 55 : 115)
     buy('Fuel', 220)
   }
   if (i === 2) {
+    if (t.bag.includes('Fresh leaves'))
+      action('Brew fresh leaves · Free', () => {
+        t.bag[t.bag.indexOf('Fresh leaves')] = 'Tea'
+        resume()
+        toast('Tea brewed · Find the viewpoint bench')
+      })
+    buy('Seven-layer tea', 80)
     buy('Tea', 40)
     buy('Coffee', 65)
     button('Ask about the ridge', () =>
@@ -551,7 +693,7 @@ function meet(i: number) {
           t.mode = 'walk'
           mark('sleep')
           resume()
-          toast('Day ' + t.day + ' · Saved at Lantern Camp')
+          toast('Day ' + t.day + ' · Saved at Bichanakandi Camp')
         })
     }
     if (i !== 8 || t.tent) {
@@ -563,10 +705,15 @@ function meet(i: number) {
           resume()
         })
       else {
-        const cup = t.bag.findIndex((s) => ['Tea', 'Coffee'].includes(s))
+        const cup = t.bag.findIndex((s) =>
+          ['Tea', 'Coffee', 'Seven-layer tea'].includes(s),
+        )
         if (cup >= 0 || i !== 3)
           action(cup >= 0 ? 'Sip ' + t.bag[cup] : 'Brew & sip camp tea', () => {
-            if (cup >= 0) t.bag.splice(cup, 1)
+            if (cup >= 0) {
+              if (t.bag[cup] === 'Seven-layer tea') mark('seven')
+              t.bag.splice(cup, 1)
+            }
             t.water = 100
             t.time = Math.min(1439, t.time + 14)
             mark(i === 3 ? 'tea' : i === 7 ? 'river' : 'brew')
@@ -594,6 +741,7 @@ function interact() {
       t.pd = d
       t.pa = t.a
       t.mode = 'walk'
+      door(opt.fx)
       t.v = 0
       yaw = pitch = 0
       const k = zone()
@@ -602,12 +750,18 @@ function interact() {
         if (k === 3) mark('ridge')
       }
       resume()
+      toast(
+        matchMedia('(pointer: coarse)').matches
+          ? 'Joystick to walk · Drag to look · ↻ to turn'
+          : 'Drag to orbit · V to face camera · Shift to run',
+      )
       return
     }
     return toast('Move to an open spot')
   }
   const n = nearest()
   if (n === -2) {
+    door(opt.fx)
     t.mode = 'drive'
     yaw = pitch = 0
     resume()
@@ -640,6 +794,14 @@ function bind() {
       return
     }
     if (paused || e.repeat) return
+    if (e.key === 'Shift') {
+      held.add('sprint')
+      return
+    }
+    if (t.mode !== 'drive' && e.key.toLowerCase() === 'v') {
+      t.pa += Math.PI
+      return
+    }
     const k = key(e)
     if (!k) return
     e.preventDefault()
@@ -656,7 +818,7 @@ function bind() {
       toast(t.lights ? 'Lights on' : 'Lights off')
     }
   }
-  window.onkeyup = (e) => held.delete(key(e))
+  window.onkeyup = (e) => held.delete(e.key === 'Shift' ? 'sprint' : key(e))
   window.onblur = window.onorientationchange = () => {
     if (running && !paused) pause()
   }
@@ -664,15 +826,21 @@ function bind() {
     if (document.hidden && running && !paused) pause()
   }
   const c = canvas()
+  let lastX = 0,
+    lastY = 0
   c.onpointerdown = (e) => {
+    lastX = e.clientX
+    lastY = e.clientY
     if (!paused) c.setPointerCapture(e.pointerId)
   }
   c.onpointermove = (e) => {
     if (paused || !c.hasPointerCapture(e.pointerId)) return
-    const dx = e.movementX * 0.00005 * opt.sensitivity
+    const dx = (e.clientX - lastX) * 0.000065 * opt.sensitivity
     if (t.mode === 'drive') yaw += dx
     else t.pa += dx
-    pitch = clamp(pitch - e.movementY * 0.003, -0.52, 0.55)
+    pitch = clamp(pitch - (e.clientY - lastY) * 0.003, -0.52, 0.48)
+    lastX = e.clientX
+    lastY = e.clientY
   }
   c.onlostpointercapture = () => {
     if (t.mode === 'drive') yaw = pitch = 0
@@ -698,21 +866,12 @@ function tick() {
     turn = value('right') - value('left')
   step(t, throttle, turn, held.has('brake'))
   if (t.mode !== 'walk') return
-  const c = Math.cos(t.pa),
-    s = Math.sin(t.pa),
-    x = t.px + (c * turn + s * throttle) * 0.073,
-    d = t.pd + (c * throttle - s * turn) * 0.073
-  const dx = x - t.x,
-    dd = d - t.d
-  if (t.tent && Math.hypot(x - places[8].x + 2, d - 1774) < 2.25) return
-  if (
-    clear(x, d, 0.27) &&
-    (Math.abs(dx * Math.cos(t.a) - dd * Math.sin(t.a)) > 1.32 ||
-      Math.abs(dx * Math.sin(t.a) + dd * Math.cos(t.a)) > 2.55)
-  ) {
-    t.px = x
-    t.pd = d
-  }
+  walked += walk(
+    t,
+    turn + stickX,
+    throttle + stickY,
+    runningOnFoot || held.has('sprint'),
+  )
 }
 let samples: number[] = []
 function loop(now: number) {
@@ -727,16 +886,36 @@ function loop(now: number) {
     else if (p95 < 24) scaleResolution(1)
     samples = []
   }
-  carry += Math.min(0.15, (now - last) / 1000)
+  const dt = clamp((now - last) / 1000, 0, 0.15)
+  carry += dt
   last = now
   while (carry >= 1 / 60) {
     carry -= 1 / 60
+    prior = previousPose(t)
     tick()
   }
-  render(t, cam, yaw, pitch, held.has('brake') || held.has('back'))
-  if (frame++ % 4 === 0) {
+  render(
+    samplePose(t, prior, carry * 60),
+    cam,
+    yaw,
+    pitch,
+    held.has('brake') || held.has('back'),
+    false,
+    dt,
+  )
+  sinceMix += dt
+  if (frame++ % 3 === 0) {
     update()
-    mix(t.mode === 'drive' ? Math.abs(t.v) : -1, rainAt(t))
+    mix(
+      t.mode === 'drive' ? Math.abs(t.v) : -1,
+      rainAt(t),
+      ['Mud', 'Grass', 'Gravel'].includes(surface(t.x, t.d, rainAt(t))),
+      walked / Math.max(0.001, sinceMix),
+      [0, 1470].some((d) => Math.abs(focusD() - d) < 36),
+      held.has('forward') || auto,
+      t.low,
+    )
+    walked = sinceMix = 0
   }
   if (now - saveAt > 8000) {
     saveAt = now

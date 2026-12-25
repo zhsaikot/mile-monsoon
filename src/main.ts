@@ -1,3 +1,4 @@
+import { enableSound, updateSound } from './sound'
 import './style.css'
 import {
   createElement,
@@ -54,6 +55,7 @@ export const opt = {
   quality: 'Medium',
   sound: false,
   engine: 45,
+  fx: 55,
   nature: 55,
   motion: false,
   scale: 100,
@@ -75,26 +77,39 @@ export const opt = {
 try {
   Object.assign(opt, JSON.parse(localStorage.options || '{}'))
 } catch {}
-const loops = [0, 1, 2].map((i) => {
-  const a = new Audio(['./0.mp3', './1.mp3', './2.mp3'][i])
-  a.loop = true
-  a.preservesPitch = false
-  return a
-})
-export function mix(speed = -1, rain = false) {
-  loops[0].playbackRate = 0.8 + Math.abs(speed) * 0.043
-  loops[0].volume = speed < 0 ? 0 : opt.engine / 120
-  loops[1].volume = opt.nature / (rain ? 500 : 120)
-  loops[2].volume = rain ? opt.nature / 110 : 0
+export function mix(
+  speed = -1,
+  rain = false,
+  rough = false,
+  walking = 0,
+  river = false,
+  gas = false,
+  low = false,
+) {
+  updateSound(
+    opt.engine,
+    opt.nature,
+    opt.fx,
+    speed,
+    rain,
+    rough,
+    walking,
+    river,
+    gas,
+    low,
+  )
 }
 function commit() {
   try {
     localStorage.options = JSON.stringify(opt)
   } catch {}
   document.documentElement.style.fontSize = opt.scale + '%'
-  loops.forEach((a) => (opt.sound ? a.play().catch(() => {}) : a.pause()))
+  enableSound(opt.sound)
 }
 mix()
+document.addEventListener('pointerdown', () => {
+  if (opt.sound) enableSound(true)
+})
 commit()
 let timer: number
 export function toast(s: string) {
@@ -145,6 +160,7 @@ export function settings(back: () => void) {
   const entries: any = {
     sound: 'Sound',
     engine: 'Engine',
+    fx: 'Tires, doors & footsteps',
     nature: 'Ambience',
     quality: 'Graphics',
     motion: 'Reduced motion',
@@ -271,8 +287,8 @@ export async function home() {
  <svg class="badge" viewBox="0 0 120 44" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.6"><path d="M1 39h16L44 9l13 14L76 4l29 35h14M34 21l10-3 6 5 5-2M40 40L63 18l7 4 6-7 8 6 6 1M22 42h78M64 39l11-12 11 12"/><circle cx="32" cy="10" r="6" fill="currentColor" stroke="none"/></svg>
  <h1><div>Mile <span>&amp;</span></div><div>Monsoon</div></h1>
  <div class="sub">THE OVERLAND DIARIES</div><div class="actions" id="actions"></div></div>
- <div class="tools" id="tools"></div><div class="foot">V 1.0 <i></i> CHAPTER 01 &nbsp; / &nbsp; RIVER TO RIDGE</div>
- <div class="location"><div><strong>Rivergate Station</strong>24°53′ N &nbsp; 91°52′ E</div><svg viewBox="0 0 60 60" fill="none" stroke="currentColor"><circle cx="30" cy="32" r="21" stroke-dasharray="1 3"/><circle cx="30" cy="32" r="18"/><path d="M30 9l4 20 18 3-18 3-4 20-4-20-18-3 18-3Z"/><path fill="currentColor" d="M30 9l4 20-4 3-4-3Z"/><text x="30" y="7" text-anchor="middle" font-size="8" fill="currentColor" stroke="none">N</text></svg></div></main>`
+ <div class="tools" id="tools"></div><div class="foot">V 1.0 <i></i> SYLHET &nbsp; / &nbsp; BANGLADESH</div>
+ <div class="location"><div><strong>Sylhet · সুরমা নদী</strong>24°53′ N &nbsp; 91°52′ E</div><svg viewBox="0 0 60 60" fill="none" stroke="currentColor"><circle cx="30" cy="32" r="21" stroke-dasharray="1 3"/><circle cx="30" cy="32" r="18"/><path d="M30 9l4 20 18 3-18 3-4 20-4-20-18-3 18-3Z"/><path fill="currentColor" d="M30 9l4 20-4 3-4-3Z"/><text x="30" y="7" text-anchor="middle" font-size="8" fill="currentColor" stroke="none">N</text></svg></div></main>`
   const act = (
     n: keyof typeof icons,
     title: string,

@@ -11,6 +11,10 @@ try {
     hasTouch: true,
   })
   const errors = []
+  p.setDefaultTimeout(7000)
+  p.on('console', (m) => {
+    if (m.text().includes('Sound unavailable')) errors.push(m.text())
+  })
   p.on('requestfailed', (r) => console.log('failed', r.url(), r.failure()))
   p.on('pageerror', (e) => errors.push(String(e)))
   p.on('console', (m) => {
@@ -24,6 +28,7 @@ try {
   await p.context().setOffline(true)
   await p.reload()
   const click = async (s) => p.getByText(s, { exact: true }).first().click()
+  await p.getByTitle('Enable sound').click()
   await click('New Journey')
 
   await p.waitForSelector('#prompt')
@@ -56,7 +61,14 @@ try {
     )
   }
   async function loadAt(i, x, d) {
-    Object.assign(trip, { mode: 'walk', px: x + road(d), pd: d, d, x: road(d) })
+    Object.assign(trip, {
+      mode: 'walk',
+      pa: 0,
+      px: x + road(d),
+      pd: d,
+      d,
+      x: road(d),
+    })
     await p.evaluate(
       async (t) =>
         new Promise((resolve) => {
@@ -114,6 +126,53 @@ try {
   await click('Continue')
   await p.waitForSelector('text=Day 2')
   assert.equal((await current()).money, 2755)
+  trip = await current()
+  await loadAt(9, -10, 12)
+  await click('Sketch the bridge')
+  trip = await current()
+  assert.ok(trip.flags.includes('bridge'))
+  await loadAt(10, -12, 402)
+  await click('Pick two leaves and a bud')
+  trip = await current()
+  await loadAt(2, -5, 389)
+  await click('Brew fresh leaves · Free')
+  trip = await current()
+  assert.ok(trip.bag.includes('Tea'))
+  await loadAt(2, -5, 389)
+  await click('Seven-layer tea · 80')
+  trip = await current()
+  await loadAt(5, -5, 1120)
+  await click('Satkora curry · 145')
+  await p.keyboard.press('Escape')
+  await click('Wear pinstripe blazer')
+  await click('Backpack & vehicle')
+  await click('Use Seven-layer tea')
+  await click('Use Satkora curry')
+  await click('Done')
+  trip = await current()
+  assert.ok(trip.flags.includes('satkora') && trip.flags.includes('blazer'))
+  await loadAt(11, road(1470) - road(1461) - 11, 1461)
+  await click('Record a river memory')
+  trip = await current()
+  assert.ok(trip.flags.includes('piyain') && trip.flags.includes('seven'))
+  const pad = await p.locator('.stick').boundingBox()
+  assert.ok(pad)
+  const cdp = await p.context().newCDPSession(p)
+  const touch = (type, touchPoints) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await p.getByText('Run', { exact: true }).tap()
+  await touch('touchStart', [
+    { x: pad.x + pad.width / 2, y: pad.y + pad.height * 0.85 },
+  ])
+  await p.waitForTimeout(530)
+  await touch('touchEnd', [])
+  await p.keyboard.press('v')
+  await p.keyboard.press('Escape')
+  const moved = await current()
+  console.log('Joystick movement', moved.pd - trip.pd, trip.pa, moved.pa)
+  assert.ok(moved.pd < trip.pd - 1.6)
+  assert.ok(Math.abs(moved.pa - trip.pa - Math.PI) < 0.001)
+  await click('Resume')
   const frames = await p.evaluate(async () => {
     const f = []
     let last = performance.now()

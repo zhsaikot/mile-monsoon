@@ -103,6 +103,11 @@ export function overhead(
   places.forEach((p, i) => {
     if (Math.abs(p.d - d) > far) return
     const side = Math.sign(p.x - road(p.d))
+    if (i >= 9) {
+      oval('#ffcf65', p.x, -p.d, 0.36)
+      label(p.label.split(' · ')[0], p.x, p.d)
+      return
+    }
     if ([3, 7, 8].includes(i)) {
       rect('#744127', p.x - 0.38, -p.d - 1.2, 0.76, 2.4)
       if (i === 8 && t.tent) {
@@ -146,8 +151,14 @@ export function overhead(
   oval('#20201e', 0, 2, 0.57, 0.3)
   c.restore()
   if (!drive) {
-    oval('#162825', x, -d, 0.56)
-    oval('#ffd077', x, -d, 0.42)
+    c.save()
+    c.translate(x, -d)
+    c.rotate(-a)
+    oval('#18222185', 0.07, 0.17, 0.59, 0.4)
+    oval(t.flags.includes('blazer') ? '#353941' : '#79cbb6', 0, 0, 0.48, 0.23)
+    oval('#a1724b', 0, 0, 0.21)
+    oval('#181919', 0, 0.03, 0.195)
+    c.restore()
   }
   c.restore()
   if (t.time > 1100) rect('#13204766', 0, 0, w, h)

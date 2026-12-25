@@ -1,3 +1,10 @@
+import { scenery, sights } from './sylhet'
+let local: ReturnType<typeof scenery>
+import { people } from './people'
+let animate: ReturnType<typeof people>
+import { Follow } from './motion'
+const follow = new Follow()
+let lastMode = ''
 import { buildRover } from './rover'
 import { surfaces, texture, grove, texturesReady, atmosphere } from './valley'
 let optics: ReturnType<typeof atmosphere>
@@ -26,16 +33,17 @@ export const places = [
   ['Mina · Fuel & supplies', 7, 8],
   ['Lali · Tea house', -7, 389],
   ['Viewpoint bench', -9, 398],
-  ['Nila · Post runner', 7, 395],
-  ['Hasan · Hill Market', -7, 1120],
+  ['Nabil · Post runner', 7, 395],
+  ['Hasan · Jaintapur Bazar', -7, 1120],
   ['Salim · Workshop', 7, 1126],
-  ['Bluebank bench', -9, 1470],
-  ['Lantern Camp', -7, 1770],
+  ['Jaflong bench', -9, 1470],
+  ['Bichanakandi Camp', -7, 1770],
 ].map(([label, x, d]) => ({
   label: String(label),
   x: road(+d) + Number(x),
   d: +d,
 }))
+places.push(...sights)
 const chunks: { start: number; end: number; parts: T.Object3D[] }[] = []
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(61, 1, 0.06, 570)
@@ -375,7 +383,7 @@ function landscape() {
   }
 }
 function hubs() {
-  for (const [i, { x, d, label }] of places.entries()) {
+  for (const [i, { x, d, label }] of places.slice(0, 9).entries()) {
     const y = height(d),
       s = Math.sign(x - road(d)),
       g = new T.Group()
@@ -385,7 +393,7 @@ function hubs() {
       for (const z of [-0.9, 0.9]) box(g, wood, 0, 0.24, z, 0.47, 0.55, 0.14)
       for (const xx of [-0.24, 0, 0.24])
         box(g, 0xa46832, xx, 0.57, 0, 0.21, 0.1, 2.38)
-      box(g, wood, -0.32, 0.92, 0, 0.08, 0.48, 2.38)
+      box(g, wood, 0.32, 0.92, 0, 0.08, 0.48, 2.38)
       obstacles.push([x, d, 0.38, 1.2])
       if (i === 8) {
         scene.add(kit)
@@ -465,25 +473,6 @@ function hubs() {
           0.16,
           0.15,
         )
-      const skin = 0x985932
-      for (const a of [-1, 1]) {
-        box(g, dark, 0.14 * a, 0.36, 0, 0.21, 0.74, 0.27)
-        box(g, skin, 0.33 * a, 1, 0, 0.14, 0.64, 0.16)
-      }
-      box(
-        g,
-        [cream, red, 0xff9c12, 0, 0x298789, 0x913732, 0x324965][i],
-        0,
-        1,
-        0,
-        0.57,
-        0.76,
-        0.37,
-      )
-      shape(g, round, skin, 0, 1.58, 0, 0.253, 0.305, 0.235)
-      shape(g, round, dark, 0, 1.77, 0, 0.28, 0.18, 0.26)
-      for (const a of [-1, 1])
-        box(g, dark, a * 0.092, 1.6, 0.211, 0.043, 0.04, 0.035)
       obstacles.push([x, d, 0.34, 0.32])
     }
     sign(g, label.split(' · ')[0], 0, 2.11, 0.6, 1.15, 0.29, '#133b32')
@@ -495,7 +484,7 @@ function hubs() {
   }
   sign(
     scene,
-    '↖ CEDAR  •  MUD     |     PAVED ↗',
+    '↖ RIDGE  •  MUD     |     PAVED ↗',
     road(526) + 0.5,
     height(526) + 4,
     -526,
@@ -509,7 +498,7 @@ const v = new T.Vector3(),
   aim = new T.Vector3(),
   target = new T.Vector3(),
   look = new T.Vector3()
-export function setup() {
+export async function setup() {
   if (renderer || lightweight) return texturesReady()
   const element = document.createElement('canvas')
   const context = location.search.includes('lite')
@@ -527,7 +516,7 @@ export function setup() {
   if (!context || (software && !location.search.includes('3d'))) {
     lightweight = true
     document.querySelector('#world')!.replaceChildren(lite)
-    places.forEach(({ x, d }, i) => {
+    places.slice(0, 9).forEach(({ x, d }, i) => {
       const s = Math.sign(x - road(d))
       if ([3, 7, 8].includes(i)) obstacles.push([x, d, 0.38, 1.2])
       else
@@ -546,6 +535,7 @@ export function setup() {
     preserveDrawingBuffer: true,
   })
   document.querySelector('#world')!.append(renderer.domElement)
+  await document.fonts.load('700 20px Sylhet', 'সিলেট').catch(() => {})
   maps = surfaces()
   optics = atmosphere(scene, camera)
   dawn = texture('./dawn.webp')
@@ -605,6 +595,8 @@ export function setup() {
   scene.add(rain)
   landscape()
   hubs()
+  animate = people(scene, places)
+  local = scenery(scene)
   vehicle()
   return texturesReady()
 }
@@ -622,9 +614,12 @@ export function render(
   pitch: number,
   braking: boolean,
   snap = false,
+  dt = 1 / 60,
 ) {
   if (lightweight) return overhead(t, places, cam, yaw, braking)
+  animate(t, dt)
   const focus = t.mode === 'drive' ? t.d : t.pd
+  local(focus, t.time)
   const range =
     opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
   for (const { start, end, parts } of chunks)
@@ -678,7 +673,11 @@ export function render(
   }
   rain.visible = wet
   kit.visible = t.tent
-  sun.target.position.set(t.x, height(t.d), -t.d)
+  sun.target.position.set(
+    t.mode === 'drive' ? t.x : t.px,
+    height(focus),
+    -focus,
+  )
   sun.position.copy(sun.target.position).add(v.set(15, 23, -51))
   const a = t.a,
     s = Math.sin(a),
@@ -692,12 +691,14 @@ export function render(
     Math.abs(t.x - base(t.d)) < 4 &&
     Math.abs(t.x - road(t.d)) > 5 &&
     !opt.motion
-      ? Math.sin(t.distance * 3) * 0.034
+      ? Math.sin(t.distance * 1.15) * 0.007
       : 0
-  body.position.y += (bump - body.position.y) * 0.24
+  const spring = snap || opt.motion ? 1 : -Math.expm1(-dt * 10)
+  body.position.y += (bump - body.position.y) * spring
   body.rotation.x +=
-    (slope * c + (braking && t.v > 1 ? -0.035 : 0) - body.rotation.x) * 0.29
-  body.rotation.z = -s * slope + t.steer * t.v * 0.002
+    (slope * c + (braking && t.v > 1 ? -0.035 : 0) - body.rotation.x) * spring
+  body.rotation.z +=
+    (-s * slope + t.steer * t.v * 0.001 - body.rotation.z) * spring
   wheels.forEach((g, i) => {
     const d = t.d - s * g.position.x - c * g.position.z
     g.position.y = height(d) + 0.517 - y + bump * (i % 2 ? 1 : -1)
@@ -712,7 +713,10 @@ export function render(
   )
   lamps.forEach((l) => (l.intensity = t.lights || night ? 180 : 0))
   wipers.forEach(
-    (w) => (w.visible = cam !== 1, w.rotation.z = wet ? 0.85 + 0.8 * Math.sin(frame * 0.13) : 0),
+    (w) => (
+      (w.visible = cam !== 1),
+      (w.rotation.z = wet ? 0.85 + 0.8 * Math.sin(frame * 0.13) : 0)
+    ),
   )
   const drive = t.mode === 'drive',
     angle =
@@ -725,26 +729,39 @@ export function render(
     dz = -Math.cos(angle)
   body.visible = !drive || cam === 0 || (cam === 1 && Math.abs(yaw) < 0.65)
   wheels.forEach((w) => (w.visible = body.visible))
-  if (drive && cam === 0) {
-    let r = 8.3 + Math.max(0, 1 - camera.aspect) * 5
-    while (r > 2 && !clear(t.x - dx * r, t.d + dz * r, 0.25)) r -= 0.35
-    target.set(t.x - dx * r, y + 3.37 - pitch * 3, -t.d - dz * r)
-    look.set(t.x + dx * 5, y + 1.53 + pitch * 3, -t.d + dz * 5)
+  const state = t.mode + (drive ? cam : '')
+  if (!drive || cam === 0) {
+    const seat =
+      t.mode === 'sit'
+        ? [places[3], places[7], places[8]].find(
+            (p) => Math.hypot(p.x - t.px, p.d - t.pd) < 4,
+          )
+        : undefined
+    const target = seat ? { ...t, px: seat.x, pd: seat.d } : t
+    const arm = follow.update(
+      target,
+      angle,
+      pitch,
+      drive ? 8.3 + Math.max(0, 1 - camera.aspect) * 5 : 4.1,
+      dt,
+      snap || lastMode !== state || opt.motion,
+    )
+    camera.position.set(arm.x, arm.y, -arm.d)
+    aim.set(
+      drive ? t.x : target.px,
+      arm.aimY + (drive ? 0.88 : 0),
+      drive ? -t.d : -target.pd,
+    )
   } else {
     const off = cam === 1 ? 1.31 : 0.36
-    if (drive)
-      target.set(
-        t.x + s * off,
-        y + (cam === 1 ? 1.798 + slope * c * off : 1.89),
-        -t.d - c * off,
-      )
-    else
-      target.set(t.px, height(t.pd) + (t.mode === 'sit' ? 1.14 : 1.69), -t.pd)
-    look.copy(target).add(v.set(dx, pitch - 0.06 + (drive ? slope * c : 0), dz))
+    camera.position.set(
+      t.x + s * off,
+      y + (cam === 1 ? 1.798 + slope * c * off : 1.89),
+      -t.d - c * off,
+    )
+    aim.copy(camera.position).add(v.set(dx, pitch - 0.06 + slope * c, dz))
   }
-  const f = snap || opt.motion ? 1 : drive && cam === 0 ? 0.16 : 0.45
-  camera.position.lerp(target, f)
-  aim.lerp(look, f)
+  lastMode = state
   camera.lookAt(aim)
   sky.position.copy(camera.position)
   rain.position.copy(camera.position)

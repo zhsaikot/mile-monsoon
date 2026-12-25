@@ -607,3 +607,65 @@ h1 span {
     transform: rotate(-72deg);
   }
 }
+.touch .stick {
+  width: clamp(92px, 24vw, 125px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #12292580;
+  box-shadow: inset 0 0 0 9px #0001;
+  transform: none;
+}
+.stick span {
+  width: 41%;
+  height: 41%;
+  border-radius: 50%;
+  background: #ffe4abcf;
+  border: 2px solid #fff2ce;
+  pointer-events: none;
+}
+@font-face {
+  font-family: Sylhet;
+  src: url('./bn.woff') format('woff');
+  font-weight: 700;
+}
+.location strong {
+  font-family: Manrope, Sylhet, sans-serif;
+}
+.portrait {
+  background-image: url(/people.webp);
+  background-size: 400% 200%;
+  width: 92px;
+  height: 92px;
+  flex-shrink: 0;
+  border: 2px solid #edbd76;
+  border-radius: 50%;
+  box-shadow: 0 3px 10px #10171266;
+}
+#hud > .portrait {
+  position: absolute;
+  bottom: calc(4vh + 62px);
+  left: 2vw;
+  width: 64px;
+  height: 64px;
+}
+.outfit .portrait {
+  width: 76px;
+  height: 76px;
+}
+@media (pointer: coarse), (max-width: 850px) {
+  #hud > .portrait {
+    bottom: calc(6vh + 118px);
+    width: 44px;
+    height: 44px;
+  }
+  .touch:has(.stick) {
+    bottom: 1vh;
+  }
+}
+.sylhet {
+  font:
+    700 1.05rem Sylhet,
+    sans-serif;
+  color: #ffdf97;
+}

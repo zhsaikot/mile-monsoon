@@ -26,7 +26,7 @@ const css = read(
     ')'
   )
 })
-const script = bundle.outputFiles[0].text.replace(/\.\/([012])\.mp3/g, (_, i) =>
+const script = bundle.outputFiles[0].text.replace(/\.\/([0-8])\.mp3/g, (_, i) =>
   data('public/' + i + '.mp3', 'audio/mpeg'),
 )
 const js = script.replace(/\.\/([a-z-]+)\.webp/g, (_, n) =>
