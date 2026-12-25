@@ -40,4 +40,19 @@ Open Mile-and-Monsoon.html in a browser with JavaScript enabled. It embeds graph
 
 ## Publish to GitHub Pages
 
-Pages serves the committed docs directory on main. After changing the game, run `npm run pages` with Node 24, review the changes and commit the source and refreshed docs together. GitHub publishes on push. The build uses relative URLs for the project subdirectory.
+GitHub Pages serves the root of the gh-pages branch. The main branch holds source and the matching docs build. Relative asset URLs support the project subdirectory.
+
+After making changes on main, run the following with Node 24 and Git. Review the generated docs changes before committing. The publish step creates a new commit on top of the current gh-pages history.
+
+```sh
+npm ci
+npm run pages
+git add docs
+# Stage your source edits too, then review the staged files.
+git diff --cached --stat
+git commit -m "Update game and Pages build"
+git push origin main
+git fetch origin gh-pages
+release=$(git commit-tree HEAD:docs -p origin/gh-pages -m "Publish $(git rev-parse --short HEAD)")
+git push origin "$release:refs/heads/gh-pages"
+```
