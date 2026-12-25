@@ -4,7 +4,4 @@ https://creativecommons.org/licenses/by/4.0/
 Supplied GLBs optimized for web with gltfpack. Materials, lighting,
 orientation and wheel pivots adjusted at runtime. Previews rendered in Three.js.
 
-Additional project-supplied models
-1990s Sedan (1990s-sedan.glb), optimized for WebGL
-Mercedes-Benz G-Class Free Download (Mercedes_G Class.obj and Standard00FF80_Base_Color,
-SLOWPOLY.COM plate), converted atlas, adapted grille, badges, trim and lighting.
+All other vehicles and previews are generated from game geometry. No uploaded G-Class or 1990s Sedan geometry or textures are included in this release.
