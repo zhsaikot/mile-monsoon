@@ -55,6 +55,10 @@ export const menu = document.querySelector('#menu') as HTMLElement,
 export const $ = (id: string) => document.getElementById(id)!
 export const opt = {
   vehicle: 0,
+  paint: '#40494e',
+  gold: false,
+  rack: false,
+  carrier: false,
   quality: 'Medium',
   sound: false,
   engine: 45,
@@ -90,7 +94,7 @@ export function mix(
 ) {
   updateSound(opt.engine, opt.nature, opt.fx, drive, dt, rain, rough, river)
 }
-function commit() {
+export function commit() {
   try {
     localStorage.options = JSON.stringify(opt)
   } catch {}
@@ -162,6 +166,7 @@ export function settings(back: () => void) {
     './car4.webp',
     './car5.webp',
     './car6.webp',
+    './car7.webp',
   ]
   const gallery = document.createElement('div')
   gallery.className = 'garage'
@@ -170,8 +175,54 @@ export function settings(back: () => void) {
     preview.src = views[opt.vehicle]
     preview.alt = garage[opt.vehicle][0]
   }
+  const trim = document.createElement('div')
+  trim.className = 'trim'
+  function options() {
+    trim.hidden = opt.vehicle !== 1
+    trim.replaceChildren()
+    if (trim.hidden) return
+    for (const [color, name] of [
+      ['#40494e', 'Graphite'],
+      ['#d9d1c5', 'Ivory'],
+      ['#163c32', 'Forest'],
+      ['#75261e', 'Garnet'],
+    ]) {
+      const b = button(
+        opt.paint === color ? '✓' : '',
+        () => {
+          opt.paint = color
+          commit()
+          options()
+        },
+        'paint',
+        trim,
+      )
+      b.style.background = color
+      b.setAttribute('aria-label', name)
+      b.title = name
+    }
+    for (const [key, name] of [
+      ['gold', 'Bronze rims'],
+      ['rack', 'Roof rack'],
+      ['carrier', 'Camp box'],
+    ] as const)
+      button(
+        (opt[key] ? '✓ ' : '') + name,
+        () => {
+          opt[key] = !opt[key]
+          if (key === 'rack' && !opt.rack) opt.carrier = false
+          if (opt.carrier) opt.rack = true
+          commit()
+          options()
+        },
+        '',
+        trim,
+      )
+  }
+  options()
   picker.onchange = () => {
     opt.vehicle = +picker.value
+    options()
     commit()
     refresh()
   }
@@ -194,7 +245,7 @@ export function settings(back: () => void) {
   }
   refresh()
   label.append(picker)
-  $('choices').append(label, gallery)
+  $('choices').append(label, gallery, trim)
   const entries: any = {
     sound: 'Sound',
     engine: 'Engine',

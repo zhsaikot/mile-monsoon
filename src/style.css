@@ -702,3 +702,111 @@ h1 span {
 #vehicle option {
   background: #132725;
 }
+.trim:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.trim button {
+  font-size: 0.77rem;
+  padding: 0.48em 0.66em;
+}
+.trim .paint {
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  border: 2px solid #fff9;
+  text-shadow: 0 1px 3px #081e1c;
+}
+#cockpit .cabin {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.inside .meters {
+  visibility: hidden;
+}
+.inside #cockpit:after {
+  content: '';
+  position: absolute;
+  left: 39%;
+  top: 16.5%;
+  width: 22%;
+  height: 8.9%;
+  box-shadow:
+    0 0 0 6px #15171a,
+    0 3px 12px #000a;
+  border-radius: 5px;
+}
+.inside .prompt {
+  bottom: 40vh;
+}
+.inside .nav,
+.inside .cluster {
+  z-index: 2;
+}
+.binocular:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 37%,
+    #04151199 56%,
+    #031713 74%
+  );
+  z-index: -1;
+}
+.passport,
+.album {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.passport .stamp {
+  min-height: 98px;
+  flex-direction: column;
+  align-items: start;
+  text-align: left;
+  gap: 4px;
+  padding: 12px;
+  background-image:
+    linear-gradient(10deg, #10231dfc, #11271f68), url(/valley.webp);
+  background-size: cover, 240%;
+  text-shadow: 0 2px 4px #000;
+}
+.passport small {
+  letter-spacing: 0.08em;
+  font-size: 0.63em;
+}
+.stamp.visited {
+  border-color: #ffbc58;
+}
+.stamp strong {
+  font-size: 0.9em;
+}
+.stamp .sylhet {
+  font-size: 0.82em;
+  color: #fff8dc;
+}
+.album img {
+  width: 100%;
+  border-radius: 7px;
+}
+#map {
+  cursor: crosshair;
+}
+@media (max-width: 620px) {
+  .inside #cockpit:after {
+    top: 16.5%;
+  }
+  .cluster {
+    max-width: 41vw;
+  }
+  .inside .prompt {
+    bottom: 40vh;
+  }
+}

@@ -1,6 +1,10 @@
 import { garage } from './garage'
 import { opt } from './main'
 import {
+  villagers,
+  island,
+  treeDown,
+  pools,
   channel,
   watersides,
   swampTrees,
@@ -23,6 +27,7 @@ export function overhead(
   cam: number,
   yaw: number,
   brake: boolean,
+  binocular = false,
 ) {
   const w = innerWidth,
     h = innerHeight
@@ -34,7 +39,10 @@ export function overhead(
     drive = t.mode === 'drive',
     x = drive ? t.x : t.px,
     d = drive ? t.d : t.pd
-  const z = Math.min(w / 32, h / 29) * (drive ? [1, 1.38, 0.7][cam] : 1.32),
+  const z =
+      (binocular ? 1.65 : 1) *
+      Math.min(w / 32, h / 29) *
+      (drive ? [1, 1.38, 0.7][cam] : 1.32),
     a = (drive ? t.a : t.pa) + yaw
   const far = Math.ceil(Math.hypot(w, h) / z) + 8
   const wet = rainAt(t)
@@ -102,6 +110,7 @@ export function overhead(
     c.beginPath()
     for (let i = Math.max(lo, routeStart); i <= Math.min(hi, routeEnd); i++)
       if (!west || fork(i)) c.lineTo(path(i) + offset, -i)
+      else c.moveTo(path(i) + offset, -i)
     c.stroke()
   }
   line(base, 0, wet ? '#754c32' : '#ad8556', 8, true)
@@ -195,6 +204,25 @@ export function overhead(
     label(p.label.split(' · ')[0], p.x, p.d)
   })
   c.save()
+  for (const p of villagers(t, d)) {
+    oval(p.role === 'pick' ? '#dd7146' : '#ffd466', p.x, -p.d, 0.41)
+    oval('#492c19', p.x, -p.d, 0.18)
+  }
+  if (wet) for (const p of pools) oval('#60858f', road(p) - 2, -p, 1.66, 4.7)
+  if (treeDown(t)) rect('#614128', base(770) - 4.5, -770, 9, 0.94)
+  oval('#f4edcf', island.x, -island.d, 4)
+  if (t.camp) oval('#ee8e35', road(t.camp) + 10, -t.camp, 2)
+  for (let i = 0; i < 10; i++) {
+    const dir = i % 2 ? 1 : -1,
+      phase = dir * t.riverClock * 10 + i * 76 + 46,
+      at = phase + Math.round((d - phase) / 760) * 760
+    if (at < routeStart || at > routeEnd || Math.abs(at - d) > far) continue
+    const lane = road(at) - dir * 2.15
+    if (Math.hypot(lane - t.x, at - t.d) < 4) continue
+    const l = i === 7 ? 7 : i === 8 ? 1.7 : 4
+    rect(garage[(i + 1) % garage.length][2], lane - 0.81, -at - l / 2, 1.62, l)
+    rect('#172623', lane - 0.737, -at - dir * l * 0.32, 1.474, 0.44)
+  }
   c.translate(t.x, -t.d)
   c.rotate(t.a)
   rect('#222727', -1.12, -2.22, 2.24, 4.44)
@@ -204,7 +232,7 @@ export function overhead(
     rect(brake ? '#ff2613' : '#b33927', s * 0.77 - 0.19, 2.08, 0.38, 0.24)
     rect('#fff3ad', s * 0.75 - 0.19, -2.3, 0.38, 0.23)
   }
-  const paint = garage[opt.vehicle][2]
+  const paint = opt.vehicle === 1 ? opt.paint : garage[opt.vehicle][2]
   rect(paint, -1, -2.04, 2, 4.06)
   rect('#233c42', -0.91, -1.15, 1.82, 2.96)
   if (opt.vehicle) {

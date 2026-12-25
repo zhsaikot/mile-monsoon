@@ -275,7 +275,7 @@ for (const direction of [1, -1]) {
     if (direction > 0 ? tour.d > routeEnd - 1 && tour.v === 0 : tour.d <= 1770)
       break
   }
-  assert.equal(seen.size, 5)
+  assert.equal(seen.size, excursions.length)
   if (direction > 0) assert.ok(turnAround(tour))
   else assert.ok(tour.d <= 1770)
   console.log('Sightseeing drive', tour.d, seen, tour.fuel)
@@ -341,3 +341,84 @@ for (let i = 0; i < 2; i++)
       swampTrees.every((tree) => Math.hypot(b.x - tree.x, b.d - tree.d) > 4),
     )
   }
+import {
+  jobs,
+  accept,
+  offers,
+  work,
+  treeDown,
+  island,
+  shortcuts,
+  villagers,
+} from './src/trip.ts'
+for (const [index, j] of jobs.entries()) {
+  const trip = fresh()
+  trip.day = (index % 2) + 1
+  assert.equal(new Set(offers(trip)).size, 3)
+  assert.ok(accept(trip, index))
+  assert.ok(!accept(trip, index))
+  const path = index === 3 ? base : road
+  trip.x = path(j.from)
+  trip.d = j.from
+  work(trip)
+  assert.equal(trip.stage, 1)
+  const saved = restore(JSON.stringify(trip))
+  if (index === 5) {
+    saved.x = base(2050)
+    saved.d = 2050
+    step(saved, 1, 0, false)
+    assert.ok(saved.flags.includes('survey'))
+  }
+  saved.x = path(j.to)
+  saved.d = j.to
+  saved.low = true
+  const before = saved.money
+  work(saved)
+  work(saved)
+  assert.equal(saved.money, before + j.reward)
+  assert.equal(saved.job, -1)
+  assert.ok(!accept(saved, index))
+}
+assert.equal(shortcuts.length, 4)
+assert.ok(!navigable(island.x, island.d))
+const trouble = fresh()
+Object.assign(trouble, { day: 2, seed: 0, x: base(770), d: 770 })
+assert.ok(treeDown(trouble))
+trouble.flags.push('clear2')
+assert.ok(!treeDown(trouble))
+assert.ok(villagers(trouble, 1120).length > 0)
+trouble.time = 5
+assert.equal(villagers(trouble, 1120).length, 0)
+const speeds = new Set()
+for (let id = 0; id < 8; id++) {
+  const t = fresh()
+  for (let j = 0; j < 100; j++) step(t, 1, 0, false, 1 / 60, id)
+  speeds.add(t.v)
+}
+assert.equal(speeds.size, 8)
+console.log(
+  'All six jobs, payment, eight driving profiles, wildlife route and day routines passed',
+)
+import { wildlife } from './src/trip.ts'
+for (const [target, d, range] of [
+  [wildlife, 3344, 8],
+  [island, 2506, 13],
+] as const) {
+  const t = { ...fresh(true), mode: 'walk', pd: d }
+  t.px = mooring(t).shore
+  assert.ok(board(t))
+  const gap = () => Math.hypot(target.x - t.px, target.d - t.pd)
+  for (let j = 0; j < 1000 && gap() > range - 1; j++) {
+    const delta = Math.atan2(target.x - t.px, target.d - t.pd) - t.pa
+    step(t, 1, Math.max(-1, Math.min(1, delta * 3)), false)
+  }
+  assert.ok(gap() < range)
+}
+for (let i = 0; i < 200; i++) {
+  trouble.time = 640
+  trouble.riverClock = i
+  const shoppers = villagers(trouble, 1120)
+  shoppers
+    .slice(1)
+    .forEach((p, j) => assert.ok(Math.abs(p.d - shoppers[j].d) > 0.9))
+}

@@ -1,6 +1,14 @@
+import { road } from './trip'
 import faces from './profiles.json'
 import * as T from 'three'
-import { type Trip, height, craftPose, riverOrigin } from './trip'
+import {
+  type Trip,
+  channel,
+  villagers,
+  height,
+  craftPose,
+  riverOrigin,
+} from './trip'
 import { floorAt } from './motion'
 import { texture } from './valley'
 const cloth = [
@@ -582,12 +590,18 @@ function person(id: number, atlas: T.Texture) {
   if (id === 5) root.scale.x = 1.13
   return {
     root,
-    pose(phase: number, stride: number, sitting: boolean, look: number) {
+    pose(
+      phase: number,
+      stride: number,
+      sitting: boolean,
+      look: number,
+      bend = 0,
+    ) {
       hips.position.y = sitting
         ? 0.685
         : 0.91 + Math.sin(phase * 2) * 0.018 * stride
       torso.rotation.y = Math.cos(phase) * stride * 0.14
-      torso.rotation.x = sitting ? 0.13 : stride * 0.064
+      torso.rotation.x = bend + (sitting ? 0.13 : stride * 0.064)
       skull.rotation.y = look
       skull.rotation.x = 0.025 * Math.cos(phase * 2) * stride
       hips.rotation.y = -0.064 * Math.cos(phase) * stride
@@ -598,7 +612,9 @@ function person(id: number, atlas: T.Texture) {
         shin.rotation.x = sitting
           ? 1.54
           : Math.max(0, Math.cos(phase + i * Math.PI)) * stride * 0.65
-        arms[i].shoulder.rotation.x = sitting ? -0.58 : swing * 0.45 + 0.052
+        arms[i].shoulder.rotation.x = sitting
+          ? -0.58
+          : swing * 0.45 + 0.052 - bend * 1.55
         arms[i].elbow.rotation.z = (i ? 1 : -1) * (-0.11 + 0.045 * stride)
         arms[i].elbow.rotation.x = sitting ? -0.81 : -0.18 - 0.35 * stride
       })
@@ -616,6 +632,34 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
     npc.root.position.set(p.x, height(p.d) + 0.04, -p.d)
     return npc
   })
+  // Reuse a small cast between stops. Build the extra articulated figures only within sight.
+  const extras: ReturnType<typeof person>[] = []
+  function extra(i: number) {
+    if (!extras[i]) {
+      const actor = person([1, 4, 2, 3, 5, 3, 4][i], sheet)
+      const basket = mesh(
+        actor.root,
+        new T.CylinderGeometry(0.247, 0.17, 0.49, 12),
+        0xb37f41,
+        0,
+        1,
+        -0.244,
+      )
+      basket.name = 'basket'
+      const bag = mesh(
+        actor.root,
+        new T.BoxGeometry(0.22, 0.295, 0.22),
+        0xcb9347,
+        0.336,
+        0.604,
+        0.04,
+      )
+      bag.name = 'bag'
+      scene.add(actor.root)
+      extras[i] = actor
+    }
+    return extras[i]
+  }
   heroes.forEach((h) => scene.add(h.root))
   let phase = 0,
     dir = 0,
@@ -624,6 +668,58 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
     d = 0,
     visible = false
   return (t: Trip, dt: number, seconds: number) => {
+    extras.forEach((p) => (p.root.visible = false))
+    const focus = t.mode === 'drive' ? t.d : t.pd
+    villagers(t, focus).forEach(({ x, d, phase, role, facing }, i) => {
+      if (Math.abs(focus - d) > 39) return
+      const p = extra(i),
+        pick = role === 'pick'
+      p.root.visible = true
+      p.root.position.set(x, floorAt(x, d), -d)
+      p.root.getObjectByName('basket')!.visible = pick
+      p.root.getObjectByName('bag')!.visible = role === 'shop'
+      p.root.rotation.y = facing
+      p.pose(
+        phase * 22,
+        role === 'rest' ? 0 : Math.abs(Math.cos(phase)) * 0.6,
+        false,
+        0.25 * Math.sin(phase),
+        pick ? 0.36 + 0.24 * Math.sin(phase * 11) : 0,
+      )
+    })
+    if (t.job === 2 && !t.stage && Math.abs(focus - 1120) < 36) {
+      const guest = extra(6)
+      guest.root.visible = true
+      guest.root.getObjectByName('basket')!.visible = false
+      guest.root.getObjectByName('bag')!.visible = true
+      guest.root.position.set(road(1120) + 5.7, height(1120), -1117)
+      guest.root.rotation.y = -Math.PI / 2
+      guest.pose(0, 0, false, 0.23 * Math.sin(seconds))
+    }
+    if (channel(focus)) {
+      for (let i = 0; i < 2; i++) {
+        const b = craftPose(t, riverOrigin(focus), i, seconds)
+        if (Math.abs(b.d - focus) > 62) continue
+        const p = extra(5 + i)
+        p.root.visible = true
+        p.root.getObjectByName('basket')!.visible = p.root.getObjectByName(
+          'bag',
+        )!.visible = false
+        p.root.position.set(
+          b.x + 2.24 * Math.sin(b.angle),
+          b.y + 0.07,
+          -b.d + 2.24 * Math.cos(b.angle),
+        )
+        p.root.rotation.y = b.angle + Math.PI
+        p.pose(
+          0,
+          0,
+          true,
+          0.26 * Math.sin(seconds),
+          0.06 * Math.cos(seconds * 2),
+        )
+      }
+    }
     const onFoot = t.mode !== 'drive',
       sit = t.mode === 'sit'
     const dx = t.px - x,

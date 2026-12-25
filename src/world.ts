@@ -1,3 +1,6 @@
+import { life } from './life'
+let updateLife: ReturnType<typeof life>
+import { mist, shortcuts } from './trip'
 import { rivers } from './river'
 let water: ReturnType<typeof rivers>,
   seconds = 0
@@ -52,6 +55,7 @@ export const places = [
 }))
 places.push(...sights)
 const chunks: { start: number; end: number; parts: T.Object3D[] }[] = []
+const rear = new T.PerspectiveCamera(33, 2, 0.08, 290)
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(61, 1, 0.06, 570)
 const sun = new T.DirectionalLight(0xffe0a0, 2.25),
@@ -257,6 +261,7 @@ function landscape() {
     [510, 660, 0x92765b],
     [660, 896, 0x72452d],
     [896, 1020, 0x92765b],
+    ...shortcuts.slice(1).map(([a, b]) => [a, b, 0x92765b]),
   ])
     strip(a, b, base, -4, 4, 0.025, c)
   for (const d of km.filter((d) => d !== 660))
@@ -634,6 +639,7 @@ export async function setup() {
   scene.add(rain)
   landscape()
   hubs()
+  updateLife = life(scene)
   animate = people(scene, places)
   local = scenery(scene, maps.stone.map)
   await Promise.all([vehicle(), texturesReady()])
@@ -654,11 +660,13 @@ export function render(
   braking: boolean,
   snap = false,
   dt = 1 / 60,
+  binocular = false,
 ) {
-  if (lightweight) return overhead(t, places, cam, yaw, braking)
+  if (lightweight) return overhead(t, places, cam, yaw, braking, binocular)
   seconds += dt
   animate(t, dt, seconds)
   const focus = t.mode === 'drive' ? t.d : t.pd
+  updateLife(t, focus, seconds)
   local(focus, t.time, seconds, t)
   const range =
     opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
@@ -686,6 +694,11 @@ export function render(
     renderer.setSize(innerWidth, innerHeight)
     renderer.shadowMap.enabled = q !== 'Low'
   }
+  const fov = binocular ? 23 : camera.aspect < 1 ? 62 : 54
+  if (camera.fov !== fov) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
   const wet = rainAt(t),
     light = daylight(t.time),
     night = light < 0.45
@@ -710,7 +723,7 @@ export function render(
     )
     shade(maps.canopy.color, 0x3c4d6a, wet ? 0xb3c3c1 : 0xffffff, 0xffbd8a)
     maps.understory.color.copy(maps.canopy.color)
-    fog.density = wet ? 0.017 : q === 'Low' ? 0.013 : 0.007
+    fog.density = (wet ? 0.017 : q === 'Low' ? 0.013 : 0.007) + mist(t) * 0.022
     shade(
       (sky.material as T.ShaderMaterial).uniforms.upper.value,
       0x15233b,
@@ -751,16 +764,13 @@ export function render(
     body,
     wheels,
     brakes,
-  } = selectCar(opt.vehicle, t, focus, seconds, opt.quality === 'Low')
+  } = selectCar(opt.vehicle, t, focus, seconds, opt.quality === 'Low', opt)
   car.position.set(t.x, y, -t.d)
   car.rotation.y = -a
   const slope = Math.atan((height(t.d + 1) - height(t.d - 1)) / 2)
   const bump =
-    wet &&
-    Math.abs(t.x - base(t.d)) < 4 &&
-    Math.abs(t.x - road(t.d)) > 5 &&
-    !opt.motion
-      ? Math.sin(t.distance * 1.15) * 0.007
+    Math.abs(t.x - road(t.d)) > 4.6 && !opt.motion
+      ? Math.sin(t.distance * 1.15) * (opt.vehicle === 1 ? 0.011 : 0.017)
       : 0
   const spring = snap || opt.motion ? 1 : -Math.expm1(-dt * 10)
   body.position.y += (bump - body.position.y) * spring
@@ -850,5 +860,19 @@ export function render(
   rain.position.y -= (frame++ * 0.36) % 12
   optics(wet, night)
   renderer.render(scene, camera)
+  if (drive && cam === 2) {
+    rear.position.copy(camera.position)
+    rear.rotation.set(0, Math.PI - t.a, 0)
+    const W = innerWidth,
+      H = innerHeight
+    rear.aspect = (0.22 * W) / (0.089 * H)
+    rear.updateProjectionMatrix()
+    renderer.setScissorTest(true)
+    renderer.setScissor(0.39 * W, 0.746 * H, 0.22 * W, 0.089 * H)
+    renderer.setViewport(0.39 * W, 0.746 * H, 0.22 * W, 0.089 * H)
+    renderer.render(scene, rear)
+    renderer.setScissorTest(false)
+    renderer.setViewport(0, 0, W, H)
+  }
 }
 export const canvas = () => (lightweight ? lite : renderer.domElement)

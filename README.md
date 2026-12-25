@@ -8,7 +8,7 @@ A browser prototype of Chapter 1, River to Ridge. Play in a WebGL 2 browser. Sou
 
 Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Settings → Save management to export before starting another trip. Progress is saved at interactions, on pause, periodically and overnight. Local data is specific to your browser and site address.
 
-- Open **Settings → Vehicle** at the title screen or on pause. The arrows and selector change the preview and save your choice on this browser. Resume without losing your current position, fuel or load. Choose the Tamar 4×4, Mercedes-AMG G 63 adaptation, custom Jeep Wrangler, Sport Sedan, Executive Sedan, 1990s Sedan or Kei Canopy Truck. The vehicles share driving physics and engine sound. Passing traffic in 3D is ambient, with lane avoidance and no collision damage. Lite uses simplified overhead vehicle icons.
+- Open **Settings → Vehicle** at the title screen or on pause. The arrows and selector change the preview and save your choice on this browser. Resume without losing your current position, fuel or load. Choose the Tamar 4×4, Mercedes-AMG G 63 adaptation, custom Jeep Wrangler, Sport Sedan, Executive Sedan, 1990s Sedan, Kei Canopy Truck or Sylhet CNG. The CNG is free in Free Drive or costs 1,200 credits in Journey. Driving profiles vary acceleration, steering, grip, braking and fuel use. The engine audio model is shared. Passing traffic in 3D is ambient, with lane avoidance and no collision damage. Lite uses simplified overhead vehicle icons.
 - W/S and the up/down arrows accelerate, brake and reverse. A/D or left/right steer. Hold Space for a full stop. L toggles low range. H toggles lights.
 - Press E at rest to exit. Walk with WASD relative to the camera, hold Shift to run, drag to orbit, press V to reverse the view, and press E near a person, bench or the vehicle. Interact again while seated to drink or stand up.
 - Find a boat on the Surma, the Piyain at Jaflong, the Dhalai at Sada Pathor, in Ratargul, at Lalakhal or on Hakaluki Haor. Follow the Blue boat arrow to the timber landing. Press E or tap Board boat. W/S move forward and reverse, A/D turn, and Space or Stop brakes. Follow Road bank to a safe stretch on the road side and stop for Go ashore. Press E or tap to land. Each river has a separate boat that stays where you leave it. The six boating areas are separate and the vehicle stays parked.
@@ -16,11 +16,23 @@ Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Se
 - On touchscreens hold the direction buttons with separate fingers. P brakes. On foot use the joystick, Run and ↻. Tap the context prompt to interact. Enable auto throttle in Settings to expose its toggle.
 - At Surma Ghat, Pial is left of the vehicle. Nazma Parvin is on the right. At the tea estate buy a drink, then walk north to the bench. Najmush Sakib on the opposite side offers a parcel. Keep straight at the ridge for the muddy shortcut or follow the pavement right. Rana Shanto takes deliveries on the left at Jaintapur Bazar. Stop by Jaflong and continue north to Bichanakandi Camp. Set up the tent, then interact again to sleep. Optional favors can be skipped.
 
+## Field guide
+
+Use the compass icon or **J** to open Explore. Use **G** while driving for fuel, phone charging, headlights, washing and navigation. Press **C** twice from chase view to see the WebGL cockpit with live instruments and rear view. G 63 paint, bronze rims, roof rails and cargo box are in Settings. Lite uses an overhead camera with the same activities.
+
+**Requests.** Three of six jobs appear each day. Accept one, park within 15 m of its marker, reopen Local requests and perform each step. Use low range for the mud rescue. For the survey, take the dirt fork at 1.92 km and follow it past 2.05 km. Accepted jobs persist overnight. Release one without penalty. M opens the route map. Tap a stop or choose the closest fuel or campsite. Journal cards also set a destination. Coordinates are game distances.
+
+**At the water.** Explore from a boat to locate the rocky island at Sada Pathor or search for the Ratargul kingfisher. Paddle within observation range, then open Explore again. Go ashore on the road bank. On foot, try the picnic at Sada Pathor or gather, roll and brew tea at Lakkatura. Lalakhal has a café east of the sign and a sunset trip from 17:15 to 19:00. At Hakaluki, raise binoculars on foot, look west and reopen Explore to identify birds. Photograph dawn between 05:00 and 06:30.
+
+**Camping.** Park near 1.77 or 6.35 km and open Boot & camping from Explore. The Hakaluki permit costs 250 credits in Journey. Pitch the tent, unpack the chair and set up a stove. Buying the stove costs 120 once. Light it to make tea or cook khichuri. Sleep until 05:25 for a sunrise outing. The old Bichanakandi bench still offers quick camping. Tap or press a key to restore a hidden HUD. The journal stores the last twelve thumbnails with your save.
+
+**Road conditions.** Fog gathers before dawn. Standing water affects grip in rain. On even rainy days the western ridge can be blocked. Stop close by and choose Move fallen branch in Explore, or use the paved road. Dirt tracks also branch at 2.78 and 5.58 km. Look for four small benches off the main road.
+
 ## Clock and route
 
-One hour of active play covers 24 in-game hours. Each displayed minute takes 2.5 seconds, including when parked, walking, seated or rowing. Menus pause the clock. The counter advances after 23:59 and the scene stays dark until dawn. Sleeping at camp skips to the next 06:45. Two showers move through the valley each day, alongside the rain on the ridge.
+One hour of active play covers 24 in-game hours. Each displayed minute takes 2.5 seconds, including when parked, walking, seated or rowing. Menus pause the clock. The counter advances after 23:59 and the scene stays dark until dawn. Quick camping at the Bichanakandi bench skips to the next 06:45. Two showers move through the valley each day, alongside the rain on the ridge.
 
-The fictional 6.4 km route continues beyond Bichanakandi Camp at 1.77 km. The distances below are map markers, not real travel distances. Park on the left heading north, walk up to the visitor sign and press E or tap its name for a diary activity, a photo or a fuel refill. Fuel costs 220 in Journey mode and is also available at camp. Free Drive has unlimited fuel. At either end, stop facing the striped barrier and use **Turn around** to drive back. M opens the full route map.
+The fictional 7.6 km route continues beyond Bichanakandi Camp at 1.77 km. The distances below are map markers, not real travel distances. Park on the left heading north, walk up to the visitor sign and press E or tap its name for a diary activity, a photo or a fuel refill. Fuel costs 220 in Journey mode and is also available at camp. Free Drive has unlimited fuel. At either end, stop facing the striped barrier and use **Turn around** to drive back. M opens the full route map.
 
 | Map marker | Stop | Look for |
 | --- | --- | --- |
@@ -29,6 +41,8 @@ The fictional 6.4 km route continues beyond Bichanakandi Camp at 1.77 km. The di
 | 4.30 km | Lakkatura | Tea rows and a red-roofed pavilion |
 | 5.25 km | Lalakhal | Sari River and painted boats |
 | 6.35 km | Hakaluki Haor | Bamboo fishing nets, birds and a landing |
+| 7.00 km | Sreemangal Tea Hills | Tea slopes and a lookout |
+| 7.55 km | Lawachara Forest Gate | Forest trailhead before the 7.60 km turnaround |
 
 ## Explore Sylhet
 
@@ -44,7 +58,7 @@ Use Node 24 and npm. Run `npm ci` then `npm run dev`. Run `npm run build` to reg
 
 With the production preview on port 4173, `npm run browser` runs Playwright against the built game. Set CHROMIUM to the local Chromium executable if different from /usr/bin/chromium. The script disconnects networking after installation and uses prepared IndexedDB positions to exercise interactions. It does not drive the entire route through the UI. Headless SwiftShader timing is not a real device benchmark.
 
-This slice uses seven vehicle models, texture-mapped roads, layered foliage cards, procedural buildings, fixed-step kinematic handling, height-based wheel placement, simplified collision boundaries and camera overlays. It lacks full rigid-body suspension, a detailed cockpit and motion capture, NPC schedules, Bangla translation, a second chapter and broader device validation. The painted title screen illustrates the setting. The live 3D view has a different level of detail.
+This slice uses eight selectable vehicle models, texture-mapped roads, layered foliage cards, procedural buildings, fixed-step kinematic handling, height-based wheel placement, simplified collision boundaries and camera overlays. The cabin is a drawn instrument overlay with a live WebGL rear camera. NPC routines are time-based, with fixed story contacts. The simulation uses simplified suspension, traffic and menu-driven activities. Physical device performance is unverified. The painted title screen illustrates the setting. The live 3D view has a different level of detail.
 
 ## Graphics
 

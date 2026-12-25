@@ -34,7 +34,7 @@ try {
   const click = async (s) => p.getByText(s, { exact: true }).first().click()
   await click('Settings')
   const select = p.locator('#vehicle')
-  assert.equal(await select.locator('option').count(), 7)
+  assert.equal(await select.locator('option').count(), 8)
   await select.selectOption('1')
   await p.getByLabel('Next vehicle').click()
   assert.equal(await select.inputValue(), '2')
@@ -133,6 +133,73 @@ try {
     await click('Continue')
     await p.waitForSelector('#prompt')
   }
+  const journalTest = fresh()
+  const explore = () => p.getByTitle('Explore').click()
+  const visit = async (d, mode = 'walk', dx = -2, time = 470) => {
+    await resumeAt({
+      ...journalTest,
+      mode,
+      d,
+      x: road(d),
+      pd: d,
+      px: road(d) + dx,
+      time,
+    })
+    await explore()
+  }
+  await visit(390, 'drive')
+  await click('Local requests · 3 today')
+  await click('Fresh tea parcel · 390 m · +330')
+  await click('Collect the tea')
+  assert.equal((await current()).stage, 1)
+  await resumeAt({ ...(await current()), x: road(1120), d: 1120 })
+  await explore()
+  await click('Fresh tea parcel · Deliver at the bazar')
+  await click('Deliver at the bazar')
+  assert.equal((await current()).money, 2830)
+  await visit(4300)
+  for (const s of [
+    'Gather tea leaves',
+    'Roll and dry leaves',
+    'Steep your own tea',
+  ]) {
+    await click(s)
+    await explore()
+  }
+  assert.ok((await current()).flags.includes('ownTea'))
+  await click('Travel journal')
+  await p.waitForSelector('.stamp')
+
+  await p.locator('.stamp').last().click()
+  assert.equal((await current()).gps, 7550)
+  await visit(6350)
+  await click('Boot & camping')
+  for (const s of [
+    'Unlock lakeside camp · 250',
+    'Open boot',
+    'Pitch tent',
+    'Unfold chair',
+    'Set out stove · Buy for 120',
+    'Light stove',
+    'Sleep until dawn',
+  ])
+    await click(s)
+  const campState = await current()
+  assert.equal(campState.day, 2)
+  assert.equal(campState.camp, 6350)
+  assert.equal(campState.money, 2130)
+  await explore()
+  await click('Photograph sunrise')
+  assert.equal((await current()).photos.length, 1)
+  await explore()
+  await click('Raise binoculars')
+  await explore()
+  await click('Identify the white birds')
+  await click('Little egret')
+  assert.ok((await current()).flags.includes('egret'))
+  console.log(
+    'Requests, tea, passport, GPS, camp gear, sleep, photography and binoculars passed',
+  )
   await resumeAt({
     ...fresh(true),
     time: 1439,

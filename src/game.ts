@@ -1,3 +1,16 @@
+import { cabin } from './cabin'
+import {
+  accept,
+  jobs,
+  offers,
+  work,
+  island,
+  wildlife,
+  treeDown,
+  fuelStops,
+  shortcuts,
+  mist,
+} from './trip'
 import { garage } from './garage'
 const vehicleName = () => garage[opt.vehicle][1]
 import { sights, bengali } from './sylhet'
@@ -41,6 +54,7 @@ import {
   type Trip,
 } from './trip'
 import {
+  commit,
   menu,
   hud,
   icon,
@@ -55,6 +69,7 @@ import {
   dialog,
 } from './main'
 import { write } from './save'
+let binocular = false
 let prior: ReturnType<typeof previousPose>
 let stickX = 0,
   stickY = 0,
@@ -142,6 +157,18 @@ function bearing(x: number, d: number) {
 }
 function objective() {
   if (t.mode === 'boat') {
+    if (has('birdHunt') && !has('kingfisher') && Math.abs(t.pd - 3350) < 80)
+      return 'Kingfisher ' + bearing(wildlife.x, wildlife.d)
+    if (has('islandHunt') && !has('islet') && Math.abs(t.pd - 2500) < 80)
+      return 'White island ' + bearing(island.x, island.d)
+  }
+  if (treeDown(t) && Math.hypot(t.x - base(770), t.d - 770) < 42)
+    return 'Fallen tree · Explore to clear'
+  if (t.gps >= 0 && t.mode === 'drive') return navigation()
+  if (t.mode === 'drive' && Math.abs(t.d - km[zone()]) < 25 && zone() > 5)
+    return 'Explore · ' + stops[zone()]
+
+  if (t.mode === 'boat') {
     const river = (
       {
         0: 'Surma',
@@ -172,6 +199,13 @@ function objective() {
     )
       return 'Blue boat ' + bearing(m.shore, m.d)
   }
+  if (
+    t.mode === 'sit' &&
+    t.camp &&
+    Math.abs(t.pd - t.camp) < 5 &&
+    t.px > road(t.camp)
+  )
+    return 'At camp · E to stand up'
   if (t.mode === 'drive' && !t.fuel) return 'Out of fuel · Pause → Recover'
   if (facingEnd(t)) return 'Road ends · Stop to turn around'
   if (t.mode === 'drive' && (t.d >= 1785 || Math.cos(t.a) < 0)) {
@@ -246,6 +280,7 @@ function controls() {
     b.title = label
     b.setAttribute('aria-label', label)
   }
+  add('Compass', 'Explore', explore)
   add('Map', 'Map', map)
   add('BookOpen', 'Diary', diary)
   add('Backpack', 'Inventory', bag)
@@ -380,7 +415,7 @@ function update() {
     ' ' +
     deg +
     '° · ' +
-    (rainAt(t) ? 'Rain' : stops[zone()]) +
+    (rainAt(t) ? 'Rain' : mist(t) > 0.35 ? 'Fog' : stops[zone()]) +
     '</small><br>' +
     objective()
   hud.querySelector('.meters')!.innerHTML =
@@ -429,16 +464,24 @@ function update() {
               : n >= 0
                 ? names[n]
                 : ''
-  if (msg) pr.textContent = opt.keys.interact.toUpperCase() + '  ·  ' + msg
+  if (
+    t.mode === 'sit' &&
+    t.camp &&
+    Math.abs(t.pd - t.camp) < 5 &&
+    t.px > road(t.camp)
+  ) {
+    pr.textContent = opt.keys.interact.toUpperCase() + ' · Stand up'
+  } else if (msg)
+    pr.textContent = opt.keys.interact.toUpperCase() + '  ·  ' + msg
   else pr.style.display = 'none'
   $('cockpit').classList.toggle('wet', rainAt(t))
-  const content =
-    lightweight || !drive || !cam
-      ? ''
-      : cam === 1
-        ? ''
-        : '<div class="dashboard"><b>' + speed + '</b><b>' + gear + '</b></div>'
-  if ($('cockpit').innerHTML !== content) $('cockpit').innerHTML = content
+  const inside = drive && cam === 2 && !lightweight
+  hud.classList.toggle('inside', inside)
+  if (inside) {
+    cabin($('cockpit'), t, opt.vehicle, gear, navigation())
+    return
+  }
+  if ($('cockpit').firstChild) $('cockpit').replaceChildren()
 }
 function stop() {
   paused = true
@@ -450,7 +493,36 @@ function stop() {
   save()
 }
 function resume() {
+  if (opt.vehicle === 7 && !t.free && !has('cng')) {
+    panel(
+      'Buy a CNG?',
+      t.money +
+        ' credits · Own the Sylhet CNG for this journey. All other vehicles are included. Free Drive includes every vehicle.',
+      () => {
+        opt.vehicle = 0
+        commit()
+        resume()
+      },
+    )
+    button(
+      'Buy CNG · 1,200',
+      () => {
+        if (!pay(t, 1200)) return toast('Not enough credits')
+        mark('cng')
+        resume()
+      },
+      'primary',
+    )
+    button('Use Tamar 4×4', () => {
+      opt.vehicle = 0
+      commit()
+      resume()
+    })
+    return
+  }
   menu.innerHTML = ''
+  if (Math.abs(focusD() - 6350) > 80 || t.mode === 'drive') binocular = false
+  hud.classList.toggle('binocular', binocular)
   paused = false
   last = performance.now()
   prior = previousPose(t)
@@ -495,6 +567,7 @@ function pause() {
     row,
   )
   button('Resume', resume, 'primary')
+  button('Explore & local requests', explore)
   button('Map & route', map)
   button('Journey diary', diary)
   button('Backpack & vehicle', bag)
@@ -519,9 +592,9 @@ function pause() {
 function map() {
   panel(
     t.phone ? 'Route map' : 'Paper map',
-    'Sylhet, Bangladesh · Fictional route\n6.4 km · Surma Ghat to Hakaluki Haor · Estimated range ' +
+    'Sylhet, Bangladesh · Fictional route\n7.6 km · Surma Ghat to Lawachara · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
-      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Beyond camp, refuel at the five visitor signs. Stop at either road end and use Turn around.',
+      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Tap a stop to navigate.',
   )
   const strip = document.createElement('div')
   strip.className = 'sylhet'
@@ -542,6 +615,21 @@ function map() {
     g.strokeStyle = path === road ? '#305448' : '#b0773d'
     g.stroke()
   }
+  if (t.gps >= 0) {
+    g.beginPath()
+    for (let d = Math.min(focusD(), t.gps); d <= Math.max(focusD(), t.gps); d++)
+      g.lineTo(X(t.job === 3 && d > 510 && d < 1020 ? base(d) : road(d)), Y(d))
+    g.strokeStyle = '#eb8424'
+    g.lineWidth = 9
+    g.stroke()
+  }
+  for (const [a, b] of shortcuts) {
+    g.beginPath()
+    for (let d = a; d <= b; d += 2) g.lineTo(X(base(d)), Y(d))
+    g.strokeStyle = '#ad7438'
+    g.lineWidth = 5
+    g.stroke()
+  }
   km.forEach((d, i) => {
     g.fillStyle = '#203c34'
     g.beginPath()
@@ -559,28 +647,524 @@ function map() {
   g.beginPath()
   g.arc(X(t.mode === 'drive' ? t.x : t.px), Y(focusD()), 14, 0, 7)
   g.fill()
+  const closest = (list: number[]) =>
+    list.reduce((a, b) =>
+      Math.abs(a - focusD()) < Math.abs(b - focusD()) ? a : b,
+    )
+  const fuel = closest(fuelStops),
+    site = closest([1770, 6350])
+  for (const [name, d, color] of [
+    ['F', fuel, '#006e62'],
+    ['C', site, '#a1551a'],
+    [
+      '!',
+      t.job < 0 ? -1 : t.stage ? jobs[t.job].to : jobs[t.job].from,
+      '#bc3225',
+    ],
+    ['◎', t.gps, '#b83228'],
+  ] as const) {
+    if (d < 0) continue
+    g.fillStyle = color
+    g.font = 'bold 28px sans-serif'
+    g.fillText(
+      name,
+      name === 'F'
+        ? 15
+        : name === 'C'
+          ? 44
+          : name === '!'
+            ? 75
+            : X(road(d)) - 12,
+      Y(d) + 9,
+    )
+  }
+  c.onclick = (e) => {
+    const d =
+      ((778 -
+        ((e.clientY - c.getBoundingClientRect().top) * 820) / c.clientHeight) *
+        routeEnd) /
+      740
+    pin(km.reduce((a, b) => (Math.abs(a - d) < Math.abs(b - d) ? a : b)))
+  }
+  button('F · Nearest fuel · ' + fuel + ' m', () => pin(fuel))
+  button('C · Nearest camp · ' + site + ' m', () => pin(site))
+  button('! · Local requests', jobsPanel)
+  if (t.gps >= 0) button('Clear GPS', () => pin(-1))
   button('Back to the valley', resume, 'primary')
+}
+function pin(d: number) {
+  t.gps = d
+  resume()
+  toast(d < 0 ? 'GPS off' : 'Route set · ' + d + ' m')
+}
+function navigation() {
+  const gap = t.gps - focusD()
+  return t.gps < 0
+    ? ''
+    : Math.abs(gap) < 15
+      ? 'At marker · Explore'
+      : (gap > 0 ? 'N ↑ ' : 'S ↓ ') +
+        Math.round(Math.abs(gap)) +
+        ' m · ' +
+        (stops[km.indexOf(t.gps)] || 'Waypoint')
+}
+function jobsPanel() {
+  panel(
+    'Local requests',
+    'Day ' +
+      t.day +
+      ' · ' +
+      t.money +
+      ' credits\nOptional jobs refresh at midnight. Your accepted job travels with you.',
+    explore,
+  )
+  if (t.job >= 0) {
+    const j = jobs[t.job],
+      d = t.stage ? j.to : j.from
+    const p = document.createElement('p')
+    p.textContent =
+      j.name +
+      ' · +' +
+      j.reward +
+      '\n' +
+      (t.job === 3
+        ? 'Western mud track'
+        : t.job === 5
+          ? 'Take the western fork at 1,920 m'
+          : stops[km.indexOf(d)] || 'Main road') +
+      ' · ' +
+      d +
+      ' m'
+    $('choices').append(p)
+    button(
+      t.stage ? j.finish : j.action,
+      () => {
+        const msg = work(t)
+        resume()
+        toast(msg)
+      },
+      'primary',
+    )
+    button('Navigate to ' + d + ' m', () => pin(d))
+    button('Release job', () => {
+      t.job = -1
+      t.stage = 0
+      t.gps = -1
+      jobsPanel()
+    })
+  } else
+    for (const i of offers(t)) {
+      const j = jobs[i],
+        done = has('paid' + t.day + '-' + i)
+      button(
+        (done ? '✓ ' : '') + j.name + ' · ' + j.from + ' m · +' + j.reward,
+        () => {
+          if (accept(t, i)) jobsPanel()
+        },
+      ).disabled = done
+    }
+  button('Back to the valley', resume)
+}
+function relax() {
+  resume()
+  hud.hidden = true
+  const restoreHud = () => {
+    hud.hidden = false
+    window.removeEventListener('pointerdown', restoreHud, true)
+    window.removeEventListener('keydown', restoreHud, true)
+  }
+  window.addEventListener('pointerdown', restoreHud, true)
+  window.addEventListener('keydown', restoreHud, true)
+}
+function camp(d: number) {
+  const near = Math.hypot(t.x - road(d), t.d - d) < 24
+  panel(
+    d === 1770 ? 'Bichanakandi camp' : 'Hakaluki camp',
+    !near
+      ? 'Bring your vehicle within 24 m of camp.'
+      : 'The clearing is 10 m east of the road. Unpack the boot, set out a chair and cook on the stove.',
+    explore,
+  )
+  if (!near) return
+  if (t.mode === 'drive' && Math.abs(t.v) > 0.65) {
+    button('Stop before opening the boot', resume)
+    return
+  }
+  if (d === 6350 && !has('haorPermit')) {
+    button('Unlock lakeside camp · 250', () => {
+      if (!pay(t, t.free ? 0 : 250)) return toast('Not enough credits')
+      mark('haorPermit')
+      camp(d)
+    })
+    return
+  }
+  if (!t.camp) {
+    button(
+      'Open boot',
+      () => {
+        t.camp = d
+        camp(d)
+      },
+      'primary',
+    )
+    return
+  }
+  if (t.camp !== d) {
+    button('Locate your camp', () => pin(t.camp))
+    return
+  }
+  for (const [key, name] of [
+    ['pitched', 'Pitch tent'],
+    ['chair', 'Unfold chair'],
+    ['stove', 'Set out stove'],
+  ]) {
+    if (!has(key))
+      button(
+        name +
+          (key === 'stove' && !has('boughtStove') && !t.free
+            ? ' · Buy for 120'
+            : ''),
+        () => {
+          if (key === 'stove' && !has('boughtStove')) {
+            if (!pay(t, t.free ? 0 : 120)) return toast('Not enough credits')
+            mark('boughtStove')
+          }
+          mark(key)
+          camp(d)
+        },
+      )
+  }
+  if (has('stove') && !has('fire'))
+    button('Light stove', () => {
+      mark('fire')
+      camp(d)
+    })
+  if (has('fire')) {
+    button('Boil tea', () => {
+      t.water = 100
+      mark('brew')
+      resume()
+      toast('Tea ready · Water restored')
+    })
+    button('Cook khichuri · 35', () => {
+      if (!pay(t, 35)) return toast('Not enough credits')
+      t.food = 100
+      mark('khichuri')
+      resume()
+    })
+  }
+  if (has('chair') && t.mode !== 'sit')
+    button('Sit by the stove', () => {
+      t.px = road(d) + 9.76
+      t.pd = d - 2.68
+      t.mode = 'sit'
+      t.pa = -Math.PI / 2
+      yaw = 0
+      resume()
+    })
+  if (has('pitched'))
+    button('Sleep until dawn', () => {
+      const wet = rainAt(t)
+      const wake = () => {
+        if (t.time >= 325) t.day++
+        t.time = 325
+        t.water = t.food = 100
+        t.mode = 'walk'
+        t.px = road(d) + 7
+        t.pd = d
+        mark('sleep')
+        resume()
+      }
+      if (!wet || !opt.sound) return wake()
+      let done = false
+      function finish() {
+        if (done) return
+        done = true
+        wake()
+      }
+      panel('Rain on canvas', 'Resting until 05:25…', finish)
+      mix(undefined, 1 / 60, true, false, 0.55)
+      button('Wake now', finish)
+      window.setTimeout(() => {
+        if ($('choices')?.querySelector('h2')?.textContent === 'Rain on canvas')
+          finish()
+      }, 4800)
+    })
+  button('Pack boot', () => {
+    t.camp = 0
+    t.flags = t.flags.filter(
+      (k) => !['chair', 'pitched', 'stove', 'fire'].includes(k),
+    )
+    if (t.mode === 'sit') t.mode = 'walk'
+    resume()
+  })
+  button('Return to camp', resume, 'primary')
+}
+function glove() {
+  panel(
+    'Glovebox',
+    vehicleName() +
+      ' · ' +
+      Math.round(t.fuel) +
+      '% fuel · ' +
+      Math.round(t.phone) +
+      '% phone\n' +
+      t.money +
+      ' credits · ' +
+      (t.charging ? 'USB connected' : 'USB idle'),
+    explore,
+  )
+  button('GPS & stops', map)
+  button(t.charging ? 'Disconnect phone' : 'Plug phone into car', () => {
+    t.charging = !t.charging
+    glove()
+  })
+  button('Headlights · ' + (t.lights ? 'On' : 'Auto'), () => {
+    t.lights = !t.lights
+    glove()
+  })
+  if (fuelStops.some((d) => Math.hypot(road(d) - t.x, d - t.d) < 19))
+    button('Fill tank · ' + (t.free ? 'Free' : '220'), () => {
+      if (t.fuel === 100) return toast('Tank full')
+      if (pay(t, t.free ? 0 : 220)) {
+        t.fuel = 100
+        glove()
+      } else toast('Not enough credits')
+    })
+  if (t.mudLevel > 0)
+    button('Wash vehicle · 30', () => {
+      if (pay(t, 30)) {
+        t.mudLevel = 0
+        glove()
+      } else toast('Not enough credits')
+    })
+  button('Backpack & supplies', bag)
+  button('Close glovebox', resume, 'primary')
+}
+function explore() {
+  const d = focusD(),
+    stop = km[zone()],
+    here = Math.abs(stop - d) < 33,
+    boat = t.mode === 'boat'
+  panel(
+    'Explore',
+    stops[zone()] +
+      ' · ' +
+      Math.round(d) +
+      ' m · ' +
+      clock() +
+      '\n' +
+      (navigation() || 'Choose your own pace.'),
+    resume,
+    'Sylhet  /  Day ' + t.day,
+  )
+  button(
+    t.job >= 0
+      ? jobs[t.job].name +
+          ' · ' +
+          (t.stage ? jobs[t.job].finish : jobs[t.job].action)
+      : 'Local requests · 3 today',
+    jobsPanel,
+    'primary',
+  )
+  if (t.mode === 'drive') button('Glovebox & fuel', glove)
+  if (here) {
+    const info = document.createElement('p')
+    info.textContent =
+      (
+        {
+          2500: 'Walk onto the beach for a picnic, or row north to the stone island.',
+          3350: 'Board the blue boat and follow the bird call into the trees.',
+          4300: 'Walk into the estate to gather, roll and steep tea.',
+          5250: 'Visit the café 11 m east of the sign or row from 17:15 to 19:00.',
+          6350: 'Look west through binoculars on foot. Photograph sunrise between 05:00 and 06:30.',
+        } as Record<number, string>
+      )[stop] || ''
+    if (info.textContent) $('choices').append(info)
+  }
+  if (t.mode === 'sit')
+    button('Stand up', () => {
+      t.mode = 'walk'
+      resume()
+    })
+  if (!boat && here && (stop === 1770 || stop === 6350))
+    button('Boot & camping', () => camp(stop))
+  if (!boat && treeDown(t) && Math.hypot(t.x - base(770), t.d - 770) < 26)
+    button('Move fallen branch', () => {
+      mark('clear' + t.day)
+      resume()
+    })
+  const collect = (
+    key: string,
+    label: string,
+    action: () => void = () => {},
+  ) => {
+    if (!has(key))
+      button(label, () => {
+        action()
+        mark(key)
+        t.notes.push('Day ' + t.day + ' · ' + label)
+        resume()
+        toast('Journal updated')
+      })
+  }
+  if (boat && Math.abs(d - 3350) < 80) {
+    if (distance(wildlife.x, wildlife.d) < 8)
+      collect('kingfisher', 'Spot the kingfisher')
+    else
+      button(
+        'Find the hidden bird · ' + bearing(wildlife.x, wildlife.d),
+        () => {
+          mark('birdHunt')
+          resume()
+        },
+      )
+  }
+  if (boat && Math.abs(d - 2500) < 80) {
+    if (distance(island.x, island.d) < 13)
+      collect('islet', 'Reach the white stone island')
+    else
+      button('Rocky island · ' + bearing(island.x, island.d), () => {
+        mark('islandHunt')
+        resume()
+      })
+  }
+  if (!boat && here && stop === 2500 && t.mode === 'walk' && t.px < road(d) - 8)
+    collect('picnic', 'Picnic by the Dhalai', () => {
+      t.food = 100
+    })
+  if (here && stop === 4300 && t.mode === 'walk') {
+    if (!has('harvest')) collect('harvest', 'Gather tea leaves')
+    else if (!has('rolled')) collect('rolled', 'Roll and dry leaves')
+    else
+      collect('ownTea', 'Steep your own tea', () => {
+        t.water = 100
+      })
+  }
+  if (Math.abs(d - 5250) < 80) {
+    if (boat && t.time >= 1035 && t.time <= 1140)
+      collect('sunset', 'Sunset cruise on the Sari')
+    if (
+      !boat &&
+      t.mode === 'walk' &&
+      Math.hypot(t.px - road(5250) - 11, d - 5250) < 6
+    )
+      button('River café · Lemon tea · 45', () => {
+        if (!pay(t, 45)) return toast('Not enough credits')
+        mark('lemon')
+        t.water = 100
+        resume()
+      })
+  }
+  if (Math.abs(d - 6350) < 80 && t.mode !== 'drive') {
+    button(binocular ? 'Lower binoculars' : 'Raise binoculars', () => {
+      binocular = !binocular
+      resume()
+    })
+    if (binocular && t.time > 300 && t.time < 1120)
+      button('Identify the white birds', () => {
+        panel(
+          'Field guide',
+          'Look for long necks and white plumage above the nets.',
+          explore,
+        )
+        button('Little egret', () => {
+          mark('egret')
+          binocular = false
+          resume()
+          toast('Little egret · Added to passport')
+        })
+        button('Kingfisher', () => toast('Look for a larger white wader'))
+      })
+    if (t.time >= 300 && t.time <= 390) button('Photograph sunrise', photo)
+  }
+  if (t.mode === 'walk')
+    for (const at of [570, 2210, 3870, 7040])
+      if (distance(road(at) + 12, at) < 5)
+        collect('lookout' + at, 'Discover viewpoint · ' + at + ' m')
+  button('Map & GPS', map)
+  button('Travel journal', diary)
+  button('Hide HUD · tap or press a key to restore', relax)
+  button('Back to the valley', resume)
 }
 function diary() {
   panel(
-    'Journey diary',
-    'Ziaul Hasan Saikot · ' +
+    'Travel journal',
+    'Day ' +
+      t.day +
+      '   /   ' +
       (t.distance / 1000).toFixed(2) +
-      ' km travelled · ' +
-      t.flags.filter((s) => s.startsWith('visit')).length +
-      ' stops\n\n' +
-      missions
-        .map(
-          ([k, v]) =>
-            (has(k)
-              ? '✓ '
-              : k === 'parcel' && t.parcel === 'declined'
-                ? 'Skipped · '
-                : '○ ') + v,
-        )
-        .join('\n') +
-      '\n\n' +
-      t.notes.join('\n'),
+      ' km   /   ' +
+      t.flags.filter((f) => f.startsWith('visit')).length +
+      ' of ' +
+      km.length +
+      ' stamps',
+    resume,
+    'Ziaul Hasan Saikot',
+  )
+  const grid = document.createElement('div')
+  grid.className = 'passport'
+  for (const [i, name] of stops.entries()) {
+    const card = button('', () => pin(km[i]), 'stamp', grid)
+    card.innerHTML =
+      '<small>' +
+      (has('visit' + i)
+        ? '✓ VISITED'
+        : '○ ' + (km[i] / 1000).toFixed(2) + ' KM') +
+      '</small><strong>' +
+      name +
+      '</strong><span class="sylhet">' +
+      bengali[i] +
+      '</span>'
+    card.classList.toggle('visited', has('visit' + i))
+    card.style.backgroundPosition =
+      'center,' + ((i * 19) % 100) + '% ' + (15 + ((i * 7) % 80)) + '%'
+  }
+  $('choices').append(grid)
+  const record = document.createElement('p')
+  const foods = [
+    ['seven', 'Seven-layer tea'],
+    ['satkora', 'Satkora curry'],
+    ['khichuri', 'Khichuri'],
+    ['lemon', 'Lemon tea'],
+    ['ownTea', 'Estate tea'],
+  ]
+  record.textContent =
+    'Tastes of Sylhet · ' +
+    (foods
+      .filter(([key]) => has(key))
+      .map(([, name]) => name)
+      .join(' • ') || 'Try the local tea') +
+    '\n' +
+    t.flags.filter((k) => k.startsWith('paid')).length +
+    ' requests · ' +
+    t.flags.filter((k) => k.startsWith('track')).length +
+    ' tracks · ' +
+    t.flags.filter((k) => k.startsWith('lookout')).length +
+    ' viewpoints' +
+    (has('egret') ? ' · Little egret' : '') +
+    (has('sunrise') ? ' · Dawn at the haor' : '')
+  $('choices').append(record)
+  const album = document.createElement('div')
+  album.className = 'album'
+  for (const url of t.photos) {
+    const img = document.createElement('img')
+    img.src = url
+    img.alt = 'Trip photo'
+    album.append(img)
+  }
+  $('choices').append(album)
+  const log = document.createElement('p')
+  log.textContent = t.notes.slice(-16).reverse().join('\n')
+  $('choices').append(log)
+  button('Optional stamps & past entries', () =>
+    panel(
+      'Field notes',
+      missions.map(([k, v]) => (has(k) ? '✓ ' : '○ ') + v).join('\n') +
+        '\n' +
+        t.notes.join('\n'),
+      diary,
+    ),
   )
   if (t.phone >= 1) {
     const input = document.createElement('textarea')
@@ -605,6 +1189,14 @@ function photo() {
   if (t.phone < 2) return toast('Charge your phone first')
   t.phone -= 2
   mark('photo')
+  if (Math.abs(focusD() - 6350) < 80 && t.time >= 300 && t.time <= 390)
+    mark('sunrise')
+  const shot = document.createElement('canvas')
+  shot.width = 320
+  shot.height = 180
+  shot.getContext('2d')!.drawImage(canvas(), 0, 0, 320, 180)
+  t.photos = [shot.toDataURL('image/jpeg', 0.76), ...t.photos].slice(0, 12)
+
   download(
     canvas().toDataURL('image/jpeg', 0.92),
     'valley-' + Date.now() + '.jpg',
@@ -692,6 +1284,7 @@ function meet(i: number) {
         },
         'primary',
       )
+    button('Local activities', explore)
     button('Take photo', photo)
     button('Leave', resume)
     return
@@ -848,6 +1441,17 @@ function meet(i: number) {
   button('Leave', resume)
 }
 function interact() {
+  if (
+    t.mode === 'sit' &&
+    t.camp &&
+    Math.abs(t.pd - t.camp) < 5 &&
+    t.px > road(t.camp)
+  ) {
+    t.mode = 'walk'
+    resume()
+    return
+  }
+
   if (t.mode === 'boat') {
     if (!land(t))
       return toast(
@@ -940,6 +1544,8 @@ function bind() {
       return
     }
     if (paused || e.repeat) return
+    if (e.key.toLowerCase() === 'j') return explore()
+    if (e.key.toLowerCase() === 'g' && t.mode === 'drive') return glove()
     if (e.key === 'Shift') {
       held.add('sprint')
       return
@@ -1018,7 +1624,7 @@ function controlsInput() {
 }
 function tick() {
   const { throttle, turn, brake } = controlsInput()
-  step(t, throttle, turn, brake)
+  step(t, throttle, turn, brake, 1 / 60, opt.vehicle)
   if (t.mode !== 'walk') return
   walk(t, turn + stickX, throttle + stickY, runningOnFoot || held.has('sprint'))
 }
@@ -1055,6 +1661,7 @@ function loop(now: number) {
     brake || throttle * t.v < 0,
     false,
     dt,
+    binocular,
   )
   const shore = channel(focusD())
   mix(
@@ -1070,7 +1677,7 @@ function loop(now: number) {
         ? clamp(1 - ((t.mode === 'drive' ? t.x : t.px) - shore.near) / 13, 0, 1)
         : 0,
   )
-  if (frame++ % 3 === 0) update()
+  if (frame++ % 3 === 0 || cam === 2) update()
   if (now - saveAt > 8000) {
     saveAt = now
     save()
@@ -1078,6 +1685,7 @@ function loop(now: number) {
 }
 export async function launch(state: Trip) {
   await setup()
+  binocular = false
   t = state
   cam = yaw = pitch = carry = 0
   running = true

@@ -49,8 +49,28 @@ export const excursions = [
     flag: 'haor',
     action: 'Add a birdwatching note',
     story:
-      'Hakaluki Haor stretches across Sylhet and Moulvibazar. Look over the fishing nets for a flock of birds, then continue to the turning point to drive back.',
+      'Hakaluki Haor stretches across Sylhet and Moulvibazar. Look over the fishing nets for a flock of birds, then follow the forest road to Lawachara.',
     water: 0x366969,
+  },
+  {
+    d: 7000,
+    name: 'Sreemangal Tea Hills',
+    bn: 'শ্রীমঙ্গল',
+    flag: 'hills',
+    action: 'Sketch the shade trees',
+    story:
+      'Pause beneath the shade trees above the tea rows. A footpath on the right leads to a quiet overlook.',
+    water: 0,
+  },
+  {
+    d: 7550,
+    name: 'Lawachara Forest Gate',
+    bn: 'লাউয়াছড়া',
+    flag: 'forest',
+    action: 'Record the forest sounds',
+    story:
+      'At the edge of Lawachara, turn off the engine and listen for the calls in the canopy.',
+    water: 0,
   },
 ]
 export const stops = [
@@ -63,7 +83,13 @@ export const stops = [
   ...excursions.map((e) => e.name),
 ]
 export const km = [0, 390, 660, 1120, 1470, 1770, ...excursions.map((e) => e.d)]
-export const fork = (d: number) => d > 510 && d < 1020
+export const shortcuts = [
+  [510, 1020, 107],
+  [1920, 2180, 32],
+  [2780, 3070, 34],
+  [5580, 5890, 38],
+]
+export const fork = (d: number) => shortcuts.some(([a, b]) => d > a && d < b)
 export function base(d: number) {
   const x = 14 * Math.sin(d / 76) ** 2 - 22 * Math.sin(d / 125) ** 2
   if (d <= 1830) return x
@@ -73,21 +99,34 @@ export function base(d: number) {
     Math.min(1, u / 260) ** 2 * (24 * Math.sin(u / 139) + 9 * Math.sin(u / 53))
   )
 }
-export const road = (d: number) =>
-  base(d) + (fork(d) ? 107 * Math.sin((Math.PI * (d - 510)) / 510) ** 2 : 0)
+export function road(d: number) {
+  const path = shortcuts.find(([a, b]) => d > a && d < b)
+  return (
+    base(d) +
+    (path
+      ? path[2] * Math.sin((Math.PI * (d - path[0])) / (path[1] - path[0])) ** 2
+      : 0)
+  )
+}
 const ridge = (d: number) =>
   17 - 17 * Math.cos(d / 234) + 4 * Math.sin(d / 73) ** 2
 // Give each waterfront a level basin, smoothly graded into the hills.
 export function height(d: number) {
   if (d < 2200) return ridge(d)
-  const stop = excursions.find((e) => Math.abs(e.d - d) < 300)
+  const stop = excursions.find(
+    (e) => Math.abs(e.d - d) < (e.d >= 7000 ? 270 : 300),
+  )
   if (!stop) return ridge(d)
-  const k = clamp((Math.abs(d - stop.d) - 117) / 183, 0, 1)
+  const k = clamp(
+    (Math.abs(d - stop.d) - 117) / (stop.d >= 7000 ? 153 : 183),
+    0,
+    1,
+  )
   const plateau = stop.water ? 6 : 25
   return plateau + (ridge(d) - plateau) * k * k * (3 - 2 * k)
 }
 export const teaZone = (d: number) =>
-  (d > 235 && d < 510) || Math.abs(d - 4300) < 250
+  (d > 235 && d < 510) || Math.abs(d - 4300) < 250 || Math.abs(d - 7000) < 205
 // Both banks follow the valley, then bend away from the road upstream.
 export const watersides = [
   0,
@@ -183,6 +222,13 @@ export const surface = (x: number, d: number, rain: boolean) =>
         : 'Gravel'
       : 'Grass'
 const riverDefaults = {
+  job: -1,
+  stage: 0,
+  jobDay: 0,
+  gps: -1,
+  camp: 0,
+  mudLevel: 0,
+  photos: [] as string[],
   surmaDock: 9,
   piyainDock: 1466,
   dhalaiDock: 2506,
@@ -267,6 +313,15 @@ export function restore(raw: string) {
     )
       throw Error()
   }
+  if (
+    t.mode === 'boat' &&
+    Math.hypot(t.px - island.x, t.pd - island.d) < 8.4 &&
+    landingZone(t.dhalaiDock, 2500)
+  ) {
+    t.pd = t.dhalaiDock
+    t.px = limits(t.pd).right
+    t.boatSpeed = 0
+  }
   // Move a boat saved inside newly grown roots back to its last landing.
   if (
     t.mode === 'boat' &&
@@ -280,6 +335,24 @@ export function restore(raw: string) {
     t.boatSpeed = 0
   }
   if (
+    t.mudLevel < 0 ||
+    t.mudLevel > 1 ||
+    !Number.isSafeInteger(t.jobDay) ||
+    t.jobDay < 0 ||
+    t.jobDay > t.day ||
+    !Number.isInteger(t.job) ||
+    t.job < -1 ||
+    t.job > 5 ||
+    ![0, 1].includes(t.stage) ||
+    ![0, 1770, 6350].includes(t.camp) ||
+    t.gps < -1 ||
+    t.gps > 7600 ||
+    t.photos.length > 12 ||
+    t.photos.some(
+      (v: string) =>
+        !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ||
+        v.length > 140000,
+    ) ||
     !Number.isSafeInteger(t.day) ||
     !Number.isSafeInteger(t.money) ||
     t.money < 0 ||
@@ -348,7 +421,7 @@ export function rainAt(t: Trip) {
   )
 }
 export const routeStart = -18,
-  routeEnd = 6400
+  routeEnd = 7600
 export function facingEnd(t: Trip) {
   return (
     t.mode === 'drive' &&
@@ -390,6 +463,7 @@ export function step(
   turn: number,
   brake: boolean,
   h = 1 / 60,
+  vehicle = 0,
 ) {
   const free = t.free,
     drive = t.mode === 'drive',
@@ -412,12 +486,18 @@ export function step(
   const s = surface(t.x, t.d, rain),
     mud = s === 'Mud',
     rough = s === 'Grass' || mud
-  const grip = mud ? 0.48 : s === 'Wet road' ? 0.81 : s === 'Asphalt' ? 1 : 0.72
+  const [power, turnRate, traction, stopping, consumption] =
+    handling[vehicle] || handling[0]
+  const flooded = rain && poolAt(t.x, t.d)
+  const grip =
+    (flooded ? 0.66 : 1) *
+    (rough || s === 'Gravel' ? traction : 1) *
+    (mud ? 0.48 : s === 'Wet road' ? 0.81 : s === 'Asphalt' ? 1 : 0.72)
   const limit =
     Math.min(t.low ? 9 : rough ? 13 : 24, mud ? (t.low ? 9 : 5) : 26) *
     (0.65 + t.condition * 0.0035)
   const driveForce =
-    throttle * t.v < 0 ? 10 : !t.fuel ? 0 : (t.low ? 8 : 5) * grip
+    throttle * t.v < 0 ? 10 : !t.fuel ? 0 : (t.low ? 8 : 5) * grip * power
   const grade = (height(t.d + 1) - height(t.d - 1)) * 0.5 * Math.cos(t.a)
   t.v += h * (throttle * driveForce - grade * 8 - t.v * Math.abs(t.v) * 0.006)
   t.v =
@@ -427,7 +507,7 @@ export function step(
       Math.abs(t.v) -
         h *
           (brake
-            ? 17
+            ? 17 * stopping
             : !throttle && Math.abs(t.v) < 0.5
               ? 2
               : rough
@@ -438,11 +518,25 @@ export function step(
   if (t.v > limit) t.v = Math.max(limit, t.v - h * 7)
   t.steer += (turn - t.steer) * h * 6
   t.a +=
-    h * t.steer * grip * Math.sign(t.v) * Math.min(1.25, Math.abs(t.v) * 0.34)
+    h *
+    t.steer *
+    grip *
+    turnRate *
+    Math.sign(t.v) *
+    Math.min(1.25, Math.abs(t.v) * 0.34)
   const ds = t.v * h,
     x = t.x + ds * Math.sin(t.a),
     d = t.d + ds * Math.cos(t.a)
   if ((d > routeEnd && d > t.d) || (d < routeStart && d < t.d)) {
+    t.v = 0
+    return
+  }
+  if (
+    treeDown(t) &&
+    Math.abs(d - 770) < 5 &&
+    Math.abs(x - base(d)) < 4.5 &&
+    Math.abs(d - 770) < Math.abs(t.d - 770)
+  ) {
     t.v = 0
     return
   }
@@ -455,11 +549,27 @@ export function step(
     t.d = d
   }
   t.distance += Math.abs(ds)
+  t.mudLevel = clamp(
+    t.mudLevel +
+      Math.abs(ds) * (mud ? 0.012 : rough ? 0.002 : rain ? -0.001 : 0),
+    0,
+    1,
+  )
+  if (
+    t.job === 5 &&
+    t.stage &&
+    Math.abs(d - 2050) < 25 &&
+    Math.abs(x - base(d)) < 3
+  )
+    stamp(t, 'survey')
+  if (fork(d) && Math.abs(x - base(d)) < 3 && Math.abs(x - road(d)) > 16)
+    stamp(t, 'track' + shortcuts.findIndex(([a, b]) => d > a && d < b))
 
   if (!free)
     t.fuel = Math.max(
       0,
-      t.fuel - Math.abs(ds) * (mud ? 0.069 : t.low ? 0.044 : 0.026),
+      t.fuel -
+        consumption * Math.abs(ds) * (mud ? 0.069 : t.low ? 0.044 : 0.026),
     )
 }
 
@@ -545,6 +655,11 @@ function limits(d: number) {
 export function navigable(x: number, d: number) {
   if (d < -17 || d > routeEnd || Math.abs(d - riverOrigin(d)) > 76) return false
   const { left, right } = limits(d)
+  if (
+    Math.abs(d - island.d) < 10 &&
+    Math.hypot(x - island.x, d - island.d) < 8.4
+  )
+    return false
   if (x < left || x > right || trunkAt(x, d, clearance)) return false
   // Under Keane Bridge only the open spans are navigable.
   return (
@@ -668,4 +783,168 @@ function sail(
     t.px += dx
   else t.boatSpeed = 0
   t.stroke += h * t.boatSpeed * 1.01
+}
+
+// Engine pull, steering response, loose-surface grip, braking, fuel use.
+const handling = [
+  [1, 1, 1, 1, 1],
+  [1.42, 0.95, 1.17, 1.13, 1.19],
+  [1.09, 1.12, 1.27, 1, 0.99],
+  [1.56, 1.21, 0.67, 1.24, 1.08],
+  [1.18, 0.96, 0.77, 1.08, 0.91],
+  [0.94, 1.08, 0.81, 0.93, 0.81],
+  [0.85, 1.18, 0.96, 0.92, 0.71],
+  [0.78, 1.07, 1.1, 0.9, 0.95],
+]
+export const island = { x: channel(2543)!.near - 19, d: 2543 }
+export const wildlife = { x: channel(3344)!.near - 31, d: 3344 }
+export const fuelStops = [8, 1126, 1770, ...excursions.map((e) => e.d)]
+export const pools = [570, 890, 1378, 2130, 3212, 5740]
+export const poolAt = (x: number, d: number) =>
+  pools.some((p) => Math.abs(p - d) < 5 && Math.abs(x - road(d) + 2) < 1.9)
+export const treeDown = (t: Trip) =>
+  t.day % 2 === 0 && rainAt(t) && !t.flags.includes('clear' + t.day)
+export const mist = (t: Trip) => clamp(1 - Math.abs(t.time - 357) / 85, 0, 1)
+export function stamp(t: Trip, k: string) {
+  if (!t.flags.includes(k)) t.flags.push(k)
+}
+export const jobs = [
+  {
+    name: 'Fresh tea parcel',
+    from: 390,
+    to: 1120,
+    action: 'Collect the tea',
+    finish: 'Deliver at the bazar',
+    reward: 330,
+  },
+  {
+    name: 'Shop supplies',
+    from: 8,
+    to: 1770,
+    action: 'Load groceries',
+    finish: 'Drop supplies at camp',
+    reward: 440,
+  },
+  {
+    name: 'A lift to Jaflong',
+    from: 1120,
+    to: 1470,
+    action: 'Welcome the traveller',
+    finish: 'Drop off at Jaflong',
+    reward: 240,
+  },
+  {
+    name: 'Mud rescue',
+    from: 713,
+    to: 713,
+    action: 'Hook up the tow rope',
+    finish: 'Pull in low range',
+    reward: 410,
+  },
+  {
+    name: 'Roadside tyre change',
+    from: 2430,
+    to: 2430,
+    action: 'Jack up the car',
+    finish: 'Fit the spare wheel',
+    reward: 290,
+  },
+  {
+    name: 'Scout a detour',
+    from: 1880,
+    to: 2210,
+    action: 'Start the survey',
+    finish: 'Report on the dirt road',
+    reward: 380,
+  },
+]
+export const offers = (t: Trip) =>
+  [
+    [0, 2, 4],
+    [1, 3, 5],
+    [2, 3, 0],
+    [5, 1, 4],
+    [3, 4, 2],
+    [1, 5, 0],
+  ][(t.day - 1) % 6]
+export function accept(t: Trip, i: number) {
+  if (
+    t.job !== -1 ||
+    !offers(t).includes(i) ||
+    t.flags.includes('paid' + t.day + '-' + i)
+  )
+    return false
+  t.job = i
+  t.stage = 0
+  t.jobDay = t.day
+  t.gps = jobs[i].from
+  t.flags = t.flags.filter((f) => f !== 'survey')
+  return true
+}
+export function work(t: Trip) {
+  const task = jobs[t.job]
+  if (!task) return 'Choose a job first'
+  const d = t.stage ? task.to : task.from
+  if (
+    t.mode !== 'drive' ||
+    Math.abs(t.v) > 0.65 ||
+    Math.hypot(t.x - (t.job === 3 ? base : road)(d), t.d - d) > 15
+  )
+    return 'Park within 15 m of the marker'
+  if (!t.stage) {
+    t.stage = 1
+    t.gps = task.to
+    return task.action + ' ✓'
+  }
+  if (t.job === 3 && !t.low) return 'Select low range with L or 4H'
+  if (t.job === 5 && !t.flags.includes('survey'))
+    return 'Drive the gravel shortcut at 2050 m'
+  const key = 'paid' + t.jobDay + '-' + t.job
+  if (t.flags.includes(key)) return 'Already paid'
+  stamp(t, key)
+  t.money += task.reward
+  t.job = -1
+  t.stage = 0
+  t.gps = -1
+  return 'Earned ' + task.reward + ' credits'
+}
+export function villagers(t: Trip, focus: number) {
+  const residents: {
+    x: number
+    d: number
+    role: string
+    phase: number
+    facing: number
+  }[] = []
+  const hour = t.time / 60
+  for (const center of [390, 1120, 4300, 5250, 7000]) {
+    if (Math.abs(focus - center) > 70) continue
+    const market = center === 1120,
+      cafe = center === 5250
+    if (hour < (market ? 7 : 6) || hour > (market ? 21 : cafe ? 20 : 17.5))
+      continue
+    const lunch = hour >= 12 && hour < 14
+    for (let i = 0; i < (lunch ? 2 : market ? 5 : 4); i++) {
+      const phase = t.riverClock * 0.19 + i * 1.79
+      const d =
+        center +
+        (market ? -7 - i * 3 : cafe ? -10 - i * 1.95 : 3 * i - 6) +
+        (market ? 1 : cafe ? 0.51 : 2.3) * Math.sin(phase)
+      const x =
+        road(d) +
+        (market
+          ? -7.26 - 0.61 * Math.cos(phase)
+          : cafe
+            ? 10 + i * 0.71
+            : 12 + i * 1.52)
+      residents.push({
+        x,
+        d,
+        phase,
+        role: market ? 'shop' : cafe || lunch ? 'rest' : 'pick',
+        facing: market ? -1.57 : Math.cos(phase) > 0 ? Math.PI : 0,
+      })
+    }
+  }
+  return residents
 }

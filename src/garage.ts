@@ -6,4 +6,5 @@ export const garage = [
   ['Executive Sedan', 'Executive', '#204268'],
   ['1990s Sedan', 'Sedan', '#7bc5c2'],
   ['Kei Canopy Truck', 'Kei', '#5484ac'],
+  ['Sylhet CNG', 'CNG', '#087d48'],
 ]
