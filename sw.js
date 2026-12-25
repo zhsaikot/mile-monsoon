@@ -1,0 +1,5 @@
+
+const id='mile-1798168036502'
+self.oninstall=e=>e.waitUntil(caches.open(id).then(c=>c.addAll(["./","./0.mp3","./1.mp3","./2.mp3","./grain.png","./index.html","./valley.webp","./assets/barlow-condensed-latin-800-normal-BKzMuPgK.woff2","./assets/barlow-condensed-latin-800-normal-e9GbPXiK.woff","./assets/game-DKEUgn_Q.js","./assets/ibm-plex-mono-latin-500-normal-DCk7SIos.woff2","./assets/ibm-plex-mono-latin-500-normal-DRBRHyJt.woff","./assets/index-BEZUgq-X.css","./assets/index-CLljSrcl.js","./assets/manrope-latin-700-normal-CFx_F9Gr.woff","./assets/manrope-latin-700-normal-Dm28137k.woff2","./licenses/barlow-condensed.txt","./licenses/ibm-plex-mono.txt","./licenses/lucide.txt","./licenses/manrope.txt","./licenses/three.txt"])).then(()=>self.skipWaiting()))
+self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mile-')&&k!==id).map(k=>caches.delete(k)))).then(()=>clients.claim()))
+self.onfetch=e=>e.respondWith(caches.open(id).then(c=>c.match(e.request,{ignoreVary:true,ignoreSearch:e.request.mode==="navigate"})).then(r=>r||fetch(e.request)))
