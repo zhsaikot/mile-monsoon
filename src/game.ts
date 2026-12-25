@@ -13,6 +13,13 @@ import {
 import {
   road,
   channel,
+  mooring,
+  landingTarget,
+  canBoard,
+  board,
+  nearLanding,
+  land,
+  riverOrigin,
   base,
   km,
   stops,
@@ -120,7 +127,30 @@ function nearest() {
   if (distance(t.x, t.d) < Math.min(best, 3.2)) return -2
   return id
 }
+function bearing(x: number, d: number) {
+  const angle = Math.atan2(x - t.px, d - t.pd) - t.pa - yaw
+  const arrow = '↑↗→↘↓↙←↖'[((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8]
+  return arrow + ' ' + Math.ceil(distance(x, d)) + ' m'
+}
 function objective() {
+  if (t.mode === 'boat') {
+    const river = riverOrigin(t.pd) ? 'Piyain' : 'Surma'
+    if (nearLanding(t))
+      return (
+        river +
+        (Math.abs(t.boatSpeed) > 0.85
+          ? ' · Stop to go ashore'
+          : ' · At the bank')
+      )
+    const target = landingTarget(t)
+    return river + ' · Road bank ' + bearing(target.x, target.d)
+  }
+  if (t.mode === 'walk' && channel(t.pd)) {
+    const m = mooring(t)
+    if (canBoard(t)) return 'Blue boat · Board here'
+    if (distance(m.shore, m.d) < 35 && nearest() < 0)
+      return 'Blue boat ' + bearing(m.shore, m.d)
+  }
   if (t.condition < 40) return 'Condition low · Visit Salim'
   if (!t.fuel) return 'Out of fuel · Pause → Recover'
   if (t.free && t.mode === 'drive') return 'Free Drive · Explore Sylhet'
@@ -227,7 +257,7 @@ function controls() {
       $('right'),
     ).title = 'Turn view around'
   }
-  if (t.mode === 'drive')
+  if (t.mode === 'drive' || t.mode === 'boat')
     for (const [id, n] of [
       ['left', 'ChevronLeft'],
       ['right', 'ChevronRight'],
@@ -251,8 +281,13 @@ function controls() {
         b.classList.remove('held')
       }
     }
-  if (t.mode === 'drive') {
-    const hand = button('P', () => {}, '', $('right'))
+  if (t.mode === 'drive' || t.mode === 'boat') {
+    const hand = button(
+      t.mode === 'boat' ? 'Stop' : 'P',
+      () => {},
+      '',
+      $('right'),
+    )
     hand.title = 'Hold to brake'
     hand.onpointerdown = (e) => {
       auto = false
@@ -260,16 +295,17 @@ function controls() {
       held.add('brake')
     }
     hand.onlostpointercapture = () => held.delete('brake')
-    button(
-      t.low ? '4L' : '4H',
-      () => {
-        t.low = !t.low
-        controls()
-      },
-      '',
-      $('left'),
-    )
-    if (opt.auto)
+    if (t.mode === 'drive')
+      button(
+        t.low ? '4L' : '4H',
+        () => {
+          t.low = !t.low
+          controls()
+        },
+        '',
+        $('left'),
+      )
+    if (opt.auto && t.mode === 'drive')
       button(
         auto ? 'Stop' : 'Auto',
         () => {
@@ -305,32 +341,48 @@ function update() {
     (rainAt(t) ? 'Rain' : stops[zone()]) +
     '</small><br>' +
     objective()
-  hud.querySelector('.meters')!.innerHTML = drive
-    ? '<b>' +
-      speed +
-      '</b><small>km/h · ' +
-      gear +
-      '<br>' +
-      surface(t.x, t.d, rainAt(t)) +
-      ' · Fuel ' +
-      Math.ceil(t.fuel) +
-      '%</small>'
-    : '<small>Cash ' + t.money + ' · ' + Math.ceil(t.phone) + '% ☏</small>'
+  hud.querySelector('.meters')!.innerHTML =
+    t.mode === 'boat'
+      ? '<b>' +
+        Math.round(Math.abs(t.boatSpeed) * 3.6) +
+        '</b><small>km/h · Boat<br>4×4 · ' +
+        Math.round(distance(t.x, t.d)) +
+        ' m</small>'
+      : drive
+        ? '<b>' +
+          speed +
+          '</b><small>km/h · ' +
+          gear +
+          '<br>' +
+          surface(t.x, t.d, rainAt(t)) +
+          ' · Fuel ' +
+          Math.ceil(t.fuel) +
+          '%</small>'
+        : '<small>Cash ' + t.money + ' · ' + Math.ceil(t.phone) + '% ☏</small>'
   const n = nearest(),
     pr = $('prompt')
   pr.hidden = false
   pr.style.display = 'flex'
-  const msg = drive
-    ? Math.abs(t.v) < 0.65
-      ? 'Exit 4×4'
-      : ''
-    : t.mode === 'sit'
-      ? 'At the bench'
-      : n === -2
-        ? 'Enter 4×4'
-        : n >= 0
-          ? names[n]
-          : ''
+  const msg =
+    t.mode === 'boat'
+      ? nearLanding(t)
+        ? Math.abs(t.boatSpeed) > 0.85
+          ? 'Slow down'
+          : 'Go ashore'
+        : ''
+      : canBoard(t)
+        ? 'Board boat'
+        : drive
+          ? Math.abs(t.v) < 0.65
+            ? 'Exit 4×4'
+            : ''
+          : t.mode === 'sit'
+            ? 'At the bench'
+            : n === -2
+              ? 'Enter 4×4'
+              : n >= 0
+                ? names[n]
+                : ''
   if (msg) pr.textContent = opt.keys.interact.toUpperCase() + '  ·  ' + msg
   else pr.style.display = 'none'
   $('cockpit').classList.toggle('wet', rainAt(t))
@@ -722,6 +774,27 @@ function meet(i: number) {
   button('Leave', resume)
 }
 function interact() {
+  if (t.mode === 'boat') {
+    if (!land(t))
+      return toast(
+        nearLanding(t) ? 'Stop first' : 'Approach the bank beside the road',
+      )
+    yaw = pitch = 0
+    resume()
+    toast('Moored · Walk uphill to the road')
+    return
+  }
+  if (board(t)) {
+    auto = false
+    cam = yaw = pitch = 0
+    resume()
+    toast(
+      matchMedia('(pointer: coarse)').matches
+        ? 'Arrows to steer · Stop near the bank'
+        : 'W/S move · A/D turn · Space to stop · E to land',
+    )
+    return
+  }
   if (t.mode === 'drive') {
     if (Math.abs(t.v) > 0.65) return toast('Brake to a stop first')
     for (const side of [-1, 1, 0]) {
@@ -790,6 +863,10 @@ function bind() {
       held.add('sprint')
       return
     }
+    if (t.mode === 'boat' && e.key.toLowerCase() === 'v') {
+      yaw = yaw === 0 ? Math.PI : 0
+      return
+    }
     if (t.mode !== 'drive' && e.key.toLowerCase() === 'v') {
       t.pa += Math.PI
       return
@@ -801,11 +878,11 @@ function bind() {
     if (k === 'interact') interact()
     if (k === 'camera') t.mode === 'drive' ? camera() : photo()
     if (k === 'map') map()
-    if (k === 'low') {
+    if (k === 'low' && t.mode !== 'boat') {
       t.low = !t.low
       controls()
     }
-    if (k === 'lights') {
+    if (k === 'lights' && t.mode !== 'boat') {
       t.lights = !t.lights
       toast(t.lights ? 'Lights on' : 'Lights off')
     }
@@ -828,14 +905,14 @@ function bind() {
   c.onpointermove = (e) => {
     if (paused || !c.hasPointerCapture(e.pointerId)) return
     const dx = (e.clientX - lastX) * 0.000065 * opt.sensitivity
-    if (t.mode === 'drive') yaw += dx
+    if (t.mode === 'drive' || t.mode === 'boat') yaw += dx
     else t.pa += dx
     pitch = clamp(pitch - (e.clientY - lastY) * 0.003, -0.52, 0.48)
     lastX = e.clientX
     lastY = e.clientY
   }
   c.onlostpointercapture = () => {
-    if (t.mode === 'drive') yaw = pitch = 0
+    if (t.mode === 'drive' || t.mode === 'boat') yaw = pitch = 0
   }
   c.addEventListener(
     'webglcontextlost',
@@ -903,9 +980,11 @@ function loop(now: number) {
     dt,
     rainAt(t),
     ['Mud', 'Grass', 'Gravel'].includes(surface(t.x, t.d, rainAt(t))),
-    shore
-      ? clamp(1 - ((t.mode === 'drive' ? t.x : t.px) - shore.near) / 13, 0, 1)
-      : 0,
+    t.mode === 'boat'
+      ? 1
+      : shore
+        ? clamp(1 - ((t.mode === 'drive' ? t.x : t.px) - shore.near) / 13, 0, 1)
+        : 0,
   )
   if (frame++ % 3 === 0) update()
   if (now - saveAt > 8000) {

@@ -1,6 +1,16 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { height, road, boatPath, channel, terrain, obstacles, km } from './trip'
+import {
+  height,
+  road,
+  craftPose,
+  mooring,
+  type Trip,
+  channel,
+  terrain,
+  obstacles,
+  km,
+} from './trip'
 
 export const bengali = [
   'সুরমা নদী',
@@ -241,6 +251,8 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
   box(wood, -10, 0.78, -12, 0.12, 1.65, 0.12)
   flush()
   const boats: T.Group[] = []
+  const landings: T.Group[] = []
+  const oars: T.Group[] = []
   for (const d of [0, 1470]) {
     start(d)
     if (d === 1470) {
@@ -263,6 +275,26 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
       sign('জাফলং • পিয়াইন', -11, 1.84, 9, 3, 0.78, Math.PI / 2)
       box(wood, -11, 0.78, 9, 0.12, 1.65, 0.12)
     }
+    flush()
+    // A small timber landing marks the currently moored blue boat.
+    start(d)
+    landings.push(group)
+    for (let j = 0; j < 10; j++)
+      box(
+        j % 2 ? 0x865331 : 0x9c633e,
+        -0.85 + j * 0.23,
+        0.34,
+        0,
+        0.216,
+        0.13,
+        1.65,
+      )
+    for (const z of [-0.77, 0.77]) {
+      box(wood, -0.82, -0.23, z, 0.12, 2.24, 0.12)
+      box(0xffbc43, -0.82, 0.84, z, 0.15, 0.16, 0.15)
+    }
+    box(wood, 0.7, 1.45, -0.78, 0.09, 2.26, 0.1)
+    sign('নৌকা • BOAT', 0.7, 2.28, -0.78, 2.25, 0.56, 1.31)
     flush()
     for (let i = 0; i < 3; i++) {
       start(d)
@@ -333,6 +365,28 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
           -Math.PI / 2,
         )
       }
+      if (i === 2) {
+        box(0xc08b4b, 0, 0.505, 0, 1.68, 0.105, 0.47)
+        for (const side of [-1, 1]) {
+          const arm = new T.Group()
+          arm.position.set(side * 0.27, 0.73, 0.41)
+          group.add(arm)
+          oars.push(arm)
+          for (const [x, w, h, l, color] of [
+            [1.02, 2.25, 0.046, 0.046, 0xca975a],
+            [2.22, 0.72, 0.11, 0.21, 0x774122],
+          ]) {
+            const plank = new T.Mesh(
+              new T.BoxGeometry(w, h, l),
+              new T.MeshStandardMaterial({ color }),
+            )
+            plank.position.x = side * x
+            arm.add(plank)
+          }
+        }
+        flush()
+        continue
+      }
       box(black, 0, 0.85, -1.76, 0.043, 1.6, 0.05)
       box(green, 0.399, 1.42, -1.76, 0.76, 0.45, 0.036)
       part(new T.CircleGeometry(0.14, 24), 0xe52e24, 0.385, 1.42, -1.735)
@@ -386,13 +440,29 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     obstacles.push([road(d) + x, d - z, 0.78, 1.52])
     flush()
   }
-  return (focus: number, time: number, seconds: number) => {
+  return (focus: number, time: number, seconds: number, t: Trip) => {
     sections.forEach((s) => (s.group.visible = Math.abs(focus - s.d) < 150))
     hands.forEach(
       (h, i) => (h.rotation.z = (-Math.PI * 2 * time) / (i % 2 ? 60 : 720)),
     )
+    landings.forEach((landing, i) => {
+      const origin = i * 1470,
+        m = mooring(t, origin)
+      landing.visible =
+        Math.abs(focus - origin) < 150 &&
+        !(t.mode === 'boat' && Math.abs(t.pd - origin) < 100)
+      landing.position.set(channel(m.d)!.near, channel(m.d)!.level, -m.d)
+    })
+    oars.forEach((arm, i) => {
+      const side = i % 2 ? 1 : -1
+      const moving =
+        t.mode === 'boat' && Math.abs(t.pd - (i < 2 ? 0 : 1470)) < 100
+      arm.visible = moving
+      arm.rotation.z = side * (-0.285 + 0.116 * Math.cos(t.stroke))
+      arm.rotation.y = side * 0.42 * Math.sin(t.stroke)
+    })
     boats.forEach((boat, i) => {
-      const pose = boatPath(i >= 3 ? 1470 : 0, i % 3, seconds)
+      const pose = craftPose(t, i >= 3 ? 1470 : 0, i % 3, seconds)
       boat.position.set(pose.x, pose.y, -pose.d)
       boat.rotation.y = pose.angle
       boat.rotation.z = 0.018 * Math.sin(seconds * 1.2 + i)

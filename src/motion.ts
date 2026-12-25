@@ -9,8 +9,8 @@ import {
   type Trip,
 } from './trip'
 export function previousPose(t: Trip) {
-  const { x, d, a, v, steer, px, pd, distance } = t
-  return { x, d, a, v, steer, px, pd, distance }
+  const { x, d, a, v, steer, px, pd, pa, boatSpeed, stroke, distance } = t
+  return { x, d, a, v, steer, px, pd, pa, boatSpeed, stroke, distance }
 }
 export function samplePose(
   t: Trip,
@@ -102,7 +102,7 @@ export class Follow {
       if (
         blocked(xx, dd, 0.19) ||
         (!drive && inCar(t, xx, dd, 0.14)) ||
-        terrain(xx, dd) > floorAt(x, d) + 1.25
+        (t.mode !== 'boat' && terrain(xx, dd) > floorAt(x, d) + 1.25)
       ) {
         limit = Math.max(start, dist - 0.19)
         break
@@ -111,9 +111,14 @@ export class Follow {
     this.radius +=
       (limit - this.radius) *
       (snap ? 1 : -Math.expm1(-dt * (limit < this.radius ? 24 : 6)))
-    const y = drive ? height(d) + 0.07 : floorAt(x, d)
+    const y =
+      t.mode === 'boat'
+        ? channel(d)!.level
+        : drive
+          ? height(d) + 0.07
+          : floorAt(x, d)
     const aimY = y + (drive ? 1.3 : t.mode === 'sit' ? 1.04 : 1.22)
-    const lift = (drive ? 0.25 : 0.29) - this.tilt
+    const lift = (drive ? 0.25 : t.mode === 'boat' ? 0.38 : 0.29) - this.tilt
     return {
       x: x - dx * this.radius,
       d: d + dz * this.radius,

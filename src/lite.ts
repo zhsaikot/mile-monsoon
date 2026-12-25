@@ -1,4 +1,13 @@
-import { channel, boatPath, base, road, fork, rainAt, type Trip } from './trip'
+import {
+  channel,
+  craftPose,
+  mooring,
+  base,
+  road,
+  fork,
+  rainAt,
+  type Trip,
+} from './trip'
 export const lite = document.createElement('canvas')
 type Place = { x: number; d: number; label: string }
 export function overhead(
@@ -49,12 +58,19 @@ export function overhead(
       rect('#23615e', left + 2, -bank - i, near - left - 5, 1.1)
     }
     for (let i = 0; i < 3; i++) {
-      const pose = boatPath(bank, i, performance.now() / 1000)
+      const pose = craftPose(t, bank, i, performance.now() / 1000)
       c.save()
       c.translate(pose.x, -pose.d)
       c.rotate(pose.angle)
       oval('#523620', 0, 0, 0.85, 3.5)
-      rect('#c6a366', -0.74, -1, 1.48, 2.5)
+      rect(
+        i === 2 ? '#3e9be5' : '#c6a366',
+        -0.74,
+        i === 2 ? -2 : -1,
+        1.48,
+        i === 2 ? 4 : 2.5,
+      )
+      if (i === 2) oval('#ffe2a1', 0, 2.62, 0.37)
       c.restore()
     }
   }
@@ -107,6 +123,10 @@ export function overhead(
     c.fillStyle = '#fff4d5'
     c.fillText(text, 0, -17)
     c.restore()
+  }
+  if (!drive && t.mode !== 'boat') {
+    const m = mooring(t)
+    if (Math.abs(d - m.d) < far) label('Boat', m.x, m.d)
   }
   places.forEach((p, i) => {
     if (Math.abs(p.d - d) > far) return

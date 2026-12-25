@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { boatPath, channel, reaches, road, terrain } from './trip'
+import { craftPose, type Trip, channel, reaches, road, terrain } from './trip'
 
 // Periodic wave slopes. Two scrolling scales break up the reflected skyline.
 function slopes() {
@@ -43,7 +43,7 @@ void main(){
 }`
 const fragmentShader = `
 uniform sampler2D tDiffuse,ripples;
-uniform float seconds,light;
+uniform float seconds,light,propulsion;
 uniform vec3 deep,haze,glint;
 uniform vec4 craft[3];
 varying vec4 reflection;
@@ -66,7 +66,7 @@ void main(){
  float side=abs(dot(delta,vec2(axis.y,-axis.x)));
  shade+=1.-smoothstep(.45,1.35,length(vec2(side,aft*.26)));
  float trail=abs(side-.92-.24*aft+b.x*.4);
- wake+=exp(-trail*6.)*smoothstep(-2.,1.,aft)*(1.-smoothstep(1.,10.,aft));
+ wake+=(i==2?propulsion:1.)*exp(-trail*6.)*smoothstep(-2.,1.,aft)*(1.-smoothstep(1.,10.,aft));
  }
  slope+=wake*.14*c;
  vec3 N=normalize(vec3(slope.x,1.,slope.y));
@@ -144,6 +144,7 @@ export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
           tDiffuse: { value: null },
           seconds: { value: 0 },
           light: { value: 1 },
+          propulsion: { value: 0 },
           ripples: { value: null },
           deep: { value: new T.Color() },
           haze: { value: new T.Color() },
@@ -161,13 +162,21 @@ export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
     scene.add(water)
     return { origin, water, bank, u }
   })
-  return (focus: number, time: number, seconds: number, fog: T.Color) => {
+  return (
+    focus: number,
+    time: number,
+    seconds: number,
+    fog: T.Color,
+    t: Trip,
+  ) => {
     for (const { origin, water, u, bank } of waters) {
       water.visible = bank.visible = Math.abs(focus - origin) < 220
       if (!water.visible) continue
       const night = time >= 1150,
         dusk = time >= 1000
       u.seconds.value = seconds
+      u.propulsion.value =
+        t.mode === 'boat' ? Math.min(1, Math.abs(t.boatSpeed) / 3) : 0
       u.light.value = night ? 0.065 : dusk ? 0.59 : 1
       u.haze.value.copy(fog)
       u.deep.value
@@ -175,8 +184,14 @@ export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
         .multiplyScalar(u.light.value)
       u.glint.value.set(night ? 0x6280a3 : dusk ? 0xffac5c : 0xffedc6)
       for (let i = 0; i < 3; i++) {
-        const { x, d, angle } = boatPath(origin, i, seconds)
-        u.craft.value[i].set(x, -d, Math.sin(angle), Math.cos(angle))
+        const { x, d, angle } = craftPose(t, origin, i, seconds)
+        const direction = i === 2 && t.boatSpeed < 0 ? -1 : 1
+        u.craft.value[i].set(
+          x,
+          -d,
+          direction * Math.sin(angle),
+          direction * Math.cos(angle),
+        )
       }
     }
   }

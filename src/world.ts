@@ -599,10 +599,10 @@ export function render(
   dt = 1 / 60,
 ) {
   if (lightweight) return overhead(t, places, cam, yaw, braking)
-  animate(t, dt)
-  const focus = t.mode === 'drive' ? t.d : t.pd
   seconds += dt
-  local(focus, t.time, seconds)
+  animate(t, dt, seconds)
+  const focus = t.mode === 'drive' ? t.d : t.pd
+  local(focus, t.time, seconds, t)
   const range =
     opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
   for (const { start, end, parts } of chunks)
@@ -654,7 +654,7 @@ export function render(
     skyLight.groundColor.set(0x796853)
     skyLight.intensity = night ? 0.46 : 1.43
   }
-  water(focus, t.time, seconds, fog.color)
+  water(focus, t.time, seconds, fog.color, t)
   rain.visible = wet
   kit.visible = t.tent
   sun.target.position.set(
@@ -726,11 +726,17 @@ export function render(
       target,
       angle,
       pitch,
-      drive ? 8.3 + Math.max(0, 1 - camera.aspect) * 5 : 4.1,
+      t.mode === 'boat'
+        ? 9.4
+        : drive
+          ? 8.3 + Math.max(0, 1 - camera.aspect) * 5
+          : 4.1,
       dt,
       snap || lastMode !== state || opt.motion,
     )
     camera.position.set(arm.x, arm.y, -arm.d)
+    if (t.mode === 'boat' && Math.abs(arm.d - 22) < 4)
+      camera.position.y = Math.min(camera.position.y, 2.6)
     aim.set(
       drive ? t.x : target.px,
       arm.aimY + (drive ? 0.88 : 0),

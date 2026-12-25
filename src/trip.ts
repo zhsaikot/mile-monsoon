@@ -69,7 +69,7 @@ export function boatPath(origin: number, index: number, seconds: number) {
   const a = seconds * (0.047 + index * 0.006) + index * 2.1
   const d = origin + Math.sin(a) * 15
   const bank = channel(d)!
-  const x = bank.near - 9 - index * 10 - 2.4 * Math.cos(a)
+  const x = bank.near - 16 - index * 9 - 2.4 * Math.cos(a)
   const dx = (channel(d + 0.1)!.near - channel(d - 0.1)!.near) * 5
   return {
     x,
@@ -91,7 +91,15 @@ export const surface = (x: number, d: number, rain: boolean) =>
         ? 'Mud'
         : 'Gravel'
       : 'Grass'
+const riverDefaults = {
+  surmaDock: 9,
+  piyainDock: 1466,
+  boatSpeed: 0,
+  riverClock: 0,
+  stroke: 0,
+}
 export const fresh = (free = false) => ({
+  ...riverDefaults,
   version: 2,
   free,
   seed: Math.floor(Math.random() * 10000),
@@ -124,7 +132,7 @@ export const fresh = (free = false) => ({
 })
 export type Trip = ReturnType<typeof fresh>
 export function restore(raw: string) {
-  const data = JSON.parse(raw)
+  const data = { ...riverDefaults, ...JSON.parse(raw) }
   if (![1, 2].includes(data?.version)) throw Error()
   if (data.version === 2 && Object.keys(fresh()).some((k) => !(k in data)))
     throw Error()
@@ -170,7 +178,11 @@ export function restore(raw: string) {
     Math.abs(t.x - road(t.d)) > 140 ||
     t.d < -20 ||
     t.d > 1800 ||
-    !['drive', 'walk', 'sit'].includes(t.mode) ||
+    !['drive', 'walk', 'sit', 'boat'].includes(t.mode) ||
+    !landingZone(t.surmaDock, 0) ||
+    !landingZone(t.piyainDock, 1470) ||
+    Math.abs(t.boatSpeed) > 6 ||
+    (t.mode === 'boat' && !navigable(t.px, t.pd)) ||
     t.bag.length > 8 ||
     ['food', 'water', 'phone', 'fuel', 'condition'].some(
       (k) => t[k] < 0 || t[k] > 100,
@@ -247,6 +259,10 @@ export function step(
     t.food = Math.max(0, t.food - h * 0.084)
     t.water = Math.max(0, t.water - h * 0.11)
   }
+  const nextClock = t.riverClock + h
+  if (t.mode !== 'boat' || trafficClear(t.px, t.pd, nextClock))
+    t.riverClock = nextClock
+  if (t.mode === 'boat') sail(t, throttle, turn, brake, h)
   if (!drive) return
   const s = surface(t.x, t.d, rain),
     mud = s === 'Mud',
@@ -295,4 +311,135 @@ export function step(
       0,
       t.fuel - Math.abs(ds) * (mud ? 0.069 : t.low ? 0.044 : 0.026),
     )
+}
+
+// Boat coordinates share the walking pose. The parked 4x4 keeps its own pose.
+export const riverOrigin = (d: number) => (d < 700 ? 0 : 1470)
+function landingZone(d: number, origin: number) {
+  return (
+    Math.abs(d - origin) <= 64 &&
+    d >= -16 &&
+    (origin !== 0 || Math.abs(d - 22) > 8)
+  )
+}
+// Allow a full pivot at the bank, including the ends of the 7.3 m hull.
+function limits(d: number) {
+  let left = -Infinity,
+    right = Infinity
+  for (let j = -4; j <= 4; j++) {
+    const r = channel(d + j)!
+    const margin = Math.sqrt(17 - j * j) + 0.35
+    left = Math.max(left, r.far + margin)
+    right = Math.min(right, r.near - margin)
+  }
+  return { left, right }
+}
+export function navigable(x: number, d: number) {
+  if (d < -17 || Math.abs(d - riverOrigin(d)) > 76) return false
+  const { left, right } = limits(d)
+  if (x < left || x > right) return false
+  // Under Keane Bridge only the open spans are navigable.
+  return (
+    Math.abs(d - 22) > 7.1 ||
+    [-12.7, -27.7, -42.7].every((p) => Math.abs(p - x) > 4.65)
+  )
+}
+function trafficClear(x: number, d: number, clock: number) {
+  for (let i = 0; i < 2; i++) {
+    const other = boatPath(riverOrigin(d), i, clock)
+    const dx = x - other.x,
+      dz = other.d - d
+    const s = Math.sin(other.angle),
+      c = Math.cos(other.angle)
+    const along = clamp(dx * s + dz * c, -3.15, 3.15)
+    if (Math.hypot(dx - along * s, dz - along * c) < 4.75) return false
+  }
+  return true
+}
+export function mooring(t: Trip, origin = riverOrigin(t.pd)) {
+  const d = origin === 0 ? t.surmaDock : t.piyainDock
+  return { d, x: limits(d).right, shore: channel(d)!.near + 2.1 }
+}
+export function craftPose(
+  t: Trip,
+  origin: number,
+  index: number,
+  seconds: number,
+) {
+  if (index !== 2) return boatPath(origin, index, t.riverClock)
+  const afloat = t.mode === 'boat' && riverOrigin(t.pd) === origin
+  const { x, d } = afloat ? { x: t.px, d: t.pd } : mooring(t, origin)
+  return {
+    x,
+    d,
+    angle: afloat ? Math.PI - t.pa : -Math.PI / 2,
+    y: channel(d)!.level + 0.025 + 0.026 * Math.sin(1.7 * seconds + index),
+  }
+}
+export function canBoard(t: Trip) {
+  if (t.mode !== 'walk') return false
+  const m = mooring(t)
+  return Math.hypot(t.px - m.shore, t.pd - m.d) < 3.2
+}
+export function board(t: Trip) {
+  if (!canBoard(t)) return false
+  const m = mooring(t)
+  t.px = m.x
+  t.pd = m.d
+  t.pa = -Math.PI / 2
+  t.boatSpeed = 0
+  t.mode = 'boat'
+  return true
+}
+export function landingTarget(t: Trip) {
+  const origin = riverOrigin(t.pd)
+  let d = clamp(t.pd, Math.max(-16, origin - 64), origin + 64)
+  if (!landingZone(d, origin)) d = d < 22 ? 13 : 31
+  return { d, x: limits(d).right }
+}
+export function nearLanding(t: Trip) {
+  if (t.mode !== 'boat' || !landingZone(t.pd, riverOrigin(t.pd))) return false
+  return t.px >= limits(t.pd).right - 1.9
+}
+export function land(t: Trip) {
+  if (!nearLanding(t) || Math.abs(t.boatSpeed) > 0.85) return false
+  if (riverOrigin(t.pd) === 0) t.surmaDock = t.pd
+  else t.piyainDock = t.pd
+  t.mode = 'walk'
+  t.boatSpeed = 0
+  t.px = mooring(t).shore
+  t.pa = Math.PI / 2
+  return true
+}
+function sail(
+  t: Trip,
+  throttle: number,
+  turn: number,
+  brake: boolean,
+  h: number,
+) {
+  t.pa += turn * h * 1.31
+  const target = brake ? 0 : throttle * (throttle > 0 ? 5.4 : 3.1)
+  t.boatSpeed +=
+    (target - t.boatSpeed) *
+    -Math.expm1(-h * (brake ? 6 : throttle ? 1.65 : 1.04))
+  if (Math.abs(t.boatSpeed) < 0.02) t.boatSpeed = 0
+  const dx = Math.sin(t.pa) * t.boatSpeed * h,
+    dd = Math.cos(t.pa) * t.boatSpeed * h
+  const can = (x: number, d: number) =>
+    navigable(x, d) && trafficClear(x, d, t.riverClock)
+  const { left, right } = limits(t.pd + dd)
+  const x = clamp(t.px + dx, left, right)
+  if (
+    (x === t.px + dx || Math.abs(dd) > Math.abs(dx) * 0.25) &&
+    can(x, t.pd + dd)
+  ) {
+    t.px = x
+    t.pd += dd
+  } else if (Math.abs(dd) > Math.abs(dx) * 0.25 && can(t.px, t.pd + dd))
+    t.pd += dd
+  else if (Math.abs(dx) > Math.abs(dd) * 0.25 && can(t.px + dx, t.pd))
+    t.px += dx
+  else t.boatSpeed = 0
+  t.stroke += h * t.boatSpeed * 1.01
 }

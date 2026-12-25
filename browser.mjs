@@ -37,11 +37,50 @@ try {
 
   await p.waitForSelector('#prompt')
   console.log('Offline launch')
+  const cdp = await p.context().newCDPSession(p)
+  const touch = (type, touchPoints) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+
+  const hold = async (key, ms) => {
+    await p.keyboard.down(key)
+    await p.waitForTimeout(ms)
+    await p.keyboard.up(key)
+  }
+  const holdTouch = async (locator, ms) => {
+    const box = await locator.boundingBox()
+    assert.ok(box)
+    await touch('touchStart', [
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    ])
+    await p.waitForTimeout(ms)
+    await touch('touchEnd', [])
+  }
   await p.keyboard.press('e')
-  await p
-    .waitForSelector('text=Cash 2500', { state: 'attached', timeout: 3000 })
-    .catch(() => {})
+  await p.keyboard.down('Shift')
+  await hold('w', 1800)
+  await hold('a', 3650)
+  await p.keyboard.up('Shift')
+  const prompt = p.locator('#prompt')
+  await prompt.filter({ hasText: 'Board boat' }).tap()
+  await holdTouch(p.locator('[aria-label=forward]'), 1500)
+  await holdTouch(p.getByText('Stop', { exact: true }), 1000)
   await p.keyboard.press('e')
+  await p.keyboard.press('Escape')
+  const floating = await current()
+  assert.equal(floating.mode, 'boat')
+  assert.ok(floating.px < -26 && Math.abs(floating.boatSpeed) < 0.1)
+  await p.reload()
+  await click('Continue')
+  await p.waitForSelector('[aria-label=back]', { state: 'attached' })
+  await hold('s', 4100)
+  await prompt.filter({ hasText: 'Go ashore' }).tap()
+  const landed = await current()
+  assert.equal(landed.mode, 'walk')
+  assert.equal(landed.x, 0)
+  assert.equal(landed.d, 0)
+  console.log(
+    'Offline car exit, walk to Surma, touch rowing, save, reverse and landing passed',
+  )
   await p.keyboard.press('m')
   await p.waitForSelector('#map')
   await p.keyboard.press('Escape')
@@ -161,9 +200,6 @@ try {
   assert.ok(trip.flags.includes('piyain') && trip.flags.includes('seven'))
   const pad = await p.locator('.stick').boundingBox()
   assert.ok(pad)
-  const cdp = await p.context().newCDPSession(p)
-  const touch = (type, touchPoints) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   await p.getByText('Run', { exact: true }).tap()
   await touch('touchStart', [
     { x: pad.x + pad.width / 2, y: pad.y + pad.height * 0.85 },

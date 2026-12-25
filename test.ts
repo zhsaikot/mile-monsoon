@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import {
   road,
+  board,
+  canBoard,
+  land,
+  mooring,
+  navigable,
   base,
   step,
   fresh,
@@ -128,7 +133,7 @@ for (const origin of reaches) {
     assert.ok(terrain(r.near - 2, d) < r.level)
     assert.ok(terrain(r.far - 1, d) - 0.15 > r.level)
   }
-  for (let i = 0; i < 3; i++)
+  for (let i = 0; i < 2; i++)
     for (let t = 0; t <= 145; t += 0.25) {
       const pose = boatPath(origin, i, t)
       for (const end of [-3.65, 0, 3.65]) {
@@ -140,4 +145,42 @@ for (const origin of reaches) {
       }
     }
 }
-console.log('River banks and all six boat paths passed')
+console.log('River banks and four ambient boat paths passed')
+
+for (const d of [9, 1466]) {
+  const t = fresh()
+  const parked = [t.x, t.d, t.fuel, t.money]
+  t.mode = 'walk'
+  t.pd = d
+  assert.equal(board(t), false)
+  const dock = mooring(t)
+  t.px = dock.shore
+  assert.ok(board(t))
+  assert.ok(navigable(t.px, t.pd))
+  for (let i = 0; i < 150; i++) step(t, 1, 0, false)
+  assert.ok(t.px < dock.x - 5)
+  assert.ok(!land(t))
+  const saved = restore(JSON.stringify(t))
+  assert.deepEqual(saved, t)
+  for (let i = 0; i < 360; i++) step(saved, -1, 0, false)
+  assert.ok(land(saved))
+  assert.ok(canBoard(saved))
+  assert.deepEqual([saved.x, saved.d, saved.fuel, saved.money], parked)
+  assert.ok(board(saved))
+  for (let i = 0; i < 72; i++) step(saved, 0, -1, true)
+  assert.ok(Math.abs(saved.pa + Math.PI) < 0.03)
+  for (let i = 0; i < 70; i++) step(saved, 1, 0, false)
+  assert.ok(saved.pd < d - 1)
+  assert.ok(!land(saved))
+  for (let i = 0; i < 70; i++) step(saved, 0, 0, true)
+  assert.ok(land(saved))
+  assert.equal(mooring(restore(JSON.stringify(saved))).d, saved.pd)
+}
+assert.ok(!navigable(-27.7, 22))
+assert.equal(
+  restore(JSON.stringify({ ...fresh(), surmaDock: undefined })).surmaDock,
+  9,
+)
+console.log(
+  'Board, steer, stop, save, return and re-board passed on both rivers',
+)

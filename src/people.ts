@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Trip, height } from './trip'
+import { type Trip, height, craftPose, riverOrigin } from './trip'
 import { floorAt } from './motion'
 import { texture } from './valley'
 const cloth = [
@@ -362,7 +362,7 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
     x = 0,
     d = 0,
     visible = false
-  return (t: Trip, dt: number) => {
+  return (t: Trip, dt: number, seconds: number) => {
     const onFoot = t.mode !== 'drive',
       sit = t.mode === 'sit'
     const dx = t.px - x,
@@ -386,6 +386,13 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
     heroes.forEach((h, i) => {
       h.root.visible = onFoot && i === Number(t.flags.includes('blazer'))
       if (!h.root.visible) return
+      if (t.mode === 'boat') {
+        const boat = craftPose(t, riverOrigin(d), 2, seconds)
+        h.root.position.set(x, boat.y + 0.014, -d)
+        h.root.rotation.y = boat.angle
+        h.pose(0, 0, true, 0)
+        return
+      }
       h.root.position.set(x, floorAt(x, d), -d)
       if (sit) {
         const seat = [places[3], places[7], places[8]].find(
