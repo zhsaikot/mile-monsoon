@@ -13,7 +13,9 @@ import {
 import {
   advanceClock,
   routeEnd,
-  routeStart,
+  excursions,
+  turnAround,
+  facingEnd,
   road,
   channel,
   mooring,
@@ -82,6 +84,7 @@ const missions = [
   ['seven', 'Sip seven-layer tea'],
   ['satkora', 'Taste satkora curry at the bazar'],
   ['sleep', 'Pitch camp and sleep'],
+  ...excursions.map((e) => [e.flag, e.name + ' · ' + e.action]),
 ]
 const names = [
   'Pial',
@@ -137,7 +140,14 @@ function bearing(x: number, d: number) {
 }
 function objective() {
   if (t.mode === 'boat') {
-    const river = riverOrigin(t.pd) ? 'Piyain' : 'Surma'
+    const river = (
+      {
+        0: 'Surma',
+        1470: 'Piyain',
+        5250: 'Lalakhal',
+        6350: 'Hakaluki',
+      } as Record<number, string>
+    )[riverOrigin(t.pd)]
     if (nearLanding(t))
       return (
         river +
@@ -154,13 +164,30 @@ function objective() {
     if (distance(m.shore, m.d) < 35 && nearest() < 0)
       return 'Blue boat ' + bearing(m.shore, m.d)
   }
-  if (t.mode === 'drive' && t.d > routeEnd - 24 && Math.cos(t.a) > 0)
-    return 'Route loops to Surma Ghat'
-  if (t.mode === 'drive' && t.d < routeStart + 16 && Math.cos(t.a) < 0)
-    return 'Route loops to Bichanakandi'
+  if (t.mode === 'drive' && !t.fuel) return 'Out of fuel · Pause → Recover'
+  if (facingEnd(t)) return 'Road ends · Stop to turn around'
+  if (t.mode === 'drive' && (t.d >= 1785 || Math.cos(t.a) < 0)) {
+    const north = Math.cos(t.a) > 0
+    const next = north
+      ? km.findIndex((d) => d >= t.d - 14)
+      : km.reduce((best, d, i) => (d <= t.d + 14 ? i : best), -1)
+    if (next < 0) return 'Turning point ahead'
+    const gap = Math.abs(t.d - km[next])
+    return (
+      stops[next] +
+      ' · ' +
+      (gap <= 14
+        ? north
+          ? 'Park left'
+          : 'Park right'
+        : Math.round(gap) + ' m')
+    )
+  }
   if (t.condition < 40) return 'Condition low · Visit Afran Sheikh Sujan'
-  if (!t.fuel) return 'Out of fuel · Pause → Recover'
-  if (t.free && t.mode === 'drive') return 'Free Drive · Explore Sylhet'
+  if (t.free && t.mode === 'drive')
+    return t.d > 1745
+      ? 'Next · Bholaganj Sada Pathor'
+      : 'Free Drive · Explore Sylhet'
   if (t.mode === 'walk') {
     const p = places.reduce((a, b) =>
       distance(a.x, a.d) < distance(b.x, b.d) ? a : b,
@@ -177,7 +204,7 @@ function objective() {
   if (t.d > 660 && t.d < 1000) return 'Jaintapur Bazar ahead · L for low range'
   if (t.d > 1750)
     return has('sleep')
-      ? 'Journey complete · Explore freely'
+      ? 'Next · Bholaganj Sada Pathor'
       : 'Camp on the left · Exit to set up'
   const i = [1, 3, 4, 5].find((k) => km[k] + 14 >= t.d) ?? 5
   return (
@@ -381,7 +408,9 @@ function update() {
         ? 'Board boat'
         : drive
           ? Math.abs(t.v) < 0.65
-            ? 'Exit 4×4'
+            ? facingEnd(t)
+              ? 'Turn around'
+              : 'Exit 4×4'
             : ''
           : t.mode === 'sit'
             ? 'At the bench'
@@ -477,9 +506,9 @@ function pause() {
 function map() {
   panel(
     t.phone ? 'Route map' : 'Paper map',
-    'Sylhet, Bangladesh · Fictional route\n1.8 km · Ends loop back to the opposite stop · Estimated range ' +
+    'Sylhet, Bangladesh · Fictional route\n6.4 km · Surma Ghat to Hakaluki Haor · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
-      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain.',
+      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Beyond camp, refuel at the five visitor signs. Stop at either road end and use Turn around.',
   )
   const strip = document.createElement('div')
   strip.className = 'sylhet'
@@ -488,14 +517,14 @@ function map() {
   const c = document.createElement('canvas')
   c.id = 'map'
   c.width = 760
-  c.height = 480
+  c.height = 820
   $('choices').append(c)
   const g = c.getContext('2d')!
-  const X = (x: number) => 140 + x * 1.57,
-    Y = (d: number) => 437 - d * 0.226
+  const X = (x: number) => 133 + x * 1.45,
+    Y = (d: number) => 778 - d * (740 / routeEnd)
   for (const path of [base, road]) {
     g.beginPath()
-    for (let d = 0; d <= 1770; d += 5) g.lineTo(X(path(d)), Y(d))
+    for (let d = 0; d <= routeEnd; d += 5) g.lineTo(X(path(d)), Y(d))
     g.lineWidth = 8
     g.strokeStyle = path === road ? '#305448' : '#b0773d'
     g.stroke()
@@ -505,8 +534,13 @@ function map() {
     g.beginPath()
     g.arc(X(road(d)), Y(d), 10, 0, 7)
     g.fill()
-    g.font = 'bold 25px sans-serif'
-    g.fillText(stops[i] + '   ' + d + ' m', 365, Y(d) + 9)
+    g.font = 'bold 22px sans-serif'
+    g.fillText(
+      (has('visit' + i) ? '✓ ' : '') + stops[i] + '   ' + d + ' m',
+      318,
+      Y(d) + 7,
+      423,
+    )
   })
   g.fillStyle = '#e45111'
   g.beginPath()
@@ -622,6 +656,17 @@ function meet(i: number) {
     local.className = 'sylhet'
     local.textContent = site.label.split(' · ')[1]
     $('choices').querySelector('h2')!.after(local)
+    if (site.d > 1770) {
+      mark('visit' + km.indexOf(site.d))
+      if (!t.free)
+        button('Fuel · 220', () => {
+          if (t.fuel >= 100) return toast('Tank full')
+          if (!pay(t, 220)) return toast('Not enough credits')
+          t.fuel = 100
+          resume()
+          toast('Tank full')
+        })
+    }
     if (!has(site.flag))
       button(
         site.action,
@@ -741,6 +786,7 @@ function meet(i: number) {
   }
   if ([3, 7, 8].includes(i)) {
     if (i === 8) {
+      if (!t.free) buy('Fuel', 220)
       action(t.tent ? 'Pack up' : 'Set up camp', () => {
         t.tent = !t.tent
         resume()
@@ -812,6 +858,13 @@ function interact() {
   }
   if (t.mode === 'drive') {
     if (Math.abs(t.v) > 0.65) return toast('Brake to a stop first')
+    if (turnAround(t)) {
+      auto = false
+      yaw = pitch = 0
+      resume()
+      toast(t.d > 0 ? 'Return via Hakaluki Haor' : 'North to Bichanakandi')
+      return
+    }
     for (const side of [-1, 1, 0]) {
       const x =
           t.x + (side ? side * 1.92 * Math.cos(t.a) : -2.7 * Math.sin(t.a)),
@@ -973,18 +1026,12 @@ function loop(now: number) {
   const dt = Math.min(elapsed, 0.15)
   // Cap physics after slow frames without dropping elapsed play time.
   advanceClock(t, elapsed - dt)
-  let crossed = false
   carry += dt
   last = now
   while (carry >= 1 / 60) {
     carry -= 1 / 60
     prior = previousPose(t)
     tick()
-    if (Math.abs(prior.d - t.d) > 1000) {
-      crossed = true
-      prior = previousPose(t)
-      toast(t.d < 0 ? 'Surma Ghat · New lap' : 'Bichanakandi · Return route')
-    }
   }
   const { throttle, brake } = controlsInput()
   render(
@@ -993,7 +1040,7 @@ function loop(now: number) {
     yaw,
     pitch,
     brake || throttle * t.v < 0,
-    crossed,
+    false,
     dt,
   )
   const shore = channel(focusD())

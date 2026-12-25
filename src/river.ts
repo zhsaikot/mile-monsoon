@@ -5,7 +5,9 @@ import {
   craftPose,
   type Trip,
   channel,
+  watersides,
   reaches,
+  excursions,
   road,
   terrain,
 } from './trip'
@@ -94,7 +96,7 @@ void main(){
 }`
 export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
   const waves = slopes()
-  const waters = reaches.map((origin) => {
+  const waters = watersides.map((origin) => {
     const points: number[] = [],
       edges: number[] = [],
       indices: number[] = []
@@ -189,10 +191,17 @@ export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
       u.light.value = 0.065 + light * 0.935
       u.haze.value.copy(fog)
       u.deep.value
-        .set(origin === 0 ? 0x235955 : 0x146969)
+        .set(
+          excursions.find((e) => e.d === origin)?.water ??
+            (origin === 0 ? 0x235955 : 0x146969),
+        )
         .multiplyScalar(u.light.value)
       u.glint.value.set(night ? 0x6280a3 : dusk ? 0xffac5c : 0xffedc6)
       for (let i = 0; i < 3; i++) {
+        if (!reaches.includes(origin)) {
+          u.craft.value[i].set(10000, 10000, 0, 1)
+          continue
+        }
         const { x, d, angle } = craftPose(t, origin, i, seconds)
         const direction = i === 2 && t.boatSpeed < 0 ? -1 : 1
         u.craft.value[i].set(

@@ -145,9 +145,9 @@ for (const origin of reaches) {
       }
     }
 }
-console.log('River banks and four ambient boat paths passed')
+console.log('River banks and eight ambient boat paths passed')
 
-for (const d of [9, 1466]) {
+for (const d of [9, 1466, 5256, 6356]) {
   const t = fresh()
   const parked = [t.x, t.d, t.fuel, t.money]
   t.mode = 'walk'
@@ -182,7 +182,7 @@ assert.equal(
   9,
 )
 console.log(
-  'Board, steer, stop, save, return and re-board passed on both rivers',
+  'Board, steer, stop, save, return and re-board passed on all four waterways',
 )
 
 import {
@@ -191,15 +191,17 @@ import {
   rainAt,
   routeEnd,
   routeStart,
+  excursions,
+  turnAround,
 } from './src/trip.ts'
 const clockTrip = fresh(true)
 clockTrip.time = 1439
-clockTrip.d = routeEnd
-clockTrip.x = road(routeEnd)
+clockTrip.d = 1795
+clockTrip.x = road(1795)
 clockTrip.a = 0.087
 for (let i = 0; i < 150; i++) step(clockTrip, 1, 0, false)
 assert.equal(clockTrip.day, 2)
-assert.ok(clockTrip.time < 1e-6 && clockTrip.d < 10 && clockTrip.v > 0)
+assert.ok(clockTrip.time < 1e-6 && clockTrip.d > 1800 && clockTrip.v > 0)
 assert.equal(daylight(clockTrip.time), 0)
 assert.equal(daylight(720), 1)
 for (const mode of ['walk', 'sit', 'drive']) {
@@ -216,7 +218,10 @@ back.d = routeStart
 back.x = road(back.d)
 back.a = Math.PI
 step(back, 1, 0, false)
-assert.ok(back.d > 1790 && back.v > 0)
+assert.equal(back.d, routeStart)
+assert.ok(turnAround(back))
+step(back, 1, 0, false)
+assert.ok(back.d > routeStart && back.d < 0)
 back.time = 1439.9
 assert.deepEqual(restore(JSON.stringify(back)), back)
 back.time = 1440
@@ -226,3 +231,52 @@ assert.ok(!rainAt(weather))
 weather.time = 540 + ((weather.seed + 37) % 105)
 assert.ok(rainAt(weather))
 console.log('Both route ends, midnight, 30/60 minutes and weather passed')
+
+// Resume a pre-extension save, drive the whole new road and return without a warp.
+const tour = restore(
+  JSON.stringify({
+    ...fresh(),
+    d: 1795,
+    x: road(1795),
+    a: 0.087,
+    fuel: 30,
+    lalaDock: undefined,
+    haorDock: undefined,
+  }),
+)
+for (const direction of [1, -1]) {
+  const seen = new Set<string>()
+  for (let frame = 0; frame < 45000; frame++) {
+    const was = tour.d
+    const aim = Math.atan2(road(was + direction * 9) - tour.x, 9 * direction)
+    const delta = aim - tour.a
+    step(
+      tour,
+      tour.v < 16 ? 1 : 0,
+      Math.max(
+        -1,
+        Math.min(1, Math.atan2(Math.sin(delta), Math.cos(delta)) * 2),
+      ),
+      false,
+    )
+    assert.ok(
+      Math.abs(tour.d - was) < 0.5 && Math.abs(road(tour.d) - tour.x) < 3,
+    )
+    for (const e of excursions)
+      if (Math.abs(tour.d - e.d) < 1 && !seen.has(e.flag)) {
+        assert.ok(tour.fuel > 0)
+        assert.deepEqual(restore(JSON.stringify(tour)), tour)
+        if (tour.fuel < 55) {
+          assert.ok(pay(tour, 220))
+          tour.fuel = 100
+        }
+        seen.add(e.flag)
+      }
+    if (direction > 0 ? tour.d > routeEnd - 1 && tour.v === 0 : tour.d <= 1770)
+      break
+  }
+  assert.equal(seen.size, 5)
+  if (direction > 0) assert.ok(turnAround(tour))
+  else assert.ok(tour.d <= 1770)
+  console.log('Sightseeing drive', tour.d, seen, tour.fuel)
+}

@@ -23,6 +23,9 @@ import {
   terrain,
   height,
   km,
+  routeEnd,
+  routeStart,
+  watersides,
   stops,
   obstacles,
   daylight,
@@ -174,8 +177,8 @@ function strip(
   const roadbed = color === 0x505455
   const paint = color === 0xeaddb9
   const n = ground
-    ? Math.abs(from) < 201 || (from >= 1200 && from <= 1600)
-      ? 420
+    ? watersides.some((d) => d >= from - 122 && d <= to + 122)
+      ? 320
       : 70
     : roadbed
       ? 20
@@ -233,12 +236,14 @@ function strip(
   chunks.push({ start: from, end: to, parts: [m] })
 }
 function landscape() {
-  for (let j = -200; j < 2000; j += 200) {
+  for (let j = -200; j < routeEnd + 200; j += 200) {
     strip(j, j + 200, () => 45, -210, 210, -0.15, 0x739442, true)
-    strip(j, j + 200, road, -5.35, 5.35, 0.01, 0xb89c73)
-    strip(j, j + 200, road, -4.6, 4.6, 0.04, 0x505455)
-    for (const s of [-4.2, 4.2])
-      strip(j, j + 200, road, s, s + 0.1, 0.06, 0xeaddb9)
+    if (j > routeEnd) continue
+    const a = Math.max(routeStart - 4, j),
+      b = Math.min(routeEnd + 4, j + 200)
+    strip(a, b, road, -5.35, 5.35, 0.01, 0xb89c73)
+    strip(a, b, road, -4.6, 4.6, 0.04, 0x505455)
+    for (const s of [-4.2, 4.2]) strip(a, b, road, s, s + 0.1, 0.06, 0xeaddb9)
   }
   for (const [a, b, c] of [
     [510, 660, 0x92765b],
@@ -246,10 +251,10 @@ function landscape() {
     [896, 1020, 0x92765b],
   ])
     strip(a, b, base, -4, 4, 0.025, c)
-  for (const d of [0, 390, 1120, 1470, 1770])
+  for (const d of km.filter((d) => d !== 660))
     strip(d - 14, d + 18, road, -11, 11, 0, 0xc3a379)
   water = rivers(scene, maps.verge, opt.quality === 'Low')
-  for (let j = -100; j < 1900; j += 100) {
+  for (let j = -100; j < routeEnd + 100; j += 100) {
     const start = scene.children.length
     const batches = new Map<T.BufferGeometry, T.InstancedMesh>(),
       dummy = new T.Object3D()
@@ -269,7 +274,7 @@ function landscape() {
         const mesh = new T.InstancedMesh(
           g,
           g === round ? maps.stone : new T.MeshStandardMaterial(),
-          350,
+          j >= 3600 && j < 4000 ? 650 : 350,
         )
         mesh.count = 0
         mesh.castShadow = mesh.receiveShadow = true
@@ -285,6 +290,27 @@ function landscape() {
       m.setColorAt(m.count++, new T.Color(col))
     }
     grove(scene, j, maps, rand)
+    // Harvest fields between the flooded forest and the tea country.
+    if (j >= 3600 && j < 4000) {
+      for (let d = j; d < j + 100; d += 2) {
+        for (let k = 0; k < 4; k++) {
+          const x = road(d) - 12 - k * 8
+          add(
+            cube,
+            [0xb4b649, 0x97af37, 0xccb34c, 0x8da439][
+              (k + Math.floor(d / 36)) % 4
+            ],
+            x,
+            height(d) - 0.09,
+            d,
+            8.2,
+            0.65,
+            2.05,
+          )
+          add(cube, 0x706227, x + 3.91, height(d), d, 0.31, 0.74, 2.12)
+        }
+      }
+    }
     // Weathered roadside fencing and delineators frame the tea estate and the river.
     for (let d = j; d < j + 100; d += 4) {
       if (!(
@@ -317,7 +343,8 @@ function landscape() {
       const x = road(d),
         y = height(d),
         a = Math.atan(road(d + 1) - x)
-      if (d % 10 === 0) add(cube, 0xffdb83, x, y + 0.075, d, 0.13, 0.02, 3, -a)
+      if (d >= routeStart && d <= routeEnd && d % 10 === 0)
+        add(cube, 0xffdb83, x, y + 0.075, d, 0.13, 0.02, 3, -a)
       for (const s of [-1, 1]) {
         if (
           d % 14 === 0 &&
@@ -360,9 +387,21 @@ function landscape() {
     }
     chunks.push({ start: j, end: j + 100, parts: scene.children.slice(start) })
   }
-  for (let i = 0; i < 60; i++) {
+  const hill = new T.SphereGeometry(1, 22, 15)
+  for (let i = 0; i < (routeEnd + 200) / 33; i++) {
     const x = (i % 2 ? 1 : -1) * (125 + rand() * 75)
-    shape(scene, round, 0x396e62, x, -58, -i * 33, 82, 80 + rand() * 45, 112)
+    if (i * 33 > 6100 && x < 0) continue
+    shape(
+      scene,
+      hill,
+      0x396e62,
+      Math.sign(x) * (Math.abs(x) + 50),
+      -58,
+      -i * 33,
+      75,
+      80 + rand() * 28,
+      112,
+    )
   }
 }
 function hubs() {

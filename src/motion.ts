@@ -1,5 +1,7 @@
 import {
   base,
+  routeStart,
+  routeEnd,
   road,
   obstacles,
   clamp,
@@ -50,8 +52,8 @@ export function walk(t: Trip, right: number, forward: number, run: boolean) {
     d0 = t.pd
   function can(x: number, d: number) {
     if (
-      d < -18 ||
-      d > 1795 ||
+      d < routeStart ||
+      d > routeEnd ||
       Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) > 36
     )
       return false

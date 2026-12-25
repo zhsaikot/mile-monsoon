@@ -1,5 +1,9 @@
 import {
   channel,
+  watersides,
+  reaches,
+  routeStart,
+  routeEnd,
   craftPose,
   mooring,
   base,
@@ -50,7 +54,7 @@ export function overhead(
   c.translate(-x, d)
   const lo = Math.floor(d) - far,
     hi = lo + 2 * far
-  for (const bank of [0, 1470]) {
+  for (const bank of watersides) {
     if (Math.abs(bank - d) > far + 110) continue
     for (let i = -110; i < 110; i++) {
       const { near, far: left } = channel(i + bank)!
@@ -58,6 +62,7 @@ export function overhead(
       rect('#478d83', left, -bank - i, near - left, 1.1)
       rect('#23615e', left + 2, -bank - i, near - left - 5, 1.1)
     }
+    if (!reaches.includes(bank)) continue
     for (let i = 0; i < 3; i++) {
       const pose = craftPose(t, bank, i, performance.now() / 1000)
       c.save()
@@ -87,7 +92,7 @@ export function overhead(
     c.lineWidth = size
     c.setLineDash(dash ? [3, 5] : [])
     c.beginPath()
-    for (let i = lo; i <= hi; i++)
+    for (let i = Math.max(lo, routeStart); i <= Math.min(hi, routeEnd); i++)
       if (!west || fork(i)) c.lineTo(path(i) + offset, -i)
     c.stroke()
   }
@@ -133,6 +138,25 @@ export function overhead(
     if (Math.abs(p.d - d) > far) return
     const side = Math.sign(p.x - road(p.d))
     if (i >= 9) {
+      if (p.d >= 2500) {
+        for (let k = 0; k < 30; k++) {
+          const u = p.x - 10 - ((k * 7) % 13),
+            v = -p.d + ((k * 11) % 31) - 15
+          if (p.d === 2500) oval('#faf4e0', u + 5, v, 0.35 + (k % 4) * 0.22)
+          if (p.d === 3350) oval('#224930', u, v, 1.7)
+          if (p.d === 4300)
+            rect(
+              '#4b7523',
+              p.x - 3 - (k % 6) * 2,
+              -p.d + Math.floor(k / 6) * 4 - 10,
+              1.4,
+              3.9,
+            )
+          if (p.d === 5250 && k % 10 === 0)
+            oval(['#d29435', '#963d26', '#259a82'][k / 10], u - 4, v, 1, 3)
+          if (p.d === 6350 && k % 5 === 0) rect('#d5c595', u, v, 0.21, 4)
+        }
+      }
       oval('#ffcf65', p.x, -p.d, 0.36)
       label(p.label.split(' · ')[0], p.x, p.d)
       return

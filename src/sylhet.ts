@@ -10,6 +10,10 @@ import {
   terrain,
   obstacles,
   km,
+  excursions,
+  reaches,
+  routeEnd,
+  routeStart,
 } from './trip'
 
 export const bengali = [
@@ -19,6 +23,7 @@ export const bengali = [
   'জৈন্তাপুর বাজার',
   'জাফলং',
   'বিছানাকান্দি',
+  ...excursions.map((e) => e.bn),
 ]
 export const sights = [
   {
@@ -48,6 +53,11 @@ export const sights = [
     action: 'Record a river memory',
     flag: 'piyain',
   },
+  ...excursions.map((e) => ({
+    ...e,
+    label: e.name + ' · ' + e.bn,
+    x: road(e.d) - 9,
+  })),
 ]
 export function scenery(scene: T.Scene, stone: T.Texture | null) {
   const metal = 0xb83621,
@@ -103,6 +113,11 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
           map: [0x948c80, 0x585d58, 0xc5bba7, 0x72746e].includes(color)
             ? stone
             : null,
+          // Keep the Dhalai limestone pale, using only the relief of the rock.
+          bumpMap: [0xf4f2df, 0xe8e4d8, 0xbcc4c4, 0xfff8e7].includes(color)
+            ? stone
+            : null,
+          bumpScale: 0.035,
           roughness: 0.63,
         }),
       )
@@ -253,7 +268,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
   const boats: T.Group[] = []
   const landings: T.Group[] = []
   const oars: T.Group[] = []
-  for (const d of [0, 1470]) {
+  for (const d of reaches) {
     start(d)
     if (d === 1470) {
       for (let i = 0; i < 260; i++) {
@@ -402,6 +417,176 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
       flush()
     }
   }
+  const signs: { board: T.Group; x: number; d: number }[] = []
+  // Visitor stops share an information board and a pump on the road side.
+  for (const site of excursions) {
+    const d = site.d
+    start(d)
+    const board = group
+    signs.push({ board, x: road(d) - 9, d })
+    sign(site.bn, -9, 1.91, 0, 3.4, 0.84, 0.92)
+    sign('PHOTO   •   FUEL', -9, 1.23, 0, 2.5, 0.48, 0.92)
+    for (const side of [-1, 1])
+      box(wood, -9 + side * 0.58, 0.79, -side * 0.78, 0.11, 1.65, 0.11)
+    flush()
+    start(d)
+    box(cream, -9, 0.72, 3, 0.72, 1.44, 0.72)
+    box(metal, -9, 0.42, 3, 0.76, 0.84, 0.76)
+    box(black, -8.62, 1.13, 3, 0.06, 0.32, 0.55)
+    box(metal, -9, 1.48, 3, 0.83, 0.12, 0.83)
+    sign('FUEL', -8.57, 1.15, 3, 0.55, 0.24, Math.PI / 2)
+    obstacles.push([road(d) - 9, d - 3, 0.44, 0.44])
+    if (site.flag === 'stones') {
+      // Pale, water-worn limestone bars run diagonally out into the Dhalai.
+      for (let i = 0; i < 355; i++) {
+        const dd = d + Math.sin(i * 2.43) * 39
+        const x =
+          channel(dd)!.near +
+          1.8 -
+          5 * Math.sin(i * 14.3) ** 2 -
+          8 * Math.sin((dd - d) * 0.16) ** 8
+        const r = 0.16 + 0.78 * Math.sin(i * 4.17) ** 6
+        const y = Math.max(terrain(x, dd) - 0.26, 4.9 - r * 0.22)
+        part(
+          new T.IcosahedronGeometry(r, 1).scale(1.34, 0.77, 1),
+          [0xf4f2df, 0xe8e4d8, 0xbcc4c4, 0xfff8e7][i % 4],
+          x - road(d),
+          y - height(d),
+          d - dd,
+          0,
+          i,
+          i * 0.14,
+        )
+      }
+    }
+    if (site.flag === 'swamp' || site.flag === 'estate') {
+      const tower = site.flag === 'swamp',
+        x = -14,
+        z = -5,
+        h = tower ? 8 : 2.9
+      const post = tower ? wood : 0xf0dbb0
+      obstacles.push([road(d) + x, d - z, 2.18, 2.18])
+      for (const a of [-1, 1])
+        for (const b of [-1, 1]) {
+          box(
+            post,
+            x + 1.86 * a,
+            h * 0.5 - 0.31,
+            z + 1.86 * b,
+            0.23,
+            h + 1,
+            0.23,
+          )
+          if (tower)
+            for (let j = 0; j < 2; j++)
+              box(
+                wood,
+                x,
+                1.65 + j * 2.85,
+                z + 1.86 * b,
+                4.65,
+                0.14,
+                0.15,
+                a * 0.61,
+              )
+        }
+      const deck = h - 2.38
+      box(wood, x, deck, z, 4.74, 0.24, 4.74)
+      for (const s of [-1, 1]) {
+        box(post, x + 2.21 * s, deck + 1, z, 0.1, 0.14, 4.5)
+        box(post, x, deck + 1, z + 2.21 * s, 4.5, 0.14, 0.1)
+        for (let j = -5; j <= 5; j++) {
+          box(post, x + j * 0.4, deck + 0.5, z + 2.21 * s, 0.056, 1, 0.056)
+          box(post, x + 2.21 * s, deck + 0.5, z + j * 0.4, 0.056, 1, 0.056)
+        }
+      }
+      for (let j = 0; j < 2; j++)
+        part(
+          new T.ConeGeometry(4 - j * 0.42, 1.52, 4),
+          j ? 0xb34928 : 0x742f23,
+          x,
+          h + 0.55 + j * 0.34,
+          z,
+          0,
+          Math.PI / 4,
+        )
+      if (!tower) {
+        for (let k = 0; k < 5; k++)
+          box(0xb38961, x + 2.5 + k * 0.28, 0.32 - k * 0.12, z, 0.4, 0.31, 2)
+        for (let k = 0; k < 7; k++)
+          part(
+            new T.CylinderGeometry(0.26, 0.18, 0.51, 10),
+            0xb67c38,
+            x + 3.3,
+            0.29,
+            z + 3 + k * 0.58,
+          )
+      }
+    }
+    if (site.flag === 'haor') {
+      // Crossed bamboo poles and a sagging square fishing net at the waterline.
+      for (const delta of [-16, 15, 29]) {
+        const x = channel(d - delta)!.near - road(d) + 0.2
+        box(wood, x, 1.9, delta, 0.11, 6, 0.11)
+        box(wood, x - 2, 2.6, delta, 8, 0.11, 0.11, -0.29)
+        for (let n = -5; n <= 5; n++) {
+          const j = n * 0.48,
+            y = 0.29 + j * j * 0.067
+          box(0xbca57c, x - 5.8, y, delta + j, 4.8, 0.026, 0.028)
+          box(0xbca57c, x - 5.8 + j, y, delta, 0.026, 0.025, 4.8)
+        }
+        for (const a of [-1, 1])
+          for (const b of [-1, 1]) {
+            const vec = new T.Vector3(a * 2.4, -2.96, b * 2.4)
+            const rod = new T.CylinderGeometry(0.034, 0.046, vec.length(), 6)
+            rod.applyQuaternion(
+              new T.Quaternion().setFromUnitVectors(
+                new T.Vector3(0, 1, 0),
+                vec.clone().normalize(),
+              ),
+            )
+            part(rod, 0xaa8146, x - 5.8 + a * 1.2, 2.19, delta + b * 1.2)
+          }
+      }
+    }
+    flush()
+  }
+  start(6350)
+  const flock = group
+  for (let i = 0; i < 15; i++) {
+    const x = -35 + Math.sin(i * 7) * 4,
+      y = 6 + Math.sin(i * 3) + i * 0.17,
+      z = i * 1.72 - 14
+    const plumage = i % 3 ? 0x2b2825 : 0xfff6e6
+    for (const s of [-1, 1]) {
+      part(
+        new T.BoxGeometry(0.19, 0.06, 0.52),
+        plumage,
+        x,
+        y + 0.086,
+        z + s * 0.233,
+        -s * 0.39,
+      )
+      part(
+        new T.BoxGeometry(0.12, 0.05, 0.4),
+        plumage,
+        x,
+        y + 0.134,
+        z + s * 0.652,
+        s * 0.23,
+      )
+    }
+    box(plumage, x, y, z, 0.42, 0.1, 0.095)
+  }
+  flush()
+  for (const d of [routeStart - 3, routeEnd + 3]) {
+    start(d)
+    for (let i = -5; i <= 5; i++)
+      box(i % 2 ? cream : metal, i, 0.72, 0, 1, 0.47, 0.21)
+    for (const s of [-1, 1]) box(wood, s * 1.5, 1, 0, 0.16, 2.4, 0.16)
+    sign('↶   TURN AROUND', 0, 2.12, 0, 4, 0.88, d < 0 ? Math.PI : 0)
+    flush()
+  }
   start(402)
   sign('মালনীছড়া চা বাগান', -12, 1.92, 0, 3.65, 0.9, 0.66)
   box(wood, -12, 0.86, 0, 0.13, 1.8, 0.13)
@@ -442,11 +627,26 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
   }
   return (focus: number, time: number, seconds: number, t: Trip) => {
     sections.forEach((s) => (s.group.visible = Math.abs(focus - s.d) < 150))
+    // Hide a board while the walking camera looks through it at the traveller.
+    for (const { board, x, d } of signs) {
+      if (t.mode !== 'walk' || Math.abs(t.pd - d) > 6) continue
+      const dx = x - t.px,
+        dd = d - t.pd
+      const along = -dx * Math.sin(t.pa) - dd * Math.cos(t.pa)
+      if (
+        along > -0.35 &&
+        along < 5 &&
+        Math.abs(dx * Math.cos(t.pa) - dd * Math.sin(t.pa)) < 1.92
+      )
+        board.visible = false
+    }
+    flock.position.z = -6350 + 31 * Math.sin(seconds * 0.1)
+    flock.position.y = height(6350) + 1.6 * Math.cos(seconds * 0.41)
     hands.forEach(
       (h, i) => (h.rotation.z = (-Math.PI * 2 * time) / (i % 2 ? 60 : 720)),
     )
     landings.forEach((landing, i) => {
-      const origin = i * 1470,
+      const origin = reaches[i],
         m = mooring(t, origin)
       landing.visible =
         Math.abs(focus - origin) < 150 &&
@@ -456,13 +656,13 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     oars.forEach((arm, i) => {
       const side = i % 2 ? 1 : -1
       const moving =
-        t.mode === 'boat' && Math.abs(t.pd - (i < 2 ? 0 : 1470)) < 100
+        t.mode === 'boat' && Math.abs(t.pd - reaches[Math.floor(i / 2)]) < 100
       arm.visible = moving
       arm.rotation.z = side * (-0.285 + 0.116 * Math.cos(t.stroke))
       arm.rotation.y = side * 0.42 * Math.sin(t.stroke)
     })
     boats.forEach((boat, i) => {
-      const pose = craftPose(t, i >= 3 ? 1470 : 0, i % 3, seconds)
+      const pose = craftPose(t, reaches[Math.floor(i / 3)], i % 3, seconds)
       boat.position.set(pose.x, pose.y, -pose.d)
       boat.rotation.y = pose.angle
       boat.rotation.z = 0.018 * Math.sin(seconds * 1.2 + i)

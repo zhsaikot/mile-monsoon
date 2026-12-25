@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { channel, km, terrain, base, road, height } from './trip'
+import { teaZone, channel, km, terrain, base, road, height } from './trip'
 const loader = new T.TextureLoader()
 const pending: Promise<void>[] = []
 export function texturesReady() {
@@ -186,6 +186,8 @@ export function grove(
     plants = foliage(m.understory, false)
   function tree(x: number, d: number, h: number, type: number) {
     const bank = channel(d)
+    if (d >= 3600 && d < 4000 && x < road(d) && x > road(d) - 47) return
+    if (Math.abs(d - 6350) < 95 && bank && x < bank.far - 10) return
     if (bank && x < road(d) - 7 && x > bank.far - 4) return
     const y = terrain(x, d) - 0.52
     const a =
@@ -195,11 +197,19 @@ export function grove(
     const tint = 0.45 + rand() * 0.51
     trees.add(type, x, y, d, w, h, a, tint)
   }
-  for (let i = 0; i < 360; i++) {
+  if (j === 3300)
+    for (let i = 0; i < 115; i++) {
+      const d = 3350 + Math.sin(i * 3.45) * 46
+      const x = channel(d)!.near - 3 - 29 * Math.sin(i * 16.57) ** 2
+      const h = 8 + Math.sin(i * 0.79) * 3
+      for (const a of [0, 1.57])
+        trees.add(2, x, 3.85, d, h * 0.95, h, a, 0.5 + 0.3 * Math.sin(i) ** 2)
+    }
+  for (let i = 0; i < (j < 1900 ? 360 : 185); i++) {
     const d = j + rand() * 100,
       x = road(d) + (rand() - 0.5) * 205
     const dist = Math.min(Math.abs(x - road(d)), Math.abs(x - base(d)))
-    if (dist < 16 || (d > 235 && d < 510 && dist < 42)) continue
+    if (dist < 16 || (teaZone(d) && dist < 42)) continue
     tree(x, d, 8 + rand() * 18, i % 9 === 0 ? 1 : i % 2 ? 2 : 0)
   }
   for (let d = j; d < j + 100; d += 0.5) {
@@ -217,14 +227,53 @@ export function grove(
         1.54 + 0.52 * Math.sin(d * 4.37),
         0.42 + 0.22 * Math.sin(d * 1.84) ** 2,
       )
-      if (d % 4 === 0) tree(bank.far - 5, d, 10 + 6 * Math.sin(d * 0.8) ** 2, 2)
+      if (d > 6200) {
+        if (d % 5 === 0 && Math.sin(d * 0.078) > 0.03)
+          tree(bank.far - 5, d, 4 + Math.sin(d * 3.4) ** 2 * 6, d % 3)
+      } else if (d % 4 === 0)
+        tree(bank.far - 5, d, 10 + 6 * Math.sin(d * 0.8) ** 2, 2)
     }
     const hub = km.some((k) => Math.abs(d - k) < 15)
-    const tea = d > 235 && d < 510
+    const tea = teaZone(d)
     const y = height(d)
     for (const s of [-1, 1]) {
       const x = road(d)
+      if (s < 0 && d >= 3600 && d < 4000) {
+        if (Number.isInteger(d)) {
+          for (let k = 0; k < 16; k++) {
+            const xx = x - 8.8 - k * 1.94
+            plants.add(
+              0,
+              xx,
+              y + 0.12,
+              d,
+              2.44,
+              0.63 + rand() * 0.26,
+              0.8 + rand() * 0.6,
+              0.81,
+            )
+          }
+        }
+        continue
+      }
       if (hub) {
+        if (d > 1900) {
+          if (tea && Number.isInteger(d))
+            for (let k = 0; k < 10; k++) {
+              const xx = x + s * (19 + k * 2.62)
+              plants.add(
+                2,
+                xx,
+                terrain(xx, d) - 0.34,
+                d,
+                3.5,
+                2,
+                -s * 0.8,
+                0.79,
+              )
+            }
+          continue
+        }
         if (Number.isInteger(d) && s === 1) {
           tree(x + 17 + rand() * 9, d, 10 + rand() * 11, d % 4 === 0 ? 1 : 2)
           plants.add(3, x + 14, y - 0.31, d, 5.6, 4.7, -0.7, 0.8)
@@ -237,7 +286,7 @@ export function grove(
         const xx = x + s * (9 + rand() * 5)
         tree(xx, d, 9 + rand() * 10, rand() < 0.205 ? 1 : rand() > 0.5 ? 0 : 2)
       }
-      for (let n = 0; n < 3; n++) {
+      for (let n = 0; n < (j < 1900 ? 3 : 2); n++) {
         const xx = x + s * (5.16 + rand() * 3.9),
           size = 0.35 + rand() * 0.83
         plants.add(

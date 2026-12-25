@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { fresh, road } from './src/trip.ts'
+import { fresh, road, excursions, routeEnd } from './src/trip.ts'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
@@ -130,7 +130,7 @@ try {
   await hold('w', 3200)
   await p.keyboard.press('Escape')
   const lap = await current()
-  assert.ok(lap.d < 40 && lap.v > 3 && lap.day === 2 && lap.time < 1)
+  assert.ok(lap.d > 1800 && lap.v > 3 && lap.day === 2 && lap.time < 1)
   await p.waitForSelector('text=Ziaul Hasan Saikot')
   console.log(
     'Bichanakandi 23:59 save resumed, drove through and reached day 2',
@@ -160,6 +160,11 @@ try {
     if (name) await p.locator('#choices h2').filter({ hasText: name }).waitFor()
     console.log('Interaction', i)
   }
+  await resumeAt({ ...fresh(true), x: road(routeEnd), d: routeEnd })
+  await prompt.filter({ hasText: 'Turn around' }).tap()
+  await hold('w', 1250)
+  await p.keyboard.press('Escape')
+  assert.ok((await current()).d < routeEnd - 1)
   await loadAt(1, 5, 8)
   await click('Water · 30')
   await p.keyboard.press('Escape')
@@ -224,6 +229,18 @@ try {
   await click('Done')
   trip = await current()
   assert.ok(trip.flags.includes('satkora') && trip.flags.includes('blazer'))
+  for (const [j, site] of excursions.entries()) {
+    await loadAt(12 + j, -9, site.d)
+    await click(site.action)
+    trip = await current()
+    assert.ok(trip.flags.includes(site.flag))
+    if (j === 0) {
+      await loadAt(12, -9, site.d)
+      await click('Fuel · 220')
+      trip = await current()
+      assert.equal(trip.fuel, 100)
+    }
+  }
   await loadAt(11, road(1470) - road(1461) - 11, 1461)
   await click('Record a river memory')
   trip = await current()

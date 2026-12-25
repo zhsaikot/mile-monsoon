@@ -1,5 +1,58 @@
 export const clamp = (v: number, a: number, b: number) =>
   Math.min(b, Math.max(a, v))
+// Compressed sightseeing itinerary. Distances are along the game map.
+export const excursions = [
+  {
+    d: 2500,
+    name: 'Bholaganj Sada Pathor',
+    bn: 'ভোলাগঞ্জ সাদা পাথর',
+    flag: 'stones',
+    action: 'Sketch the white stones',
+    story:
+      'Pale boulders line the Dhalai at Bholaganj. Follow the gravel down to the turquoise water and look across to the hills.',
+    water: 0x169995,
+  },
+  {
+    d: 3350,
+    name: 'Ratargul Swamp Forest',
+    bn: 'রাতারগুল জলাবন',
+    flag: 'swamp',
+    action: 'Log the flooded forest',
+    story:
+      'During the monsoon, water rises among the trunks of the freshwater swamp forest at Ratargul. Look past the timber lookout for the reflections of the trees.',
+    water: 0x274e37,
+  },
+  {
+    d: 4300,
+    name: 'Lakkatura Tea Estate',
+    bn: 'লাক্কাতুরা চা বাগান',
+    flag: 'estate',
+    action: 'Draw the tea terraces',
+    story:
+      'Rows of low tea bushes follow the rolling slopes of Lakkatura. Walk around the tea pavilion to see the rows on both sides of the road.',
+    water: 0,
+  },
+  {
+    d: 5250,
+    name: 'Lalakhal',
+    bn: 'লালাখাল',
+    flag: 'khal',
+    action: 'Record the colours of the river',
+    story:
+      'The Sari River changes colour with the light and sediment. Watch the painted boats beside the blue water at Lalakhal.',
+    water: 0x087d9e,
+  },
+  {
+    d: 6350,
+    name: 'Hakaluki Haor',
+    bn: 'হাকালুকি হাওর',
+    flag: 'haor',
+    action: 'Add a birdwatching note',
+    story:
+      'Hakaluki Haor stretches across Sylhet and Moulvibazar. Look over the fishing nets for a flock of birds, then continue to the turning point to drive back.',
+    water: 0x366969,
+  },
+]
 export const stops = [
   'Surma Ghat',
   'Malnicherra Tea',
@@ -7,21 +60,46 @@ export const stops = [
   'Jaintapur Bazar',
   'Jaflong',
   'Bichanakandi Camp',
+  ...excursions.map((e) => e.name),
 ]
-export const km = [0, 390, 660, 1120, 1470, 1770]
+export const km = [0, 390, 660, 1120, 1470, 1770, ...excursions.map((e) => e.d)]
 export const fork = (d: number) => d > 510 && d < 1020
-export const base = (d: number) =>
-  14 * Math.sin(d / 76) ** 2 - 22 * Math.sin(d / 125) ** 2
+export function base(d: number) {
+  const x = 14 * Math.sin(d / 76) ** 2 - 22 * Math.sin(d / 125) ** 2
+  if (d <= 1830) return x
+  const u = d - 1830
+  return (
+    x +
+    Math.min(1, u / 260) ** 2 * (24 * Math.sin(u / 139) + 9 * Math.sin(u / 53))
+  )
+}
 export const road = (d: number) =>
   base(d) + (fork(d) ? 107 * Math.sin((Math.PI * (d - 510)) / 510) ** 2 : 0)
-export const height = (d: number) =>
+const ridge = (d: number) =>
   17 - 17 * Math.cos(d / 234) + 4 * Math.sin(d / 73) ** 2
+// Give each waterfront a level basin, smoothly graded into the hills.
+export function height(d: number) {
+  if (d < 2200) return ridge(d)
+  const stop = excursions.find((e) => Math.abs(e.d - d) < 300)
+  if (!stop) return ridge(d)
+  const k = clamp((Math.abs(d - stop.d) - 117) / 183, 0, 1)
+  const plateau = stop.water ? 6 : 25
+  return plateau + (ridge(d) - plateau) * k * k * (3 - 2 * k)
+}
+export const teaZone = (d: number) =>
+  (d > 235 && d < 510) || Math.abs(d - 4300) < 250
 // Both banks follow the valley, then bend away from the road upstream.
-export const reaches = [0, 1470]
+export const reaches = [0, 1470, 5250, 6350]
+export const watersides = [
+  0,
+  1470,
+  ...excursions.filter((e) => e.water).map((e) => e.d),
+]
 export function channel(d: number) {
-  const origin = d < 700 ? 0 : 1470,
-    offset = Math.abs(d - origin)
-  if (offset >= 122) return
+  const origin = watersides.find((o) => Math.abs(o - d) < 122)
+  if (origin === undefined) return
+  const offset = Math.abs(d - origin)
+
   const bend = Math.max(0, offset - 48)
   const near =
     road(d) -
@@ -29,12 +107,19 @@ export function channel(d: number) {
     1.35 * Math.sin(d * 0.13) -
     0.65 * Math.sin(d * 0.33) -
     0.014 * bend * bend
-  const far = near - 39 - 3 * Math.sin(d * 0.092)
-  const level = origin === 0 ? -0.98 : 0.55
+  const far =
+    near -
+    (origin === 6350 ? 104 : origin === 5250 ? 55 : 39) -
+    3 * Math.sin(d * 0.092)
+  const level = origin === 0 ? -0.98 : origin === 1470 ? 0.55 : 5.1
   return { near, far, level, offset }
 }
 export function terrain(x: number, d: number) {
   const lateral = road(d) - x
+  const field =
+    d >= 3600 && d <= 4000 && lateral > 0
+      ? Math.min(1, (4000 - d) / 30, (d - 3600) / 30)
+      : 0
   const normal =
     height(d) +
     Math.min(
@@ -42,7 +127,12 @@ export function terrain(x: number, d: number) {
       Math.max(0, Math.min(Math.abs(lateral), Math.abs(x - base(d))) - 17) *
         0.55,
     ) *
-      (1 + 0.45 * Math.sin(d * 0.046 + x * 0.057))
+      (1 + 0.45 * Math.sin(d * 0.046 + x * 0.057)) *
+      (1 - field * clamp((49 - lateral) / 8, 0, 1)) *
+      (1 -
+        clamp((155 - Math.abs(d - 6350)) / 50, 0, 1) *
+          clamp((lateral - 18) / 25, 0, 1) *
+          0.94)
   const r = channel(d)
   if (!r || lateral <= 11.25) return normal
   // A sloping beach meets a submerged bed, then rises into the far hills.
@@ -94,6 +184,8 @@ export const surface = (x: number, d: number, rain: boolean) =>
 const riverDefaults = {
   surmaDock: 9,
   piyainDock: 1466,
+  lalaDock: 5256,
+  haorDock: 6356,
   boatSpeed: 0,
   riverClock: 0,
   stroke: 0,
@@ -158,7 +250,7 @@ export function restore(raw: string) {
     t.time >= 1440 ||
     Math.abs(t.v) > 25 ||
     t.pd < -20 ||
-    t.pd > 1800 ||
+    t.pd > routeEnd ||
     Math.abs(t.px) > 160
   )
     throw Error()
@@ -178,10 +270,12 @@ export function restore(raw: string) {
     t.money < 0 ||
     Math.abs(t.x - road(t.d)) > 140 ||
     t.d < -20 ||
-    t.d > 1800 ||
+    t.d > routeEnd ||
     !['drive', 'walk', 'sit', 'boat'].includes(t.mode) ||
     !landingZone(t.surmaDock, 0) ||
     !landingZone(t.piyainDock, 1470) ||
+    !landingZone(t.lalaDock, 5250) ||
+    !landingZone(t.haorDock, 6350) ||
     Math.abs(t.boatSpeed) > 6 ||
     (t.mode === 'boat' && !navigable(t.px, t.pd)) ||
     t.bag.length > 8 ||
@@ -237,7 +331,20 @@ export function rainAt(t: Trip) {
   )
 }
 export const routeStart = -18,
-  routeEnd = 1795
+  routeEnd = 6400
+export function facingEnd(t: Trip) {
+  return (
+    t.mode === 'drive' &&
+    (Math.cos(t.a) > 0 ? t.d > routeEnd - 24 : t.d < routeStart + 14)
+  )
+}
+export function turnAround(t: Trip) {
+  if (!facingEnd(t) || Math.abs(t.v) > 0.65) return false
+  t.a =
+    Math.atan(road(t.d + 1) - road(t.d)) + (t.d > routeEnd - 24 ? Math.PI : 0)
+  t.v = t.steer = 0
+  return true
+}
 export const obstacles: number[][] = []
 export function clear(x: number, d: number, r: number) {
   return (
@@ -318,14 +425,11 @@ export function step(
   const ds = t.v * h,
     x = t.x + ds * Math.sin(t.a),
     d = t.d + ds * Math.cos(t.a)
-  // Join the two ends of the route, carrying momentum into the next lap.
-  // Recenter on asphalt so a shoulder exit cannot place us inside a building.
   if ((d > routeEnd && d > t.d) || (d < routeStart && d < t.d)) {
-    t.d = d > routeEnd ? routeStart + 1 : routeEnd - 1
-    t.x = road(t.d)
-    t.a = Math.atan(road(t.d + 1) - t.x) + (Math.cos(t.a) < 0 ? Math.PI : 0)
-    t.steer = 0
-  } else if (!clear(x, d, 2.05)) {
+    t.v = 0
+    return
+  }
+  if (!clear(x, d, 2.05)) {
     if (!free && Math.abs(t.v) > 6) t.condition = Math.max(0, t.condition - 4)
     t.v = 0
     return
@@ -343,10 +447,20 @@ export function step(
 }
 
 // Boat coordinates share the walking pose. The parked 4x4 keeps its own pose.
-export const riverOrigin = (d: number) => (d < 700 ? 0 : 1470)
+export const riverOrigin = (d: number) =>
+  reaches.reduce((a, b) => (Math.abs(d - b) < Math.abs(d - a) ? b : a))
+const dockKey = (origin: number) =>
+  origin === 0
+    ? 'surmaDock'
+    : origin === 1470
+      ? 'piyainDock'
+      : origin === 5250
+        ? 'lalaDock'
+        : 'haorDock'
 function landingZone(d: number, origin: number) {
   return (
     Math.abs(d - origin) <= 64 &&
+    d <= routeEnd - 1 &&
     d >= -16 &&
     (origin !== 0 || Math.abs(d - 22) > 8)
   )
@@ -364,7 +478,7 @@ function limits(d: number) {
   return { left, right }
 }
 export function navigable(x: number, d: number) {
-  if (d < -17 || Math.abs(d - riverOrigin(d)) > 76) return false
+  if (d < -17 || d > routeEnd || Math.abs(d - riverOrigin(d)) > 76) return false
   const { left, right } = limits(d)
   if (x < left || x > right) return false
   // Under Keane Bridge only the open spans are navigable.
@@ -386,7 +500,7 @@ function trafficClear(x: number, d: number, clock: number) {
   return true
 }
 export function mooring(t: Trip, origin = riverOrigin(t.pd)) {
-  const d = origin === 0 ? t.surmaDock : t.piyainDock
+  const d = t[dockKey(origin)]
   return { d, x: limits(d).right, shore: channel(d)!.near + 2.1 }
 }
 export function craftPose(
@@ -422,7 +536,11 @@ export function board(t: Trip) {
 }
 export function landingTarget(t: Trip) {
   const origin = riverOrigin(t.pd)
-  let d = clamp(t.pd, Math.max(-16, origin - 64), origin + 64)
+  let d = clamp(
+    t.pd,
+    Math.max(-16, origin - 64),
+    Math.min(routeEnd - 1, origin + 64),
+  )
   if (!landingZone(d, origin)) d = d < 22 ? 13 : 31
   return { d, x: limits(d).right }
 }
@@ -432,8 +550,7 @@ export function nearLanding(t: Trip) {
 }
 export function land(t: Trip) {
   if (!nearLanding(t) || Math.abs(t.boatSpeed) > 0.85) return false
-  if (riverOrigin(t.pd) === 0) t.surmaDock = t.pd
-  else t.piyainDock = t.pd
+  t[dockKey(riverOrigin(t.pd))] = t.pd
   t.mode = 'walk'
   t.boatSpeed = 0
   t.px = mooring(t).shore

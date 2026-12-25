@@ -10,7 +10,7 @@ Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Se
 
 - W/S and the up/down arrows accelerate, brake and reverse. A/D or left/right steer. Hold Space for a full stop. L toggles low range. H toggles lights.
 - Press E at rest to exit. Walk with WASD relative to the camera, hold Shift to run, drag to orbit, press V to reverse the view, and press E near a person, bench or the 4×4. Interact again while seated to drink or stand up.
-- Walk past Pial toward the Surma or down to the Piyain at Jaflong. Follow the Blue boat arrow to the timber landing. Press E or tap Board boat. W/S move forward and reverse, A/D turn, and Space or Stop brakes. Follow Road bank to a safe stretch on the road side and stop for Go ashore. Press E or tap to land. Each river has a separate boat that stays where you leave it. The two stretches are separate and the 4×4 stays parked.
+- Find a boat on the Surma, the Piyain at Jaflong, at Lalakhal or on Hakaluki Haor. Follow the Blue boat arrow to the timber landing. Press E or tap Board boat. W/S move forward and reverse, A/D turn, and Space or Stop brakes. Follow Road bank to a safe stretch on the road side and stop for Go ashore. Press E or tap to land. Each river has a separate boat that stays where you leave it. The four boating areas are separate and the 4×4 stays parked.
 - C cycles driving views or downloads a picture on foot. M opens the map. Esc pauses. The backpack contains provisions, the vehicle charger and lighting. Pause lets you switch between a mint T-shirt and a pinstripe blazer. It also has recovery and save controls.
 - On touchscreens hold the direction buttons with separate fingers. P brakes. On foot use the joystick, Run and ↻. Tap the context prompt to interact. Enable auto throttle in Settings to expose its toggle.
 - At Surma Ghat, Pial is left of the vehicle. Nazma Parvin is on the right. At the tea estate buy a drink, then walk north to the bench. Najmush Sakib on the opposite side offers a parcel. Keep straight at the ridge for the muddy shortcut or follow the pavement right. Rana Shanto takes deliveries on the left at Jaintapur Bazar. Stop by Jaflong and continue north to Bichanakandi Camp. Set up the tent, then interact again to sleep. Optional favors can be skipped.
@@ -19,7 +19,15 @@ Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Se
 
 One hour of active play covers 24 in-game hours. Each displayed minute takes 2.5 seconds, including when parked, walking, seated or rowing. Menus pause the clock. The counter advances after 23:59 and the scene stays dark until dawn. Sleeping at camp skips to the next 06:45. Two showers move through the valley each day, alongside the rain on the ridge.
 
-The road loops at both ends. Continuing beyond Bichanakandi places you on the approach to Surma Ghat with your speed and progress intact. Going south past Surma Ghat takes you back to Bichanakandi. This is a transition between the endpoints of the same 1.8 km route.
+The fictional 6.4 km route continues beyond Bichanakandi Camp at 1.77 km. The distances below are map markers, not real travel distances. Park on the left heading north, walk up to the visitor sign and press E or tap its name for a diary activity, a photo or a fuel refill. Fuel costs 220 in Journey mode and is also available at camp. Free Drive has unlimited fuel. At either end, stop facing the striped barrier and use **Turn around** to drive back. M opens the full route map.
+
+| Map marker | Stop | Look for |
+| --- | --- | --- |
+| 2.50 km | Bholaganj Sada Pathor | Pale rocks along the Dhalai |
+| 3.35 km | Ratargul | Flooded forest and timber lookout |
+| 4.30 km | Lakkatura | Tea rows and a red-roofed pavilion |
+| 5.25 km | Lalakhal | Sari River and painted boats |
+| 6.35 km | Hakaluki Haor | Bamboo fishing nets, birds and a landing |
 
 ## Explore Sylhet
 
@@ -31,7 +39,7 @@ Use Node 24 and npm. Run `npm ci` then `npm run dev`. Run `npm run build` to reg
 
 ## Evidence and limits
 
-`npm run check` checks TypeScript. `npm test` steers the fixed-step simulation along both centerlines and checks braking, reverse, recovery, resource transactions, duplicate parcel rewards and save parsing. It measured 1,868 m paved and 1,799 m via the track. These are simulation results.
+`npm run check` checks TypeScript. `npm test` steers the fixed-step simulation along both centerlines and checks the new road in both directions, braking, reverse, recovery, resource transactions, duplicate parcel rewards and save parsing. It measured 1,868 m paved and 1,799 m via the track. These are simulation results.
 
 With the production preview on port 4173, `npm run browser` runs Playwright against the built game. Set CHROMIUM to the local Chromium executable if different from /usr/bin/chromium. The script disconnects networking after installation and uses prepared IndexedDB positions to exercise interactions. It does not drive the entire route through the UI. Headless SwiftShader timing is not a real device benchmark.
 
@@ -39,7 +47,7 @@ This slice uses a custom 3D expedition vehicle, texture-mapped roads, layered fo
 
 ## Graphics
 
-The Surma and Piyain channels use sloping terrain, moving water normals, planar reflections and boat wakes. The 3D view uses a beveled 4×4 body, treaded tires, metallic paint, tinted glass and warm sunrise lighting. The asphalt material combines normal and roughness maps with variable wetness. Foliage uses layered alpha-tested textures and distance culling to contain the drawing cost. Switch to Low under Settings to reduce resolution and disable shadow maps. Use [3D mode](https://zhsaikot.github.io/mile-monsoon/?3d) to request 3D even on a software renderer with WebGL 2. Software rendering may be slow. Use [Lite mode](https://zhsaikot.github.io/mile-monsoon/?lite) for the overhead view.
+The waterways use sloping terrain, moving water normals, planar reflections and boat wakes. The 3D view uses a beveled 4×4 body, treaded tires, metallic paint, tinted glass and warm sunrise lighting. The asphalt material combines normal and roughness maps with variable wetness. Foliage uses layered alpha-tested textures and distance culling to contain the drawing cost. Switch to Low under Settings to reduce resolution and disable shadow maps. Use [3D mode](https://zhsaikot.github.io/mile-monsoon/?3d) to request 3D even on a software renderer with WebGL 2. Software rendering may be slow. Use [Lite mode](https://zhsaikot.github.io/mile-monsoon/?lite) for the overhead view.
 
 Ziaul Hasan Saikot has two outfits in the pause menu. The cast uses a single continuous head surface per model. Each row in `src/profiles.json` gives the portrait Y, center X and radius in thousandths of an atlas cell, then 41 front depths in millimetres. These profiles were fitted offline to the illustrated portrait atlas using [MediaPipe Face Mesh](https://github.com/google-ai-edge/mediapipe) and smoothed into the scalp, temples and jaw. No face tracking, camera permission or external model download is needed during play.
 
