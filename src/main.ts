@@ -1,3 +1,4 @@
+import { launch } from './game'
 import { enableSound, updateSound } from './sound'
 import './style.css'
 import {
@@ -345,8 +346,7 @@ document.onfullscreenchange = () => {
 async function start(t: Trip) {
   dialog('Loading valley…', home)
   try {
-    const game = await import('./game')
-    await game.launch(t)
+    await launch(t)
   } catch (e) {
     console.error(e)
     dialog('Unable to start', home, String(e))
@@ -355,6 +355,6 @@ async function start(t: Trip) {
 }
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   navigator.serviceWorker
-    .register('./sw.js')
+    .register('./sw.js', { updateViaCache: 'none' })
     .catch(() => toast('Offline cache unavailable'))
 home()

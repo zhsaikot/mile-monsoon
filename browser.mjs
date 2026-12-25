@@ -184,7 +184,22 @@ try {
     return f.slice(1).sort((a, b) => a - b)
   })
   console.log('Software rendering p95 ms', frames[22], 'peak', frames[23])
-  console.log('Offline camp and reload passed', errors)
+  // The original cached menu calls this exact URL. Recovery must also
+  // work after the replacement worker has taken control offline.
+  const prior = await current()
+  const next = new URL('play.html', p.url())
+  next.search = new URL(p.url()).search
+  await Promise.all([
+    p.waitForEvent('framenavigated', (frame) => frame.url() === next.href),
+    p.evaluate(async () => {
+      const old = await import('./assets/game-DKEUgn_Q.js')
+      old.launch()
+    }),
+  ])
+  await click('Continue')
+  await p.waitForSelector('#prompt')
+  assert.equal((await current()).money, prior.money)
+  console.log('Offline camp, legacy menu recovery and reload passed', errors)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
