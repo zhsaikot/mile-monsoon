@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { km, terrain, base, road, height } from './trip'
+import { channel, km, terrain, base, road, height } from './trip'
 const loader = new T.TextureLoader()
 const pending: Promise<void>[] = []
 export function texturesReady() {
@@ -185,8 +185,12 @@ export function grove(
   const trees = foliage(m.canopy, true),
     plants = foliage(m.understory, false)
   function tree(x: number, d: number, h: number, type: number) {
+    const bank = channel(d)
+    if (bank && x < road(d) - 7 && x > bank.far - 4) return
     const y = terrain(x, d) - 0.52
-    const a = (rand() - 0.5) * 0.64 - Math.sign(x - road(d)) * 0.49
+    const a =
+      (rand() - 0.5) * 0.86 +
+      (bank && x < bank.far ? 1.53 : -Math.sign(x - road(d)) * 0.49)
     const w = h * (type === 1 ? 0.68 : 0.72 + rand() * 0.25)
     const tint = 0.45 + rand() * 0.51
     trees.add(type, x, y, d, w, h, a, tint)
@@ -195,17 +199,26 @@ export function grove(
     const d = j + rand() * 100,
       x = road(d) + (rand() - 0.5) * 205
     const dist = Math.min(Math.abs(x - road(d)), Math.abs(x - base(d)))
-    if (
-      dist < 16 ||
-      (x < road(d) &&
-        [0, 1470].some((k) => Math.abs(k - d) < 48) &&
-        dist < 56) ||
-      (d > 235 && d < 510 && dist < 42)
-    )
-      continue
+    if (dist < 16 || (d > 235 && d < 510 && dist < 42)) continue
     tree(x, d, 8 + rand() * 18, i % 9 === 0 ? 1 : i % 2 ? 2 : 0)
   }
   for (let d = j; d < j + 100; d += 0.5) {
+    const bank = channel(d)
+    if (bank && bank.offset < 100 && Number.isInteger(d)) {
+      const xx = bank.far - 1.1 - 3.1 * Math.sin(d * 1.61) ** 2
+      const size = 1.65 + 2.3 * Math.sin(d * 2.354) ** 2
+      plants.add(
+        d % 2 ? 2 : 3,
+        xx,
+        terrain(xx, d) - 0.6,
+        d,
+        size * 1.36,
+        size,
+        1.54 + 0.52 * Math.sin(d * 4.37),
+        0.42 + 0.22 * Math.sin(d * 1.84) ** 2,
+      )
+      if (d % 4 === 0) tree(bank.far - 5, d, 10 + 6 * Math.sin(d * 0.8) ** 2, 2)
+    }
     const hub = km.some((k) => Math.abs(d - k) < 15)
     const tea = d > 235 && d < 510
     const y = height(d)
@@ -242,7 +255,7 @@ export function grove(
         const r = 1 + rand() * 2.1
         plants.add(
           d % 5 === 0 ? 3 : d % 3 === 0 ? 2 : 1,
-          x + s * (8.2 + rand() * 4),
+          x + s * (8.2 + rand() * (s < 0 && channel(d) ? 2 : 4)),
           y - 0.36,
           d,
           r * 1.53,

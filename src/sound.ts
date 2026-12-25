@@ -6,7 +6,7 @@ const clips = [
   './2.mp3',
   './3.mp3',
   './4.mp3',
-  './5.mp3',
+  null, // Retired footstep loop. Keep the other clip IDs stable.
   './6.mp3',
   './7.mp3',
   './8.mp3',
@@ -56,6 +56,7 @@ export function enableSound(on: boolean) {
     bus.ratio.value = 12
     bus.connect(ac.destination)
     clips.forEach(async (url, i) => {
+      if (!url) return
       try {
         const buffer = await ac.decodeAudioData(
           await (await fetch(url)).arrayBuffer(),
@@ -124,8 +125,7 @@ export function updateSound(
   dt = 0,
   wet = false,
   rough = false,
-  walking = 0,
-  river = false,
+  river = 0,
 ) {
   if (!drive && (motor.rpm !== 840 || motor.gear !== 0)) motor = new Engine()
   const { speed, load, rpm, blend, stopping } = motor.update(
@@ -155,9 +155,9 @@ export function updateSound(
     wet ? nature / (drive ? 190 : 85) : 0,
     rough ? 0 : (roll * fx) / 155,
     rough ? (roll * fx) / 132 : 0,
-    walking ? fx / 7 : 0,
     0,
-    river ? (outside * nature) / (drive ? 28 : 10) : 0,
+    0,
+    (river * outside * nature) / 49,
     gain * Math.sin(fade) * (0.23 + 0.56 * load) * (0.8 + (0.2 * rpm) / 2700),
   ]
   // The two recordings have dominant harmonics near 56 and 116 Hz.
@@ -168,7 +168,7 @@ export function updateSound(
     1,
     0.7 + speed * 0.022,
     0.78 + speed * 0.028,
-    walking > 3 ? 1.63 : 1,
+    1,
     1,
     1,
     rpm / 1740,

@@ -16,18 +16,71 @@ export const road = (d: number) =>
   base(d) + (fork(d) ? 107 * Math.sin((Math.PI * (d - 510)) / 510) ** 2 : 0)
 export const height = (d: number) =>
   17 - 17 * Math.cos(d / 234) + 4 * Math.sin(d / 73) ** 2
-export const terrain = (x: number, d: number) =>
-  height(d) +
-  (x < road(d) && [0, 1470].some((k) => Math.abs(k - d) < 50)
-    ? 0
-    : Math.min(
-        20,
-        Math.max(
-          0,
-          Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) - 17,
-        ) * 0.55,
-      ) *
-      (1 + 0.45 * Math.sin(d * 0.046 + x * 0.057)))
+// Both banks follow the valley, then bend away from the road upstream.
+export const reaches = [0, 1470]
+export function channel(d: number) {
+  const origin = d < 700 ? 0 : 1470,
+    offset = Math.abs(d - origin)
+  if (offset >= 122) return
+  const bend = Math.max(0, offset - 48)
+  const near =
+    road(d) -
+    17.8 -
+    1.35 * Math.sin(d * 0.13) -
+    0.65 * Math.sin(d * 0.33) -
+    0.014 * bend * bend
+  const far = near - 39 - 3 * Math.sin(d * 0.092)
+  const level = origin === 0 ? -0.98 : 0.55
+  return { near, far, level, offset }
+}
+export function terrain(x: number, d: number) {
+  const lateral = road(d) - x
+  const normal =
+    height(d) +
+    Math.min(
+      20,
+      Math.max(0, Math.min(Math.abs(lateral), Math.abs(x - base(d))) - 17) *
+        0.55,
+    ) *
+      (1 + 0.45 * Math.sin(d * 0.046 + x * 0.057))
+  const r = channel(d)
+  if (!r || lateral <= 11.25) return normal
+  // A sloping beach meets a submerged bed, then rises into the far hills.
+  const { near, far, level, offset } = r
+  let y: number
+  if (x > near)
+    y =
+      height(d) +
+      (level + 0.15 - height(d)) *
+        ((lateral - 11.25) / (road(d) - near - 11.25))
+  else if (x >= far)
+    y = level + 0.15 - Math.min(2.6, (near - x) * 0.68, (x - far) * 0.62)
+  else {
+    const f = clamp((far - x) / 32, 0, 1)
+    y = level + 0.15 + (normal - level - 0.15) * f * (1.45 - 0.45 * f)
+  }
+  // Let raised ground cover both ends of the water mesh.
+  const shoreBlend = clamp((x - near - 7) / 16, 0, 1)
+  return (
+    y + (normal - y) * Math.max(shoreBlend, clamp((offset - 102) / 10, 0, 1))
+  )
+}
+export function boatPath(origin: number, index: number, seconds: number) {
+  const a = seconds * (0.047 + index * 0.006) + index * 2.1
+  const d = origin + Math.sin(a) * 15
+  const bank = channel(d)!
+  const x = bank.near - 9 - index * 10 - 2.4 * Math.cos(a)
+  const dx = (channel(d + 0.1)!.near - channel(d - 0.1)!.near) * 5
+  return {
+    x,
+    d,
+    y: bank.level + 0.025 + 0.031 * Math.sin(seconds * 1.7 + index),
+    angle: Math.atan2(
+      dx * 15 * Math.cos(a) + 2.4 * Math.sin(a),
+      -15 * Math.cos(a),
+    ),
+  }
+}
 export const surface = (x: number, d: number, rain: boolean) =>
   Math.abs(x - road(d)) < 4.6
     ? rain
@@ -124,6 +177,9 @@ export function restore(raw: string) {
     )
   )
     throw Error()
+  // A pre-river save may put the walker in the new channel.
+  const bank = channel(t.pd)
+  if (t.mode === 'walk' && bank && t.px < bank.near + 1) t.px = road(t.pd) - 6
   return t as Trip
 }
 export function pay(t: Trip, cost: number, item?: string) {
@@ -155,7 +211,7 @@ export function clear(x: number, d: number, r: number) {
     d >= -18 &&
     d <= 1795 &&
     Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) <= 15 &&
-    !(x < road(d) - 12 && [0, 1470].some((k) => Math.abs(k - d) < 50)) &&
+    !(channel(d) && x < road(d) - 11.25 - (r < 1 ? 2 : 0)) &&
     !obstacles.some(
       ([cx, cd, w, l]) => Math.abs(x - cx) < w + r && Math.abs(d - cd) < l + r,
     )

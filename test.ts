@@ -117,3 +117,27 @@ for (const fps of [30, 60, 120]) {
   assert.equal(motor.display(-2, false), 'R')
   assert.equal(motor.display(3, true), '4L')
 }
+
+import { channel, boatPath, reaches, terrain, height } from './src/trip.ts'
+for (const origin of reaches) {
+  for (let d = origin - 102; d <= origin + 102; d += 0.5) {
+    const r = channel(d)!
+    assert.ok(r.near < road(d) - 15 && r.level < height(d))
+    assert.ok(terrain(road(d) - 11, d) === height(d))
+    assert.ok(terrain(r.near + 1, d) - 0.15 > r.level)
+    assert.ok(terrain(r.near - 2, d) < r.level)
+    assert.ok(terrain(r.far - 1, d) - 0.15 > r.level)
+  }
+  for (let i = 0; i < 3; i++)
+    for (let t = 0; t <= 145; t += 0.25) {
+      const pose = boatPath(origin, i, t)
+      for (const end of [-3.65, 0, 3.65]) {
+        const x = pose.x + end * Math.sin(pose.angle)
+        const d = pose.d - end * Math.cos(pose.angle)
+        const r = channel(d)!
+        assert.ok(x < r.near - 1 && x > r.far + 1 && terrain(x, d) < r.level)
+        assert.ok(Math.abs(pose.y - r.level) < 0.06)
+      }
+    }
+}
+console.log('River banks and all six boat paths passed')

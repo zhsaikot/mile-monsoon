@@ -1,4 +1,4 @@
-import { base, road, fork, rainAt, type Trip } from './trip'
+import { channel, boatPath, base, road, fork, rainAt, type Trip } from './trip'
 export const lite = document.createElement('canvas')
 type Place = { x: number; d: number; label: string }
 export function overhead(
@@ -41,15 +41,22 @@ export function overhead(
   const lo = Math.floor(d) - far,
     hi = lo + 2 * far
   for (const bank of [0, 1470]) {
-    rect('#40938e', road(bank) - 100, -bank - 39, 87, 78)
-    for (let j = 0; j < 52; j++)
-      rect(
-        '#7fbfb1',
-        road(bank) - 16 - (j % 7) * 3,
-        -bank - 39 + j * 1.48,
-        1.5,
-        0.075,
-      )
+    if (Math.abs(bank - d) > far + 110) continue
+    for (let i = -110; i < 110; i++) {
+      const { near, far: left } = channel(i + bank)!
+      rect('#b89f70', left, -bank - i, near - left + 3, 1.1)
+      rect('#478d83', left, -bank - i, near - left, 1.1)
+      rect('#23615e', left + 2, -bank - i, near - left - 5, 1.1)
+    }
+    for (let i = 0; i < 3; i++) {
+      const pose = boatPath(bank, i, performance.now() / 1000)
+      c.save()
+      c.translate(pose.x, -pose.d)
+      c.rotate(pose.angle)
+      oval('#523620', 0, 0, 0.85, 3.5)
+      rect('#c6a366', -0.74, -1, 1.48, 2.5)
+      c.restore()
+    }
   }
   function line(
     path: typeof base,
@@ -78,6 +85,7 @@ export function overhead(
       f = n - Math.floor(n)
     for (const side of [-1, 1]) {
       const xx = (side < 0 ? base(i) : road(i)) + side * (6 + f * 12)
+      if (xx < (channel(i)?.near ?? -Infinity) + 2) continue
       if (places.some((p) => Math.abs(p.d - i) < 6 && Math.abs(p.x - xx) < 9))
         continue
       const r = 0.45 + f * 1.86

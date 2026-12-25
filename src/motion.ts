@@ -4,6 +4,7 @@ import {
   obstacles,
   clamp,
   terrain,
+  channel,
   height,
   type Trip,
 } from './trip'
@@ -54,8 +55,7 @@ export function walk(t: Trip, right: number, forward: number, run: boolean) {
       Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) > 36
     )
       return false
-    if ([0, 1470].some((k) => Math.abs(d - k) < 49 && x < road(k) - 13.12))
-      return false
+    if (x < (channel(d)?.near ?? -Infinity) + 1) return false
     if (t.tent && Math.hypot(x - road(1770) + 9, d - 1774) < 2.1) return false
     if (
       Math.abs(terrain(x, d) - terrain(x0, d0)) > 0.33 ||

@@ -83,20 +83,9 @@ export function mix(
   dt = 0,
   rain = false,
   rough = false,
-  walking = 0,
-  river = false,
+  river = 0,
 ) {
-  updateSound(
-    opt.engine,
-    opt.nature,
-    opt.fx,
-    drive,
-    dt,
-    rain,
-    rough,
-    walking,
-    river,
-  )
+  updateSound(opt.engine, opt.nature, opt.fx, drive, dt, rain, rough, river)
 }
 function commit() {
   try {

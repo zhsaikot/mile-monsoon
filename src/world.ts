@@ -1,3 +1,6 @@
+import { rivers } from './river'
+let water: ReturnType<typeof rivers>,
+  seconds = 0
 import { scenery, sights } from './sylhet'
 let local: ReturnType<typeof scenery>
 import { people } from './people'
@@ -169,7 +172,13 @@ function strip(
     colors: number[] = []
   const roadbed = color === 0x505455
   const paint = color === 0xeaddb9
-  const n = ground ? 70 : roadbed ? 20 : 1
+  const n = ground
+    ? Math.abs(from) < 201 || (from >= 1200 && from <= 1600)
+      ? 420
+      : 70
+    : roadbed
+      ? 20
+      : 1
   for (let d = from; d <= to; d += 2) {
     for (let i = 0; i <= n; i++) {
       const x = path(d) + left + ((right - left) * i) / n
@@ -238,34 +247,7 @@ function landscape() {
     strip(a, b, base, -4, 4, 0.025, c)
   for (const d of [0, 390, 1120, 1470, 1770])
     strip(d - 14, d + 18, road, -11, 11, 0, 0xc3a379)
-  for (const d of [0, 1470]) {
-    const river = box(
-      scene,
-      0x549d9b,
-      road(d) - 34,
-      height(d) + 0.25,
-      -d,
-      41,
-      0.24,
-      96,
-    )
-    river.material = river.material.clone()
-    river.material.roughness = 0.19
-    river.material.envMap = maps.env
-    river.material.envMapIntensity = 1.45
-    river.material.metalness = 0.54
-    for (let i = 0; i < 105; i++)
-      box(
-        scene,
-        0xb4d5b4,
-        road(d) - 14 - rand() * 35,
-        height(d) + 0.385,
-        -d + rand() * 65 - 32,
-        0.4 + rand() * 3,
-        0.018,
-        0.06,
-      )
-  }
+  water = rivers(scene, maps.verge, opt.quality === 'Low')
   for (let j = -100; j < 1900; j += 100) {
     const start = scene.children.length
     const batches = new Map<T.BufferGeometry, T.InstancedMesh>(),
@@ -596,7 +578,7 @@ export async function setup() {
   landscape()
   hubs()
   animate = people(scene, places)
-  local = scenery(scene)
+  local = scenery(scene, maps.stone.map)
   vehicle()
   return texturesReady()
 }
@@ -619,7 +601,8 @@ export function render(
   if (lightweight) return overhead(t, places, cam, yaw, braking)
   animate(t, dt)
   const focus = t.mode === 'drive' ? t.d : t.pd
-  local(focus, t.time)
+  seconds += dt
+  local(focus, t.time, seconds)
   const range =
     opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
   for (const { start, end, parts } of chunks)
@@ -671,6 +654,7 @@ export function render(
     skyLight.groundColor.set(0x796853)
     skyLight.intensity = night ? 0.46 : 1.43
   }
+  water(focus, t.time, seconds, fog.color)
   rain.visible = wet
   kit.visible = t.tent
   sun.target.position.set(

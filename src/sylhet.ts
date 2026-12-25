@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { height, road, obstacles, km } from './trip'
+import { height, road, boatPath, channel, terrain, obstacles, km } from './trip'
 
 export const bengali = [
   'সুরমা নদী',
@@ -39,7 +39,7 @@ export const sights = [
     flag: 'piyain',
   },
 ]
-export function scenery(scene: T.Scene) {
+export function scenery(scene: T.Scene, stone: T.Texture | null) {
   const metal = 0xb83621,
     black = 0x1f2727,
     cream = 0xffe3a1,
@@ -88,7 +88,13 @@ export function scenery(scene: T.Scene) {
     for (const [color, geo] of batches) {
       const mesh = new T.Mesh(
         mergeGeometries(geo),
-        new T.MeshStandardMaterial({ color, roughness: 0.63 }),
+        new T.MeshStandardMaterial({
+          color,
+          map: [0x948c80, 0x585d58, 0xc5bba7, 0x72746e].includes(color)
+            ? stone
+            : null,
+          roughness: 0.63,
+        }),
       )
       mesh.castShadow = mesh.receiveShadow = true
       group.add(mesh)
@@ -135,7 +141,7 @@ export function scenery(scene: T.Scene) {
   box(black, -35, 3.36, -22, 46, 0.53, 5.7)
   for (let k = 0; k < 3; k++) {
     const center = -19.5 - k * 15
-    box(0x867461, center + 6.8, 1.68, -22, 1.55, 3.38, 6)
+    box(0x867461, center + 6.8, -0.8, -22, 1.55, 8.32, 6)
     for (const z of [-24.55, -19.45]) {
       box(metal, center, 3.74, z, 15, 0.43, 0.31)
       box(metal, center, 8.46, z, 9, 0.35, 0.32)
@@ -238,16 +244,20 @@ export function scenery(scene: T.Scene) {
   for (const d of [0, 1470]) {
     start(d)
     if (d === 1470) {
-      for (let i = 0; i < 155; i++) {
-        const r = 0.3 + 0.41 * Math.sin(i * 44) ** 2
+      for (let i = 0; i < 260; i++) {
+        const dd = d + Math.sin(i * 31.44) * 23
+        const x = channel(dd)!.near + Math.sin(i * 4.61) * 1.63 + 0.32
+        const r = 0.13 + 0.49 * Math.sin(i * 43.53) ** 4
+        const y = Math.max(terrain(x, dd) - 0.21, channel(dd)!.level - r * 0.38)
         part(
-          new T.DodecahedronGeometry(r, 0).scale(1, 0.62, 1.22),
-          [0xb4b9af, 0x7b9190, 0xe2d8bc][i % 3],
-          -13.6 - ((i * 7.38) % 6),
-          0.21 + Math.sin(i * 0.71) * 0.16,
-          ((i * 13.79) % 32) - 16,
+          new T.IcosahedronGeometry(r, 1).scale(1.28, 0.8, 0.91),
+          [0x948c80, 0x585d58, 0xc5bba7, 0x72746e][i % 4],
+          x - road(d),
+          y - height(d),
+          d - dd,
           0,
           i,
+          i * 0.16,
         )
       }
       sign('জাফলং • পিয়াইন', -11, 1.84, 9, 3, 0.78, Math.PI / 2)
@@ -256,44 +266,85 @@ export function scenery(scene: T.Scene) {
     flush()
     for (let i = 0; i < 3; i++) {
       start(d)
-      group.position.x -= 19 + i * 7
-      group.position.y += 0.51
-      group.rotation.y = i * 0.79
       boats.push(group)
-      for (let j = -8; j <= 8; j++) {
-        const w = 1.72 - 0.022 * j * j
-        box(wood, 0, 0.008 * j * j, -0.43 * j, w, 0.23, 0.45)
-        for (const s of [-1, 1])
-          box(
-            i === 1 ? green : metal,
-            s * w * 0.49,
-            0.18 + 0.008 * j * j,
-            -0.43 * j,
-            0.087,
-            0.27,
-            0.44,
+      // Tapered wooden hull, raised ends and painted gunwales.
+      const hullColor = [metal, green, 0x23567b][i]
+      for (const side of [-1, 1]) {
+        for (let band = 0; band < 3; band++) {
+          const geo = new T.PlaneGeometry(1, 1, 32, 1)
+          const pos = geo.attributes.position
+          for (let j = 0; j <= 32; j++) {
+            const u = (j - 16) / 16
+            for (let k = 0; k <= 1; k++) {
+              const step = band + k
+              const width = [0.54, 0.75, 0.85, 0.88][step] * (1 - u * u)
+              const rise = [-0.28, 0.12, 0.38, 0.434][step] + 0.52 * u ** 4
+              pos.setXYZ(j + k * 33, side * width, rise, u * 3.65)
+            }
+          }
+          geo.computeVertexNormals()
+          const m = new T.Mesh(
+            geo,
+            new T.MeshStandardMaterial({
+              color: [wood, hullColor, 0xcc9b59][band],
+              side: T.DoubleSide,
+            }),
           )
+          m.castShadow = true
+          group.add(m)
+        }
       }
-      part(
-        new T.CylinderGeometry(
-          0.84,
-          0.84,
-          2.85,
-          18,
-          1,
-          false,
+      for (let j = -6; j <= 6; j++)
+        box(
+          wood,
+          0,
+          0.155 + 0.44 * (j / 8) ** 4,
+          j * 0.42,
+          1.5 * (1 - (j / 8) ** 2),
+          0.1,
+          0.4,
+        )
+      for (const z of [-1.69, 1.94]) box(0xb58951, 0, 0.33, z, 1.22, 0.09, 0.33)
+      if (i !== 2) {
+        for (const z of [-0.98, -0.26, 0.46, 1.18, 1.9]) {
+          part(
+            new T.TorusGeometry(0.82, 0.029, 6, 20, Math.PI),
+            wood,
+            0,
+            0.38,
+            z,
+          )
+        }
+        part(
+          new T.CylinderGeometry(
+            0.796,
+            0.796,
+            2.84,
+            24,
+            1,
+            true,
+            -Math.PI / 2,
+            Math.PI,
+          ),
+          i === 0 ? 0xb68b58 : 0x366879,
+          0,
+          0.38,
+          0.46,
           -Math.PI / 2,
-          Math.PI,
-        ),
-        i === 0 ? 0xd3a15d : 0x366879,
-        0,
-        0.27,
-        0.43,
-        Math.PI / 2,
-      )
+        )
+      }
       box(black, 0, 0.85, -1.76, 0.043, 1.6, 0.05)
       box(green, 0.399, 1.42, -1.76, 0.76, 0.45, 0.036)
       part(new T.CircleGeometry(0.14, 24), 0xe52e24, 0.385, 1.42, -1.735)
+      part(
+        new T.CircleGeometry(0.14, 24),
+        0xe52e24,
+        0.385,
+        1.42,
+        -1.79,
+        0,
+        Math.PI,
+      )
       flush()
     }
   }
@@ -335,15 +386,16 @@ export function scenery(scene: T.Scene) {
     obstacles.push([road(d) + x, d - z, 0.78, 1.52])
     flush()
   }
-  return (focus: number, time: number) => {
+  return (focus: number, time: number, seconds: number) => {
     sections.forEach((s) => (s.group.visible = Math.abs(focus - s.d) < 150))
     hands.forEach(
       (h, i) => (h.rotation.z = (-Math.PI * 2 * time) / (i % 2 ? 60 : 720)),
     )
     boats.forEach((boat, i) => {
-      boat.position.z =
-        -(i >= 3 ? 1470 : 0) + Math.sin(time * 0.032 + i * 2.4) * 11
-      boat.rotation.z = 0.041 * Math.sin(time * 0.92 + i)
+      const pose = boatPath(i >= 3 ? 1470 : 0, i % 3, seconds)
+      boat.position.set(pose.x, pose.y, -pose.d)
+      boat.rotation.y = pose.angle
+      boat.rotation.z = 0.018 * Math.sin(seconds * 1.2 + i)
     })
   }
 }

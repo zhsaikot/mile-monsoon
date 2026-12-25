@@ -12,6 +12,7 @@ import {
 } from './world'
 import {
   road,
+  channel,
   base,
   km,
   stops,
@@ -43,8 +44,7 @@ import { write } from './save'
 let prior: ReturnType<typeof previousPose>
 let stickX = 0,
   stickY = 0,
-  runningOnFoot = false,
-  walked = 0
+  runningOnFoot = false
 let t: Trip,
   running = false,
   paused = false,
@@ -862,12 +862,7 @@ function tick() {
   const { throttle, turn, brake } = controlsInput()
   step(t, throttle, turn, brake)
   if (t.mode !== 'walk') return
-  walked += walk(
-    t,
-    turn + stickX,
-    throttle + stickY,
-    runningOnFoot || held.has('sprint'),
-  )
+  walk(t, turn + stickX, throttle + stickY, runningOnFoot || held.has('sprint'))
 }
 let samples: number[] = []
 function loop(now: number) {
@@ -900,6 +895,7 @@ function loop(now: number) {
     false,
     dt,
   )
+  const shore = channel(focusD())
   mix(
     t.mode === 'drive'
       ? { v: t.v, pedal: throttle, brake, low: t.low, fuel: t.fuel > 0 }
@@ -907,11 +903,11 @@ function loop(now: number) {
     dt,
     rainAt(t),
     ['Mud', 'Grass', 'Gravel'].includes(surface(t.x, t.d, rainAt(t))),
-    walked / Math.max(0.001, dt),
-    [0, 1470].some((d) => Math.abs(focusD() - d) < 36),
+    shore
+      ? clamp(1 - ((t.mode === 'drive' ? t.x : t.px) - shore.near) / 13, 0, 1)
+      : 0,
   )
   if (frame++ % 3 === 0) update()
-  walked = 0
   if (now - saveAt > 8000) {
     saveAt = now
     save()

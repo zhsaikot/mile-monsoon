@@ -11,6 +11,10 @@ try {
     hasTouch: true,
   })
   const errors = []
+  p.on('request', (r) => {
+    if (r.url().endsWith('/5.mp3'))
+      errors.push('Retired footstep audio requested')
+  })
   p.setDefaultTimeout(7000)
   p.on('console', (m) => {
     if (m.text().includes('Sound unavailable')) errors.push(m.text())
