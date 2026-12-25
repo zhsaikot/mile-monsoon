@@ -1,6 +1,6 @@
 import { sights, bengali } from './sylhet'
 import { cast } from './people'
-import { door } from './sound'
+import { door, gearLabel } from './sound'
 import { walk, previousPose, samplePose } from './motion'
 import {
   lightweight,
@@ -291,14 +291,7 @@ function update() {
       Math.round(deg / 45)
     ]
   const speed = Math.round(Math.abs(t.v) * 3.6),
-    gear =
-      t.v < -0.1
-        ? 'R'
-        : t.low
-          ? '4L'
-          : speed < 1
-            ? 'P'
-            : 'D' + Math.min(5, 1 + Math.floor(speed / 18))
+    gear = gearLabel(t.v, t.low)
   hud.querySelector('.nav')!.innerHTML =
     '<small>Day ' +
     t.day +
@@ -907,7 +900,6 @@ function loop(now: number) {
     false,
     dt,
   )
-  if (frame++ % 3 === 0) update()
   mix(
     t.mode === 'drive'
       ? { v: t.v, pedal: throttle, brake, low: t.low, fuel: t.fuel > 0 }
@@ -918,6 +910,7 @@ function loop(now: number) {
     walked / Math.max(0.001, dt),
     [0, 1470].some((d) => Math.abs(focusD() - d) < 36),
   )
+  if (frame++ % 3 === 0) update()
   walked = 0
   if (now - saveAt > 8000) {
     saveAt = now

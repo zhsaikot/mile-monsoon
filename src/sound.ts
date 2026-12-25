@@ -15,11 +15,16 @@ const clips = [
 // similar phases measured in each decoded recording.
 function loop(buffer: AudioBuffer, index: number) {
   const hz = buffer.sampleRate
-  const start = Math.round(
-    hz * (index === 0 ? 0.283229 : index === 8 ? 0.8585 : 0.05),
-  )
-  const n = Math.round(hz * 0.1)
-  const end = buffer.length - Math.round(hz * 0.05)
+  // Keep the 6.18 s exhaust knock and early tire thumps outside playback.
+  const [from, to] =
+    index === 8
+      ? [0.382354, 5.38]
+      : index === 3
+        ? [3.830938, 7.87]
+        : [index === 0 ? 0.283229 : 0.05, buffer.duration - 0.05]
+  const start = Math.round(from * hz)
+  const end = Math.round(to * hz)
+  const n = Math.round(0.1 * hz)
   for (let c = 0; c < buffer.numberOfChannels; c++) {
     const data = buffer.getChannelData(c)
     for (let k = 0; k < n; k++) {
@@ -30,6 +35,7 @@ function loop(buffer: AudioBuffer, index: number) {
   return { start: (start + n) / hz, end: end / hz }
 }
 let ctx: AudioContext | undefined
+let exhaust: BiquadFilterNode | undefined
 const buffers: AudioBuffer[] = []
 const channels: { source: AudioBufferSourceNode; volume: GainNode }[] = []
 let enabled = false,
@@ -64,7 +70,12 @@ export function enableSound(on: boolean) {
         source.buffer = buffer
         source.loop = true
         volume.gain.value = 0
-        source.connect(volume).connect(bus)
+        if (i === 8) {
+          exhaust = ac.createBiquadFilter()
+          exhaust.type = 'lowpass'
+          exhaust.Q.value = -3
+          source.connect(exhaust).connect(volume).connect(bus)
+        } else source.connect(volume).connect(bus)
         source.start(0, region.start)
         channels[i] = { source, volume }
         apply(i)
@@ -95,6 +106,9 @@ export function door(level: number) {
   src.start()
 }
 let motor = new Engine()
+export function gearLabel(v: number, low: boolean) {
+  return motor.display(v, low)
+}
 export interface DriveInput {
   v: number
   pedal: number
@@ -113,7 +127,7 @@ export function updateSound(
   walking = 0,
   river = false,
 ) {
-  if (!drive) motor = new Engine()
+  if (!drive && (motor.rpm !== 840 || motor.gear !== 0)) motor = new Engine()
   const { speed, load, rpm, blend, stopping } = motor.update(
     drive?.v ?? 0,
     drive?.pedal ?? 0,
@@ -126,17 +140,25 @@ export function updateSound(
   // Rolling noise follows wheel speed even with the engine off. Increase
   // contact noise only under braking, never trigger a periodic skid sample.
   const roll = Math.min(1, speed / 14) ** 0.76 * (stopping ? 1.52 : 1)
-  const outside = drive ? 0.24 : 1
+  // The cabin attenuates the waterfront, especially at road speed.
+  const outside = drive ? 0.05 / (1 + speed * 0.18) : 1
+  if (enabled && exhaust && ctx)
+    exhaust.frequency.setTargetAtTime(
+      1100 + 1.1 * rpm + load * 4000,
+      ctx.currentTime,
+      0.036,
+    )
+  const fade = (blend * Math.PI) / 2
   levels = [
-    gain * (1 - blend) * (0.74 + 0.23 * load),
+    gain * Math.cos(fade) * (0.69 + 0.29 * load),
     (outside * nature) / (wet ? 29 : 11),
-    wet ? nature / 85 : 0,
-    rough ? 0 : (roll * fx) / 178,
+    wet ? nature / (drive ? 190 : 85) : 0,
+    rough ? 0 : (roll * fx) / 155,
     rough ? (roll * fx) / 132 : 0,
     walking ? fx / 7 : 0,
     0,
-    river ? (outside * nature) / 10 : 0,
-    gain * blend * (0.19 + 0.54 * load) * (0.8 + (0.2 * rpm) / 2700),
+    river ? (outside * nature) / (drive ? 28 : 10) : 0,
+    gain * Math.sin(fade) * (0.23 + 0.56 * load) * (0.8 + (0.2 * rpm) / 2700),
   ]
   // The two recordings have dominant harmonics near 56 and 116 Hz.
   // Keep their pitch aligned throughout the crossfade.

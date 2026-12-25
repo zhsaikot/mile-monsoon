@@ -5,6 +5,11 @@ export class Engine {
   gear = 0
   rpm = 840
   shift = 0
+  display(v: number, low: boolean) {
+    if (v < -0.1) return 'R'
+    if (low) return '4L'
+    return Math.abs(v) < 0.14 ? 'P' : 'D' + (this.gear + 1)
+  }
   update(
     v: number,
     pedal: number,
@@ -30,15 +35,24 @@ export class Engine {
       if (this.gear > before) this.shift = 0.135
     }
     const coupled = speed * (low ? 425 : reverse ? 341 : ratios[this.gear])
-    const target = Math.min(
-      3380,
-      Math.max(pulling ? 1280 : 840, coupled + (pulling ? 105 : 0)),
+    // Converter slip lets revs climb under load before the wheels catch up.
+    // Under sustained braking, avoid a rev blip on every rapid downshift.
+    const launch = 1150 + coupled * 0.33
+    const requested = pulling ? Math.max(launch, coupled + 105) : coupled
+    const target = Math.max(
+      840,
+      Math.min(stopping ? this.rpm : 3380, requested),
     )
     this.rpm +=
       (target - this.rpm) *
       -Math.expm1(-dt / (stopping ? 0.052 : target > this.rpm ? 0.092 : 0.075))
     const blend = Math.min(1, Math.max(0, (this.rpm - 900) / 570))
-    const load = pulling ? (this.shift > 0 ? 0.34 : 1) : stopping ? 0.055 : 0.19
+    // Brief torque cut followed by progressive re-engagement.
+    const load = pulling
+      ? 1 - 0.52 * Math.min(1, this.shift / 0.1)
+      : stopping
+        ? 0.08
+        : 0.23
     return { rpm: this.rpm, load, blend, stopping, speed }
   }
 }

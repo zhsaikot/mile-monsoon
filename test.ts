@@ -86,3 +86,34 @@ for (const fps of [30, 60, 120]) {
   assert.equal(e.gear, 0)
 }
 console.log('Engine response, shift hysteresis, reverse and braking passed')
+
+// Match the dashboard to audible upshifts, then brake through all four gears.
+for (const fps of [30, 60, 120]) {
+  const motor = new Engine()
+  const gears = new Set<string>()
+  for (let i = 0; i <= fps * 5; i++) {
+    const v = (4 * i) / fps
+    motor.update(v, 1, false, false, true, 1 / fps)
+    const label = motor.display(v, false)
+    if (v > 0.2) gears.add(label)
+    if (v === 5) assert.equal(label, 'D1')
+    if (v === 8) assert.equal(label, 'D2')
+  }
+  assert.deepEqual([...gears], ['D1', 'D2', 'D3', 'D4'])
+  for (let i = 0; i <= fps * 2; i++) {
+    const prior = motor.rpm
+    motor.update(
+      Math.max(0, 20 - (17 * i) / fps),
+      0,
+      true,
+      false,
+      true,
+      1 / fps,
+    )
+    assert.ok(motor.rpm <= prior)
+  }
+  assert.ok(Math.abs(motor.rpm - 840) < 1)
+  assert.equal(motor.display(0, false), 'P')
+  assert.equal(motor.display(-2, false), 'R')
+  assert.equal(motor.display(3, true), '4L')
+}
