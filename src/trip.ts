@@ -155,7 +155,7 @@ export function restore(raw: string) {
     ) ||
     t.day < 1 ||
     t.time < 0 ||
-    t.time > 1439 ||
+    t.time >= 1440 ||
     Math.abs(t.v) > 25 ||
     t.pd < -20 ||
     t.pd > 1800 ||
@@ -173,6 +173,7 @@ export function restore(raw: string) {
       throw Error()
   }
   if (
+    !Number.isSafeInteger(t.day) ||
     !Number.isSafeInteger(t.money) ||
     t.money < 0 ||
     Math.abs(t.x - road(t.d)) > 140 ||
@@ -213,15 +214,35 @@ export function deliver(t: Trip) {
   t.parcel = 'delivered'
   return true
 }
-export const rainAt = (t: Trip) =>
-  (t.mode === 'drive' ? t.d : t.pd) > 510 &&
-  (t.mode === 'drive' ? t.d : t.pd) < 1040 &&
-  (t.day === 1 || (t.seed + t.day) % 3 !== 0)
+// One real hour per full day, independent of speed and transport.
+export function advanceClock(t: Trip, seconds: number) {
+  const total = t.time + seconds * 0.4
+  const days = Math.floor((total + 1e-8) / 1440)
+  t.time = Math.max(0, total - days * 1440)
+  t.day += days
+}
+export function daylight(time: number) {
+  const phase = clamp(Math.min(time - 300, 1155 - time) / 90, 0, 1)
+  return phase * phase * (3 - 2 * phase)
+}
+export function rainAt(t: Trip) {
+  const d = t.mode === 'drive' ? t.d : t.pd
+  if (d > 510 && d < 1040 && (t.day === 1 || (t.seed + t.day) % 3 !== 0))
+    return true
+  // Two showers per day, varying with the trip seed and day.
+  const shift = (t.seed + 37 * t.day) % 105
+  return (
+    (t.time >= 535 + shift && t.time < 595 + shift) ||
+    (t.time >= 944 + shift && t.time < 1034 + shift)
+  )
+}
+export const routeStart = -18,
+  routeEnd = 1795
 export const obstacles: number[][] = []
 export function clear(x: number, d: number, r: number) {
   return (
-    d >= -18 &&
-    d <= 1795 &&
+    d >= routeStart &&
+    d <= routeEnd &&
     Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) <= 15 &&
     !(channel(d) && x < road(d) - 11.25 - (r < 1 ? 2 : 0)) &&
     !obstacles.some(
@@ -249,7 +270,7 @@ export function step(
   const free = t.free,
     drive = t.mode === 'drive',
     rain = rainAt(t)
-  t.time = Math.min(1439, t.time + h * 1.65)
+  advanceClock(t, h)
   t.phone = clamp(
     t.phone + h * (t.charging && drive ? 1 : free ? 0 : -0.043),
     0,
@@ -297,15 +318,23 @@ export function step(
   const ds = t.v * h,
     x = t.x + ds * Math.sin(t.a),
     d = t.d + ds * Math.cos(t.a)
-  if (!clear(x, d, 2.05)) {
+  // Join the two ends of the route, carrying momentum into the next lap.
+  // Recenter on asphalt so a shoulder exit cannot place us inside a building.
+  if ((d > routeEnd && d > t.d) || (d < routeStart && d < t.d)) {
+    t.d = d > routeEnd ? routeStart + 1 : routeEnd - 1
+    t.x = road(t.d)
+    t.a = Math.atan(road(t.d + 1) - t.x) + (Math.cos(t.a) < 0 ? Math.PI : 0)
+    t.steer = 0
+  } else if (!clear(x, d, 2.05)) {
     if (!free && Math.abs(t.v) > 6) t.condition = Math.max(0, t.condition - 4)
     t.v = 0
     return
+  } else {
+    t.x = x
+    t.d = d
   }
-  t.x = x
-  t.d = d
   t.distance += Math.abs(ds)
-  t.time = Math.min(1439, t.time + Math.abs(ds) * 0.18)
+
   if (!free)
     t.fuel = Math.max(
       0,

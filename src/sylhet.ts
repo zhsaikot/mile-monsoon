@@ -35,7 +35,7 @@ export const sights = [
     x: road(402) - 12,
     d: 402,
     story:
-      'Pick the tender tip with two young leaves. Lali will brew a cup of garden tea for you.',
+      'Pick the tender tip with two young leaves. Anila will brew a cup of garden tea for you.',
     action: 'Pick two leaves and a bud',
     flag: 'leaves',
   },

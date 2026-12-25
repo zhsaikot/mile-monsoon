@@ -103,15 +103,7 @@ try {
         }),
     )
   }
-  async function loadAt(i, x, d) {
-    Object.assign(trip, {
-      mode: 'walk',
-      pa: 0,
-      px: x + road(d),
-      pd: d,
-      d,
-      x: road(d),
-    })
+  async function resumeAt(state) {
     await p.evaluate(
       async (t) =>
         new Promise((resolve) => {
@@ -122,12 +114,50 @@ try {
             tx.oncomplete = () => resolve(1)
           }
         }),
-      trip,
+      state,
     )
     await p.reload()
     await click('Continue')
     await p.waitForSelector('#prompt')
+  }
+  await resumeAt({
+    ...fresh(true),
+    time: 1439,
+    x: road(1795),
+    d: 1795,
+    a: 0.087,
+  })
+  await hold('w', 3200)
+  await p.keyboard.press('Escape')
+  const lap = await current()
+  assert.ok(lap.d < 40 && lap.v > 3 && lap.day === 2 && lap.time < 1)
+  await p.waitForSelector('text=Ziaul Hasan Saikot')
+  console.log(
+    'Bichanakandi 23:59 save resumed, drove through and reached day 2',
+    lap.d,
+    lap.v,
+  )
+  async function loadAt(i, x, d) {
+    Object.assign(trip, {
+      mode: 'walk',
+      pa: 0,
+      px: x + road(d),
+      pd: d,
+      d,
+      x: road(d),
+    })
+    await resumeAt(trip)
     await p.keyboard.press('e')
+    const name = [
+      'Pial',
+      'Nazma Parvin',
+      'Anila',
+      '',
+      'Najmush Sakib',
+      'Rana Shanto',
+      'Afran Sheikh Sujan',
+    ][i]
+    if (name) await p.locator('#choices h2').filter({ hasText: name }).waitFor()
     console.log('Interaction', i)
   }
   await loadAt(1, 5, 8)

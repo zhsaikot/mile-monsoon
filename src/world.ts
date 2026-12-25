@@ -25,6 +25,7 @@ import {
   km,
   stops,
   obstacles,
+  daylight,
   rainAt,
   clear,
   clamp,
@@ -32,13 +33,13 @@ import {
 } from './trip'
 import { opt } from './main'
 export const places = [
-  ['Rafi · Guesthouse', -7, 2],
-  ['Mina · Fuel & supplies', 7, 8],
-  ['Lali · Tea house', -7, 389],
+  ['Pial · Guesthouse', -7, 2],
+  ['Nazma Parvin · Fuel & supplies', 7, 8],
+  ['Anila · Tea house', -7, 389],
   ['Viewpoint bench', -9, 398],
-  ['Nabil · Post runner', 7, 395],
-  ['Hasan · Jaintapur Bazar', -7, 1120],
-  ['Salim · Workshop', 7, 1126],
+  ['Najmush Sakib · Post runner', 7, 395],
+  ['Rana Shanto · Jaintapur Bazar', -7, 1120],
+  ['Afran Sheikh Sujan · Workshop', 7, 1126],
   ['Jaflong bench', -9, 1470],
   ['Bichanakandi Camp', -7, 1770],
 ].map(([label, x, d]) => ({
@@ -457,7 +458,16 @@ function hubs() {
         )
       obstacles.push([x, d, 0.34, 0.32])
     }
-    sign(g, label.split(' · ')[0], 0, 2.11, 0.6, 1.15, 0.29, '#133b32')
+    sign(
+      g,
+      label.split(' · ')[0],
+      0,
+      2.11,
+      0.6,
+      label.split(' · ')[0].length > 9 ? 2.1 : 1.15,
+      0.29,
+      '#133b32',
+    )
   }
   for (const [i, d] of km.entries()) {
     const x = road(d - 21) + 5.8
@@ -582,6 +592,7 @@ export async function setup() {
   vehicle()
   return texturesReady()
 }
+const solarTint = new T.Color()
 let lastWeather = '',
   frame = 0,
   adaptive = 1
@@ -630,29 +641,43 @@ export function render(
     renderer.shadowMap.enabled = q !== 'Low'
   }
   const wet = rainAt(t),
-    dusk = t.time >= 1000,
-    night = t.time >= 1150
-  const mood = q + (wet ? 'rain' : night ? 'night' : dusk ? 'dusk' : 'day')
+    light = daylight(t.time),
+    night = light < 0.45
+  const mood = q + wet + Math.floor(t.time * 2)
   if (lastWeather !== mood) {
     lastWeather = mood
-    fog.color.set(
-      wet ? 0x819699 : night ? 0x384663 : dusk ? 0xffbd7c : 0xffdfb1,
+    const warmth = Math.min(1, 4 * light * (1 - light))
+    const shade = (
+      target: T.Color,
+      dark: number,
+      day: number,
+      gold: number,
+    ) => {
+      target.set(dark).lerp(solarTint.set(day), light)
+      if (!wet) target.lerp(solarTint.set(gold), warmth * 0.73)
+    }
+    shade(
+      fog.color,
+      wet ? 0x263449 : 0x384663,
+      wet ? 0x819699 : 0xffdfb1,
+      0xffad71,
     )
-    maps.canopy.color.set(
-      night ? 0x3c4d6a : wet ? 0xb3c3c1 : dusk ? 0xffbd8a : 0xffffff,
-    )
+    shade(maps.canopy.color, 0x3c4d6a, wet ? 0xb3c3c1 : 0xffffff, 0xffbd8a)
     maps.understory.color.copy(maps.canopy.color)
     fog.density = wet ? 0.017 : q === 'Low' ? 0.013 : 0.007
-    ;(sky.material as T.ShaderMaterial).uniforms.upper.value.set(
-      wet ? 0x6588a0 : night ? 0x15233b : dusk ? 0xff946c : 0xfff9f2,
+    shade(
+      (sky.material as T.ShaderMaterial).uniforms.upper.value,
+      0x15233b,
+      wet ? 0x6588a0 : 0xfff9f2,
+      0xff844e,
     )
     maps.asphalt.roughness = wet ? 0.37 : 0.76
     maps.asphalt.envMapIntensity = wet ? 0.91 : 0.37
-    sun.color.set(dusk ? 0xffa166 : 0xffd19a)
-    sun.intensity = wet ? 0.49 : night ? 0.12 : 3.36
+    shade(sun.color, 0x98b5f3, 0xffd19a, 0xff9146)
+    sun.intensity = 0.12 + light * (wet ? 0.37 : 3.24)
     skyLight.color.set(0xc9defe)
     skyLight.groundColor.set(0x796853)
-    skyLight.intensity = night ? 0.46 : 1.43
+    skyLight.intensity = 0.46 + light * 0.97
   }
   water(focus, t.time, seconds, fog.color, t)
   rain.visible = wet
@@ -662,7 +687,15 @@ export function render(
     height(focus),
     -focus,
   )
-  sun.position.copy(sun.target.position).add(v.set(15, 23, -51))
+  sun.position
+    .copy(sun.target.position)
+    .add(
+      v.set(
+        42 * Math.cos(((t.time - 360) * Math.PI) / 720),
+        17 + light * 21,
+        -45,
+      ),
+    )
   const a = t.a,
     s = Math.sin(a),
     c = Math.cos(a),

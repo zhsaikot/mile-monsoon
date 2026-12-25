@@ -1,3 +1,4 @@
+import faces from './profiles.json'
 import * as T from 'three'
 import { type Trip, height, craftPose, riverOrigin } from './trip'
 import { floorAt } from './motion'
@@ -7,11 +8,43 @@ const cloth = [
   0x363841,
 ]
 export const cast = [0, 1, 2, -1, 3, 4, 5, -1, -1]
+// Tileable woven cotton, with mipmaps so threads fade out at driving distance.
+function weave(striped: boolean) {
+  const data = new Uint8Array(128 * 128 * 4)
+  for (let y = 0; y < 128; y++)
+    for (let x = 0; x < 128; x++) {
+      const n = (x + y * 128) * 4
+      const grain = 7 * Math.sin(x * 39 + y * 19) + 6 * ((x + y) % 2)
+      const thread = striped && x % 16 < 2 ? 48 : 0
+      data[n] = data[n + 1] = data[n + 2] = 194 + grain + thread
+      data[n + 3] = 255
+    }
+  const map = new T.DataTexture(data, 128, 128)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.repeat.set(5, 2)
+  map.needsUpdate = true
+  return map
+}
+const cotton = weave(false),
+  wool = weave(true)
 const sphere = new T.SphereGeometry(1, 18, 14),
   cache = new Map<number, T.MeshStandardMaterial>()
 function material(color: number) {
-  if (!cache.has(color))
-    cache.set(color, new T.MeshStandardMaterial({ color, roughness: 0.79 }))
+  if (!cache.has(color)) {
+    const fabric =
+      cloth.includes(color) || color === 0x1d293c || color === 0xebe0cc
+    cache.set(
+      color,
+      new T.MeshStandardMaterial({
+        color,
+        roughness: fabric ? 0.97 : 0.79,
+        map: fabric ? (color === cloth[7] ? wool : cotton) : null,
+      }),
+    )
+  }
   return cache.get(color)!
 }
 function joint(parent: T.Object3D, x: number, y: number, z: number) {
@@ -50,11 +83,21 @@ function oval(
 }
 function section(parent: T.Object3D, color: number, profile: number[][]) {
   const points = profile.map(([y, w]) => new T.Vector2(w, y))
-  const geo = new T.LatheGeometry(points, 24)
+  const geo = new T.LatheGeometry(points, 40)
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const [, w, z, offset = 0] = profile[i % profile.length]
-    pos.setZ(i, (pos.getZ(i) * z) / (w || 1) + offset)
+    const y = pos.getY(i),
+      a = Math.atan2(pos.getX(i), pos.getZ(i))
+    const slack =
+      Math.min(1, w * 10) *
+      Math.sin((Math.PI * (i % profile.length)) / (profile.length - 1))
+    const crease =
+      1 +
+      slack *
+        (0.024 * Math.sin(9 * a + 3 * y) + 0.018 * Math.sin(15 * a - 11 * y))
+    pos.setX(i, pos.getX(i) * crease)
+    pos.setZ(i, ((pos.getZ(i) * z) / (w || 1)) * crease + offset)
   }
   geo.computeVertexNormals()
   return mesh(parent, geo, color, 0, 0, 0)
@@ -65,87 +108,167 @@ function seam(p: T.Object3D, color: number, r: number, ...coords: number[][]) {
   )
   return mesh(p, new T.TubeGeometry(curve, 12, r, 6, false), color, 0, 0, 0)
 }
+// The front and back share the same rings. A varying fades the projected
+// illustration into the scalp and neck under the same light as the body.
 function head(p: T.Object3D, id: number, sheet: T.Texture, skin: number) {
-  const g = joint(p, 0, 0.681, 0.016)
-  const hair = id === 1 ? 0x612231 : 0x151315
-  oval(g, skin, 0, 0.024, -0.015, 0.108, 0.134, 0.109)
-  oval(g, hair, 0, 0.05, -0.046, 0.116, 0.128, 0.107)
-  const vertices: number[] = [],
+  const g = joint(p, 0, 0.669, 0.004)
+  const hair = 0x161314
+  const profile = faces[id]
+  const positions: number[] = [],
     uv: number[] = [],
-    idx: number[] = []
-  const cx = [0.502, 0.505, 0.513, 0.497, 0.505, 0.52, 0.505, 0.51][id]
-  const top = [0.04, 0.043, 0.05, 0.055, 0.034, 0.036, 0.031, 0.05][id]
-  const bottom = [0.708, 0.674, 0.663, 0.692, 0.659, 0.707, 0.689, 0.691][id]
-  const width = [0.21, 0.2, 0.193, 0.198, 0.192, 0.209, 0.2, 0.192][id]
-  // Wrap the illustrated brow, nose, cheeks and jaw around the front of the skull.
-  for (let i = 0; i <= 24; i++) {
-    const f = i / 24,
-      y = 0.167 - 0.285 * f
-    const scale = Math.sqrt(Math.max(0.01, 1 - (f * 2 - 1) ** 2))
-    for (let j = 0; j <= 32; j++) {
-      const a = (j / 32 - 0.5) * Math.PI,
-        u = Math.sin(a) * Math.pow(scale, 0.76)
-      const nose = 0.03 * Math.exp(-u * u * 36 - (f - 0.605) ** 2 * 140)
+    colors: number[] = [],
+    weights: number[] = [],
+    indices: number[] = []
+  const tint = new T.Color(skin),
+    dark = new T.Color(hair)
+  const smooth = T.MathUtils.smoothstep
+  const count = 80
+  for (let i = 0; i < profile.length; i++) {
+    const [cy, cx, rx, ...depth] = profile[i]
+    const f = i / (profile.length - 1)
+    const jaw = smooth(f, 0.67, 1)
+    const radius = rx * 0.000445
+    const y = 0.157 - f * 0.267
+    const base = 0.003 + 0.061 * jaw
+    for (let j = 0; j < count; j++) {
+      const angle = ((j - 20) * Math.PI) / 40
+      const cos = Math.cos(angle),
+        sin = Math.sin(angle)
+      const front = Math.max(cos, 0)
+      const x = sin * radius
       const z =
-        0.111 * Math.cos(a) * Math.pow(scale, 0.64) + 0.014 + cause(f) + nose
-      vertices.push(u * 0.109, y, z)
+        j <= 40 ? depth[j] / 1000 : base + cos * radius * (1.34 - 0.48 * jaw)
+      const edge =
+        0.32 + 0.33 * smooth(-cos, -0.24, 0.57) + 0.025 * Math.sin(4 * angle)
+      const hairWeight = 1 - smooth(f, edge - 0.035, edge + 0.03)
+      const hairline = hairWeight * (1 - smooth(cos, 0.15, 0.85))
+      const fuzz = 0.001 * hairline * Math.sin(j * 7 + i * 11)
+      positions.push(x + sin * fuzz, y + fuzz, z + cos * fuzz)
       uv.push(
-        ((id % 4) + cx + u * width) / 4,
-        1 - (Math.floor(id / 4) + top + f * (bottom - top)) / 2,
+        ((id % 4) + (cx + sin * rx) / 1000) / 4,
+        1 - (Math.floor(id / 4) + cy / 1000) / 2,
       )
-      const k = i * 33 + j
-      if (i && j) idx.push(k - 34, k - 1, k, k - 34, k, k - 33)
+      const color = tint.clone().lerp(dark, hairWeight)
+      colors.push(color.r, color.g, color.b)
+      weights.push(
+        smooth(front, 0.12, 0.68) *
+          smooth(f, 0.018, 0.135) *
+          (1 - smooth(f, 0.93, 1)),
+      )
+      if (i) {
+        const k = i * count + j,
+          n = i * count + ((j + 1) % count)
+        indices.push(k - count, k, n, n, n - count, k - count)
+      }
     }
   }
-  function cause(f: number) {
-    return f > 0.68 ? 0.04 * (f - 0.68) : 0
-  }
   const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setIndex(idx)
+  for (const [name, data, size] of [
+    ['position', positions, 3],
+    ['uv', uv, 2],
+    ['color', colors, 3],
+    ['blend', weights, 1],
+  ] as const)
+    geo.setAttribute(name, new T.Float32BufferAttribute(data, size))
+  geo.setIndex(indices)
   geo.computeVertexNormals()
-  mesh(
-    g,
-    geo,
-    new T.MeshStandardMaterial({
-      map: sheet,
-      side: T.DoubleSide,
-      roughness: 1,
-      emissiveMap: sheet,
-      emissive: 0x999999,
-    }),
-    0,
-    0,
-    0,
-  )
-  for (const s of [-1, 1]) {
-    oval(g, skin, 0.106 * s, 0.005, 0.003, 0.018, 0.036, 0.023)
-    oval(g, hair, s * 0.099, 0.081, -0.023, 0.018, 0.065, 0.065)
+  const mat = new T.MeshStandardMaterial({
+    map: sheet,
+    vertexColors: true,
+    roughness: 0.84,
+  })
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'attribute float blend;varying float portraitMix;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nportraitMix=blend;',
+      )
+    s.fragmentShader =
+      'varying float portraitMix;\n' +
+      s.fragmentShader.replace('#include <map_fragment>', '').replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+    diffuseColor.rgb=mix(diffuseColor.rgb, texture2D(map,vMapUv).rgb,portraitMix);`,
+      )
+  }
+  mesh(g, geo, mat, 0, 0, 0)
+  for (const side of [-1, 1]) {
+    oval(g, skin, 0.096 * side, 0.001, 0.001, 0.015, 0.03, 0.018)
+    oval(g, skin, 0.096 * side, -0.019, 0.003, 0.012, 0.016, 0.013)
     if (id === 6 || id === 7)
       seam(
         g,
         0x181419,
-        0.004,
-        [s * 0.085, 0.024, 0.096],
-        [s * 0.11, 0.023, 0.054],
-        [s * 0.116, 0.028, -0.022],
+        0.003,
+        [side * 0.072, 0.021, 0.063],
+        [side * 0.087, 0.018, 0.041],
+        [side * 0.101, 0.024, -0.007],
       )
-    if (id === 1 || id === 2)
-      oval(g, hair, s * 0.116, -0.075, -0.014, 0.055, 0.228, 0.098)
   }
-  if (id === 1 || id === 2) oval(g, hair, 0, -0.096, -0.093, 0.147, 0.25, 0.074)
-  for (let j = 0; j < 9; j++)
-    oval(
+  if (id === 1 || id === 2) {
+    // Open-front drape, following the curve of the crown down to the shoulders.
+    const scarf = id === 1,
+      points: number[] = [],
+      tri: number[] = []
+
+    const edges: [T.Vector3[], T.Vector3[]] = [[], []]
+    for (const [y, w, r, start] of [
+      [0.169, 0.003, 0.004, 0.9],
+      [0.158, 0.055, 0.071, 0.85],
+      [0.13, 0.09, 0.111, 0.82],
+      [0.086, 0.11, 0.136, 0.85],
+      [0.015, 0.121, 0.141, 0.91],
+      [-0.045, 0.125, 0.143, 0.89],
+      [-0.124, 0.136, 0.148, 0.77],
+      [-0.184, 0.16, 0.144, 0.92],
+      [-0.262, 0.175, 0.148, 1.48],
+      [-0.334, 0.159, 0.15, 1.71],
+    ]) {
+      const row = points.length / 3
+      for (let j = 0; j <= 44; j++) {
+        const a = start + ((2 * Math.PI - 2 * start) * j) / 44
+        const fold = 0.003 * Math.sin(13 * a + y * 3) * smooth(-y, -0.04, 0.24)
+        const x = Math.sin(a) * (w + fold),
+          z = Math.cos(a) * (r + fold) - 0.003
+        points.push(x, y, z)
+        if (j === 0 || j === 44)
+          edges[j === 0 ? 0 : 1].push(new T.Vector3(x, y, z))
+        const n = row + j
+        if (row && j) tri.push(n - 46, n - 1, n, n, n - 45, n - 46)
+      }
+    }
+    const drape = new T.BufferGeometry()
+    drape.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+    drape.setIndex(tri)
+    drape.computeVertexNormals()
+    mesh(
       g,
-      hair,
-      (j - 4) * 0.021,
-      0.151 - 0.0025 * (j - 4) ** 2,
-      -0.014,
-      0.037,
-      0.037 + (id === 0 || id === 4 ? 0.019 : 0),
-      0.089,
+      drape,
+      new T.MeshStandardMaterial({
+        color: scarf ? 0x672032 : hair,
+        side: T.DoubleSide,
+      }),
+      0,
+      0,
+      0,
     )
+    for (const path of edges)
+      mesh(
+        g,
+        new T.TubeGeometry(
+          new T.CatmullRomCurve3(path),
+          32,
+          scarf ? 0.003 : 0.009,
+          6,
+          false,
+        ),
+        scarf ? 0xdcac70 : 0x231e20,
+        0,
+        0,
+        0,
+      )
+  }
   return g
 }
 function person(id: number, atlas: T.Texture) {
@@ -154,24 +277,113 @@ function person(id: number, atlas: T.Texture) {
     torso = joint(hips, 0, 0, 0)
   const shirt = cloth[id],
     skin = [
-      0xb97550, 0x9e6240, 0xc88461, 0xb8794d, 0xa76946, 0x9b6245, 0x965a3f,
-      0x965a3f,
+      0xb97550, 0x9e6240, 0xc88461, 0xb8794d, 0xa76946, 0x9b6245, 0x975f49,
+      0x92573d,
     ][id]
   const suit = id === 0 || id === 7,
     long = id >= 1 && id <= 4,
     female = id === 1 || id === 2
   const trouser = long ? 0xebe0cc : 0x1d293c
   section(torso, shirt, [
-    [long ? -0.23 : -0.077, 0.205, 0.155],
-    [0, 0.202, 0.155],
-    [0.13, 0.163, 0.103],
+    [long ? -0.23 : -0.077, 0.201, 0.14],
+    [0, 0.185, 0.123],
+    [0.032, 0.19, 0.122],
+    [0.044, 0.184, 0.117],
+    [0.056, 0.187, 0.121],
+    [0.13, female ? 0.15 : 0.174, 0.108],
+    [0.22, 0.177, 0.115],
     [0.32, 0.195, 0.122],
-    [0.432, 0.219, 0.109],
+    [0.39, 0.215, 0.121],
+    [0.432, 0.219, 0.114],
     [0.48, 0.17, 0.098],
     [0.523, 0.082, 0.072],
     [0.526, 0.001, 0.001],
   ])
-  oval(torso, skin, 0, 0.543, 0, 0.068, 0.089, 0.07)
+  section(torso, skin, [
+    [0.47, 0.091, 0.083],
+    [0.516, 0.067, 0.065],
+    [0.552, 0.058, 0.056, -0.004],
+    [0.608, 0.055, 0.055, -0.007],
+    [0.665, 0.062, 0.055, -0.007],
+  ])
+  // A curved collar wraps the neckline, including the back in chase view.
+  const collar = joint(torso, 0, 0.004, 0)
+  section(collar, suit ? 0xfff3da : id === 6 ? 0x558f83 : shirt, [
+    [0.493, 0.098, 0.096],
+    [0.515, 0.09, 0.094],
+    [suit || long ? 0.538 : 0.522, 0.076, 0.083],
+    [suit || long ? 0.538 : 0.524, 0.062, 0.061],
+  ])
+  if (suit) {
+    for (const side of [-1, 1]) {
+      const lapel = new T.BufferGeometry()
+      lapel.setAttribute(
+        'position',
+        new T.Float32BufferAttribute(
+          [
+            side * 0.061,
+            0.517,
+            0.102,
+            side * 0.152,
+            0.462,
+            0.108,
+            side * 0.113,
+            0.412,
+            0.128,
+            side * 0.155,
+            0.406,
+            0.115,
+            0,
+            0.171,
+            0.124,
+            side * 0.047,
+            0.369,
+            0.137,
+          ],
+          3,
+        ),
+      )
+      lapel.setIndex([0, 1, 2, 0, 2, 5, 5, 2, 3, 5, 3, 4])
+      lapel.computeVertexNormals()
+      mesh(
+        torso,
+        lapel,
+        new T.MeshStandardMaterial({
+          color: id === 0 ? 0x24374c : 0x46454e,
+          side: T.DoubleSide,
+        }),
+        0,
+        0,
+        0,
+      )
+    }
+    for (let i = 0; i < 2; i++)
+      oval(torso, 0x10141a, 0, 0.151 - i * 0.09, 0.117, 0.009, 0.009, 0.004)
+  }
+  if (id === 6) {
+    // stitched crew neck, chest pocket and pack straps
+    seam(
+      torso,
+      0x497d72,
+      0.006,
+      [-0.087, 0.506, 0.035],
+      [-0.06, 0.489, 0.089],
+      [0, 0.478, 0.105],
+      [0.06, 0.489, 0.089],
+      [0.087, 0.506, 0.035],
+    )
+    seam(
+      torso,
+      0x518d82,
+      0.002,
+      [-0.129, 0.355, 0.096],
+      [-0.117, 0.287, 0.102],
+      [-0.084, 0.27, 0.114],
+      [-0.048, 0.29, 0.121],
+      [-0.047, 0.356, 0.125],
+      [-0.129, 0.355, 0.096],
+    )
+  }
   const skull = head(torso, id, atlas, skin)
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.37, 24),
@@ -194,7 +406,7 @@ function person(id: number, atlas: T.Texture) {
         0.019,
         [side * 0.159, 0.17, 0.066],
         [side * 0.158, 0.383, 0.099],
-        [side * 0.132, 0.501, 0.016],
+        [side * 0.132, 0.5, 0.016],
         [side * 0.129, 0.434, -0.12],
         [side * 0.126, 0.22, -0.148],
       )
@@ -242,57 +454,88 @@ function person(id: number, atlas: T.Texture) {
       0.14,
     )
     legs.push({ thigh, shin })
-    const shoulder = joint(torso, 0.208 * s, 0.394, 0)
-    shoulder.rotation.z = s * 0.134
-    oval(shoulder, shirt, 0, 0, 0, 0.073, 0.084, 0.089)
+    const shoulder = joint(torso, 0.196 * s, 0.399, 0)
+    shoulder.rotation.z = s * 0.116
+
     section(shoulder, id === 6 ? skin : shirt, [
-      [-0.306, 0.051, 0.055],
-      [-0.1, 0.071, 0.076],
-      [0.02, 0.071, 0.082],
+      [-0.322, 0.031, 0.037],
+      [-0.288, 0.052, 0.057],
+      [-0.244, 0.056, 0.062],
+      [-0.157, 0.065, 0.071],
+      [-0.1, 0.068, 0.074],
+      [-0.019, 0.074, 0.082],
+      [0.023, 0.069, 0.079],
+      [0.056, 0.05, 0.06],
+      [0.071, 0.021, 0.031],
+      [0.074, 0.001, 0.001],
     ])
     if (id === 6)
       section(shoulder, shirt, [
-        [-0.176, 0.077, 0.081],
-        [-0.09, 0.08, 0.089],
-        [0.035, 0.069, 0.08],
+        [-0.176, 0.068, 0.074],
+        [-0.174, 0.076, 0.081],
+        [-0.163, 0.076, 0.081],
+        [-0.157, 0.074, 0.079],
+        [-0.09, 0.077, 0.085],
+        [-0.02, 0.079, 0.09],
+        [0.021, 0.076, 0.086],
+        [0.058, 0.058, 0.065],
+        [0.075, 0.024, 0.032],
+        [0.079, 0.001, 0.001],
       ])
     const elbow = joint(shoulder, 0, -0.29, 0)
     section(elbow, id === 6 ? skin : shirt, [
-      [-0.271, 0.038, 0.042],
+      [-0.28, 0.032, 0.037],
+      [-0.248, 0.036, 0.039],
       [-0.215, 0.041, 0.051],
       [-0.066, 0.059, 0.062],
       [0.027, 0.051, 0.055],
     ])
-    oval(elbow, skin, 0, -0.305, 0.008, 0.038, 0.081, 0.049)
+    if (id !== 6)
+      section(elbow, shirt, [
+        [-0.265, 0.04, 0.046],
+        [-0.261, 0.044, 0.048],
+        [-0.224, 0.044, 0.049],
+        [-0.218, 0.04, 0.045],
+      ])
+    oval(elbow, skin, 0, -0.292, 0.005, 0.032, 0.058, 0.047)
+    for (let j = 0; j < 4; j++) {
+      const finger = oval(
+        elbow,
+        skin,
+        -s * 0.008,
+        -0.352 + 0.004 * Math.abs(j - 2),
+        -0.025 + 0.02 * j,
+        0.014,
+        0.039 - 0.004 * Math.abs(j - 2),
+        0.011,
+      )
+      finger.rotation.z = -s * 0.24
+    }
     oval(elbow, skin, -s * 0.03, -0.285, 0.038, 0.016, 0.043, 0.019)
     if (s === 1) oval(elbow, 0x202020, 0, -0.228, 0, 0.046, 0.024, 0.061)
     arms.push({ shoulder, elbow })
-    if (suit) {
-      seam(
-        torso,
-        0x535763,
-        0.021,
-        [s * 0.085, 0.501, 0.071],
-        [s * 0.115, 0.383, 0.1],
-        [0, 0.176, 0.111],
-      )
-    }
   }
   if (suit) {
-    const shirtfront = new T.BufferGeometry()
-    shirtfront.setAttribute(
+    const bib = new T.BufferGeometry()
+    bib.setAttribute(
       'position',
       new T.Float32BufferAttribute(
         [
-          -0.089, 0.503, 0.089, 0, 0.188, 0.123, 0.089, 0.503, 0.089, 0, 0.435,
-          0.119,
+          -0.065, 0.519, 0.089, 0, 0.517, 0.096, 0.065, 0.519, 0.089, -0.064,
+          0.435, 0.115, 0, 0.435, 0.126, 0.064, 0.435, 0.115, -0.045, 0.33,
+          0.128, 0, 0.33, 0.132, 0.045, 0.33, 0.128, 0, 0.207, 0.125,
         ],
         3,
       ),
     )
-    shirtfront.setIndex([0, 1, 3, 3, 1, 2])
-    shirtfront.computeVertexNormals()
-    mesh(torso, shirtfront, 0xfff7ec, 0, 0, 0)
+    bib.setIndex([
+      0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5, 3, 6, 4, 4, 6, 7, 4, 7, 5, 5, 7, 8, 6,
+      9, 7, 7, 9, 8,
+    ])
+    bib.computeVertexNormals()
+    mesh(torso, bib, 0xfff6e6, 0, 0, 0)
+    for (let i = 0; i < 3; i++)
+      oval(torso, 0xbba892, 0, 0.433 - i * 0.068, 0.133, 0.005, 0.005, 0.004)
   }
   if (long || id === 5) {
     const trim =
@@ -310,15 +553,29 @@ function person(id: number, atlas: T.Texture) {
   }
   if (female) {
     const wrap = id === 2 ? 0xf9a8a3 : 0x6a2a32
+    for (let i = 0; i < 4; i++) {
+      seam(
+        torso,
+        wrap,
+        0.023,
+        [-0.18, 0.437 + i * 0.011, 0.051],
+        [-0.071, 0.384 + i * 0.019, 0.136],
+        [0.048, 0.361 + i * 0.022, 0.145],
+        [0.171, 0.417 + i * 0.014, 0.082],
+        [0.154 + i * 0.014, 0.267, 0.116],
+        [0.073 + i * 0.021, -0.16, 0.153],
+      )
+    }
     seam(
       torso,
-      wrap,
-      0.055,
-      [-0.19, 0.43, 0.023],
-      [0, 0.366, 0.135],
-      [0.19, 0.451, 0.04],
-      [0.144, 0.212, 0.115],
-      [0.11, -0.18, 0.147],
+      id === 2 ? 0xffdfcf : 0xe1b97b,
+      0.004,
+      [-0.18, 0.43, 0.073],
+      [-0.071, 0.379, 0.159],
+      [0.048, 0.356, 0.165],
+      [0.177, 0.421, 0.104],
+      [0.146, 0.27, 0.136],
+      [0.066, -0.16, 0.171],
     )
   }
   root.scale.setScalar(female ? 0.94 : 1)
@@ -329,16 +586,20 @@ function person(id: number, atlas: T.Texture) {
       hips.position.y = sitting
         ? 0.685
         : 0.91 + Math.sin(phase * 2) * 0.018 * stride
-      torso.rotation.y = Math.cos(phase) * stride * 0.075
+      torso.rotation.y = Math.cos(phase) * stride * 0.14
       torso.rotation.x = sitting ? 0.13 : stride * 0.064
       skull.rotation.y = look
+      skull.rotation.x = 0.025 * Math.cos(phase * 2) * stride
+      hips.rotation.y = -0.064 * Math.cos(phase) * stride
+      torso.rotation.z = 0.029 * Math.sin(phase) * stride
       legs.forEach(({ thigh, shin }, i) => {
         const swing = Math.sin(phase + i * Math.PI) * stride
         thigh.rotation.x = sitting ? -1.57 : -swing * 0.55
         shin.rotation.x = sitting
           ? 1.54
           : Math.max(0, Math.cos(phase + i * Math.PI)) * stride * 0.65
-        arms[i].shoulder.rotation.x = sitting ? -0.58 : swing * 0.45
+        arms[i].shoulder.rotation.x = sitting ? -0.58 : swing * 0.45 + 0.052
+        arms[i].elbow.rotation.z = (i ? 1 : -1) * (-0.11 + 0.045 * stride)
         arms[i].elbow.rotation.x = sitting ? -0.81 : -0.18 - 0.35 * stride
       })
     },

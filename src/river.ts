@@ -1,6 +1,14 @@
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { craftPose, type Trip, channel, reaches, road, terrain } from './trip'
+import {
+  daylight,
+  craftPose,
+  type Trip,
+  channel,
+  reaches,
+  road,
+  terrain,
+} from './trip'
 
 // Periodic wave slopes. Two scrolling scales break up the reflected skyline.
 function slopes() {
@@ -172,12 +180,13 @@ export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
     for (const { origin, water, u, bank } of waters) {
       water.visible = bank.visible = Math.abs(focus - origin) < 220
       if (!water.visible) continue
-      const night = time >= 1150,
-        dusk = time >= 1000
+      const light = daylight(time),
+        night = light < 0.22,
+        dusk = light < 0.85
       u.seconds.value = seconds
       u.propulsion.value =
         t.mode === 'boat' ? Math.min(1, Math.abs(t.boatSpeed) / 3) : 0
-      u.light.value = night ? 0.065 : dusk ? 0.59 : 1
+      u.light.value = 0.065 + light * 0.935
       u.haze.value.copy(fog)
       u.deep.value
         .set(origin === 0 ? 0x235955 : 0x146969)

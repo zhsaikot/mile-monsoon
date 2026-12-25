@@ -11,6 +11,9 @@ import {
   places,
 } from './world'
 import {
+  advanceClock,
+  routeEnd,
+  routeStart,
   road,
   channel,
   mooring,
@@ -66,12 +69,12 @@ let t: Trip,
 const held = new Set<string>(),
   has = (flag: string) => t.flags.includes(flag)
 const missions = [
-  ['plan', 'Check the map with Rafi'],
-  ['stock', 'Buy water from Mina'],
+  ['plan', 'Check the map with Pial'],
+  ['stock', 'Buy water from Nazma Parvin'],
   ['tea', 'Sip tea at the viewpoint'],
-  ['parcel', 'Carry Nabil’s parcel to Hasan'],
+  ['parcel', 'Carry Najmush Sakib’s parcel to Rana Shanto'],
   ['ridge', 'Park and get out at Jaintapur Bazar'],
-  ['charge', 'Charge at Salim’s workshop'],
+  ['charge', 'Charge at Afran Sheikh Sujan’s workshop'],
   ['river', 'Sit for tea at Jaflong'],
   ['bridge', 'Visit Keane Bridge by the Surma'],
   ['leaves', 'Pick fresh tea at Malnicherra'],
@@ -81,13 +84,13 @@ const missions = [
   ['sleep', 'Pitch camp and sleep'],
 ]
 const names = [
-  'Rafi',
-  'Mina',
-  'Lali',
+  'Pial',
+  'Nazma Parvin',
+  'Anila',
   'Viewpoint bench',
-  'Nabil',
-  'Hasan',
-  'Salim',
+  'Najmush Sakib',
+  'Rana Shanto',
+  'Afran Sheikh Sujan',
   'Jaflong bench',
   'Bichanakandi Camp',
   ...sights.map((s) => s.label.split(' · ')[0]),
@@ -151,7 +154,11 @@ function objective() {
     if (distance(m.shore, m.d) < 35 && nearest() < 0)
       return 'Blue boat ' + bearing(m.shore, m.d)
   }
-  if (t.condition < 40) return 'Condition low · Visit Salim'
+  if (t.mode === 'drive' && t.d > routeEnd - 24 && Math.cos(t.a) > 0)
+    return 'Route loops to Surma Ghat'
+  if (t.mode === 'drive' && t.d < routeStart + 16 && Math.cos(t.a) < 0)
+    return 'Route loops to Bichanakandi'
+  if (t.condition < 40) return 'Condition low · Visit Afran Sheikh Sujan'
   if (!t.fuel) return 'Out of fuel · Pause → Recover'
   if (t.free && t.mode === 'drive') return 'Free Drive · Explore Sylhet'
   if (t.mode === 'walk') {
@@ -163,7 +170,7 @@ function objective() {
       : '4×4 · ' + Math.round(distance(t.x, t.d)) + ' m'
   }
   if (t.mode === 'sit') return 'Enjoy the view'
-  if (t.d < 30 && !has('plan')) return 'Park & exit · Visit Rafi on the left'
+  if (t.d < 30 && !has('plan')) return 'Park & exit · Visit Pial on the left'
   if (t.d > 25 && t.d < 365 && !has('leaves'))
     return 'Malnicherra Tea · ' + Math.round(390 - t.d) + ' m'
   if (t.d > 475 && t.d < 665) return 'Left · Hill track   /   Right · Paved'
@@ -179,7 +186,7 @@ function objective() {
     (km[i] > t.d + 12
       ? Math.round(km[i] - t.d) + ' m'
       : i === 3 && t.parcel === 'active'
-        ? 'Deliver to Hasan'
+        ? 'Deliver to Rana Shanto'
         : 'Park & explore')
   )
 }
@@ -425,7 +432,15 @@ function panel(
   dialog(title, back, desc, tag)
 }
 function pause() {
-  panel('Paused', stops[zone()] + ' · Day ' + t.day + ' · ' + clock())
+  panel(
+    'Paused',
+    'Ziaul Hasan Saikot · ' +
+      stops[zone()] +
+      ' · Day ' +
+      t.day +
+      ' · ' +
+      clock(),
+  )
   const row = document.createElement('div')
   row.className = 'row outfit'
   row.append(portrait(has('blazer') ? 7 : 6))
@@ -462,7 +477,7 @@ function pause() {
 function map() {
   panel(
     t.phone ? 'Route map' : 'Paper map',
-    'Sylhet, Bangladesh · Fictional route\n1.8 km northbound · Estimated range ' +
+    'Sylhet, Bangladesh · Fictional route\n1.8 km · Ends loop back to the opposite stop · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
       ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain.',
   )
@@ -502,7 +517,8 @@ function map() {
 function diary() {
   panel(
     'Journey diary',
-    (t.distance / 1000).toFixed(2) +
+    'Ziaul Hasan Saikot · ' +
+      (t.distance / 1000).toFixed(2) +
       ' km travelled · ' +
       t.flags.filter((s) => s.startsWith('visit')).length +
       ' stops\n\n' +
@@ -570,9 +586,9 @@ function bag() {
   t.bag.forEach((s, i) =>
     button(
       s === 'Fresh leaves'
-        ? 'Fresh leaves · for Lali'
+        ? 'Fresh leaves · for Anila'
         : s === 'Parcel'
-          ? 'Parcel · for Hasan'
+          ? 'Parcel · for Rana Shanto'
           : 'Use ' + s,
       () => {
         if (s === 'Parcel' || s === 'Fresh leaves') return
@@ -632,10 +648,10 @@ function meet(i: number) {
     'Try seven-layer tea, a specialty of the Sylhet region. You can also pick a bud and two leaves near the garden sign past the bench. Bring them to me for a free brew.',
     'Sit for a moment and watch the mist roll through the tea.',
     t.parcel === 'delivered'
-      ? 'Hasan sent his thanks!'
+      ? 'Rana Shanto sent his thanks!'
       : t.parcel === 'active'
-        ? 'Hasan has a yellow stall on the left at Jaintapur Bazar.'
-        : 'Would you take this packet of tea to Hasan at Jaintapur Bazar? He’ll pay you 350.',
+        ? 'Rana Shanto has a yellow stall on the left at Jaintapur Bazar.'
+        : 'Would you take this packet of tea to Rana Shanto at Jaintapur Bazar? He’ll pay you 350.',
     t.parcel === 'delivered'
       ? 'The tea smells like home. Stay for lunch?'
       : 'Try the local beef curry with satkora. The citrus rind gives it a sharp, fragrant bite.',
@@ -688,7 +704,7 @@ function meet(i: number) {
     buy('Coffee', 65)
     button('Ask about the ridge', () =>
       panel(
-        'Lali',
+        'Anila',
         'The old bridge is closed. Keep right at the split for pavement, or follow the gravel straight ahead. Low range helps on wet clay.',
         () => meet(2),
       ),
@@ -731,8 +747,8 @@ function meet(i: number) {
       })
       if (t.tent)
         action('Sleep until morning', () => {
+          if (t.time >= 405) t.day++
           t.time = 405
-          t.day++
           t.food = t.water = 100
           t.mode = 'walk'
           mark('sleep')
@@ -759,7 +775,6 @@ function meet(i: number) {
               t.bag.splice(cup, 1)
             }
             t.water = 100
-            t.time = Math.min(1439, t.time + 14)
             mark(i === 3 ? 'tea' : i === 7 ? 'river' : 'brew')
             resume()
           })
@@ -954,13 +969,22 @@ function loop(now: number) {
     else if (p95 < 24) scaleResolution(1)
     samples = []
   }
-  const dt = clamp((now - last) / 1000, 0, 0.15)
+  const elapsed = Math.max(0, (now - last) / 1000)
+  const dt = Math.min(elapsed, 0.15)
+  // Cap physics after slow frames without dropping elapsed play time.
+  advanceClock(t, elapsed - dt)
+  let crossed = false
   carry += dt
   last = now
   while (carry >= 1 / 60) {
     carry -= 1 / 60
     prior = previousPose(t)
     tick()
+    if (Math.abs(prior.d - t.d) > 1000) {
+      crossed = true
+      prior = previousPose(t)
+      toast(t.d < 0 ? 'Surma Ghat · New lap' : 'Bichanakandi · Return route')
+    }
   }
   const { throttle, brake } = controlsInput()
   render(
@@ -969,7 +993,7 @@ function loop(now: number) {
     yaw,
     pitch,
     brake || throttle * t.v < 0,
-    false,
+    crossed,
     dt,
   )
   const shore = channel(focusD())

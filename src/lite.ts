@@ -5,6 +5,7 @@ import {
   base,
   road,
   fork,
+  daylight,
   rainAt,
   type Trip,
 } from './trip'
@@ -189,7 +190,7 @@ export function overhead(
     c.restore()
   }
   c.restore()
-  if (t.time > 1100) rect('#13204766', 0, 0, w, h)
+  rect('rgba(19,32,71,' + 0.45 * (1 - daylight(t.time)) + ')', 0, 0, w, h)
   if (wet)
     for (let i = 0; i < 100; i++)
       rect(

@@ -184,3 +184,45 @@ assert.equal(
 console.log(
   'Board, steer, stop, save, return and re-board passed on both rivers',
 )
+
+import {
+  advanceClock,
+  daylight,
+  rainAt,
+  routeEnd,
+  routeStart,
+} from './src/trip.ts'
+const clockTrip = fresh(true)
+clockTrip.time = 1439
+clockTrip.d = routeEnd
+clockTrip.x = road(routeEnd)
+clockTrip.a = 0.087
+for (let i = 0; i < 150; i++) step(clockTrip, 1, 0, false)
+assert.equal(clockTrip.day, 2)
+assert.ok(clockTrip.time < 1e-6 && clockTrip.d < 10 && clockTrip.v > 0)
+assert.equal(daylight(clockTrip.time), 0)
+assert.equal(daylight(720), 1)
+for (const mode of ['walk', 'sit', 'drive']) {
+  const c = fresh(true)
+  c.mode = mode
+  for (let i = 0; i < 108000; i++) step(c, 0, 0, true)
+  assert.ok(Math.abs(c.time - 1190) < 1e-6)
+  advanceClock(c, 1800)
+  assert.equal(c.day, 2)
+  assert.ok(Math.abs(c.time - 470) < 1e-6)
+}
+const back = fresh()
+back.d = routeStart
+back.x = road(back.d)
+back.a = Math.PI
+step(back, 1, 0, false)
+assert.ok(back.d > 1790 && back.v > 0)
+back.time = 1439.9
+assert.deepEqual(restore(JSON.stringify(back)), back)
+back.time = 1440
+assert.throws(() => restore(JSON.stringify(back)))
+const weather = fresh(true)
+assert.ok(!rainAt(weather))
+weather.time = 540 + ((weather.seed + 37) % 105)
+assert.ok(rainAt(weather))
+console.log('Both route ends, midnight, 30/60 minutes and weather passed')
