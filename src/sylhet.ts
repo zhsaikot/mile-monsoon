@@ -508,7 +508,18 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
             )
           }
           limb(0.16, 1.1 + k * 0.11, 1.05, -2.1, 0.24)
-          limb(0.05, 3.2 + k * 0.38, 2.2 + Math.cos(k + i), 2.4, 0.22)
+          const span = 3.4 + 1.55 * Math.cos(k + i)
+          const fork = 1.85 + k * 0.38 + 0.4 * Math.sin(i)
+          limb(0.05, fork, span, 2.55, 0.23)
+          limb(span * 0.56, fork + 1.4, span * 0.13, 2.3, 0.11)
+          if (k % 2 === 0)
+            limb(
+              span * 0.9,
+              fork + 2.3,
+              0.36,
+              -1.35 - 0.54 * Math.sin(i),
+              0.027,
+            )
         }
       }
     }
@@ -644,6 +655,195 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
   sign('মালনীছড়া চা বাগান', -12, 1.92, 0, 3.65, 0.9, 0.66)
   box(wood, -12, 0.86, 0, 0.13, 1.8, 0.13)
   flush()
+  // Stone ghats, more than one crop of tea, and distinctive local trades.
+  for (const d of [0, 390, 660, 1120, 1470, 1770, 2500, 4300, 5250, 6350]) {
+    start(d)
+    const localX = (side: number, z: number) => road(d - z) - road(d) + side
+    const ground = (x: number, z: number) =>
+      terrain(road(d) + x, d - z) - height(d)
+    if (d === 0 || d === 5250) {
+      const z = d === 0 ? 8 : 17
+      const bank = channel(d - z)!
+      const x = bank.near - road(d)
+      for (let k = 0; k < 10; k++) {
+        const y = (bank.level - height(d)) * (1 - k / 10)
+        box(d ? 0x996123 : 0xb09e85, x + 0.58 * k, y - 0.15, z, 0.64, 0.35, 5.1)
+        for (const s of [-1, 1])
+          box(
+            d ? 0x744923 : 0x948c80,
+            x + 0.58 * k,
+            y,
+            z + 2.42 * s,
+            0.62,
+            0.46,
+            0.28,
+          )
+      }
+      for (const s of [-1, 1]) {
+        box(wood, x + 0.26, 1.06, z + 2.4 * s, 0.13, 4.8, 0.13)
+        for (let j = 0; j < 5; j++)
+          box(
+            cream,
+            x + 0.26,
+            0.41 + j * 0.083,
+            z + 2.4 * s,
+            0.157,
+            0.048,
+            0.157,
+          )
+      }
+      sign(
+        d ? 'সারি নদী • লালাখাল' : 'সুরমা ঘাট',
+        x + 0.26,
+        2.72,
+        z,
+        4.86,
+        0.64,
+        Math.PI / 2,
+      )
+    }
+    if (d === 390 || d === 4300) {
+      // Woven leaf baskets in the collecting yard.
+      for (let i = 0; i < 8; i++) {
+        const z = (d === 390 ? -8 : 8) + 0.72 * (i % 4)
+        const x = localX(-11.7 - Math.floor(i / 4) * 0.82, z)
+        const y = ground(x, z)
+        part(
+          new T.CylinderGeometry(0.343, 0.202, 0.77, 14),
+          0xb37d41,
+          x,
+          y + 0.383,
+          z,
+        )
+        for (let k = 0; k < 6; k++)
+          part(
+            new T.TorusGeometry(0.223 + k * 0.023, 0.018, 4, 16),
+            0x71451f,
+            x,
+            y + 0.107 + k * 0.121,
+            z,
+            Math.PI / 2,
+          )
+        for (let j = 0; j < 6; j++)
+          part(
+            new T.IcosahedronGeometry(0.159, 0),
+            [0x588d24, 0x85ae38, 0x426923][j % 3],
+            x + 0.16 * Math.sin(j),
+            y + 0.738 + 0.046 * Math.cos(i + j),
+            z + 0.16 * Math.cos(j),
+          )
+      }
+    }
+    if (d === 660) {
+      // A weathered, corbelled brick gateway inspired by the Jaintia ruins.
+      const x = -11.9
+      for (let j = 0; j < 24; j++) {
+        const count = j >= 18 ? 10 : 3 + Math.max(0, Math.floor((j - 12) / 3))
+        for (let k = 0; k < 10; k++) {
+          if ((k >= count && k < 10 - count) || (j > 20 && k % 4 < j - 21))
+            continue
+          box(
+            [0x975339, 0xb0724b, 0x804632, 0x77523e][(k * 7 + j * j) % 4],
+            x,
+            0.19 * j - 0.15,
+            (k - 4.5) * 0.484 + 0.1 * (j % 2),
+            1.36 - 0.02 * j,
+            0.185,
+            0.477,
+          )
+        }
+      }
+      for (const s of [-1, 1]) {
+        obstacles.push([road(d) + x, d + s * 1.7, 0.75, 0.79])
+        for (let j = 0; j < 14; j++)
+          part(
+            new T.IcosahedronGeometry(0.31, 0),
+            0x485d2b,
+            x + 0.32 * Math.cos(j),
+            3.65 + 0.33 * Math.sin(j),
+            1.64 * s + 0.51 * Math.cos(5 * j),
+          )
+      }
+    }
+    if (d === 1120) {
+      for (let i = 0; i < 4; i++) {
+        const z = 7 + i * 4.1,
+          x = localX(-9.6, z),
+          y = ground(x, z)
+        for (const s of [-1, 1])
+          box(wood, x, y + 1.06, z + s * 1.65, 0.105, 2.69, 0.105)
+        for (let j = -5; j <= 5; j++)
+          box(
+            j % 2 ? cream : [green, metal, 0xdb9927, 0x156d93][i],
+            x,
+            y + 2.38,
+            z + j * 0.343,
+            2.92,
+            0.085,
+            0.35,
+            0.13,
+          )
+        box(wood, x, y + 0.553, z, 1.18, 1.13, 3.38)
+        obstacles.push([road(d) + x, d - z, 0.61, 1.75])
+        for (let j = 0; j < 40; j++)
+          part(
+            new T.IcosahedronGeometry(0.14, 0),
+            [0x8ca839, 0xe99927, 0xc74223, 0xc7b457][
+              (i + Math.floor(j / 20)) % 4
+            ],
+            x + 0.31 * Math.cos(j),
+            y + 1.23 + 0.16 * Math.sin(j) ** 2,
+            z + 1.46 * Math.sin(7 * j),
+          )
+      }
+    }
+    if (d === 1770 || d === 1470 || d === 2500) {
+      // Alluvial pebble bars, exposed above the water on the far shore.
+      for (let i = 0; i < 300; i++) {
+        const z = 42 * Math.sin(i * 5.31),
+          bank = channel(d - z)
+        const x = bank
+          ? bank.far - road(d) - 4.6 * Math.sin(i * 2.2) ** 2
+          : localX(-13.7 - 4 * Math.sin(i * 2.12), z)
+        if (!bank && Math.abs(z) < 7) continue
+        const radius = 0.15 + 0.68 * Math.sin(i * 7.61) ** 6
+        part(
+          new T.IcosahedronGeometry(radius, 0).scale(1.36, 0.72, 1),
+          d === 2500
+            ? [0xbcc4c4, 0xfff8e7][i % 2]
+            : [0x948c80, 0x585d58, 0x72746e][i % 3],
+          x,
+          ground(x, z) - 0.08,
+          z,
+          0,
+          i,
+        )
+      }
+    }
+    if (d === 5250 || d === 6350) {
+      // A tin-roof fishing shelter and bamboo racks above the opposite bank.
+      for (const z of d === 6350 ? [-27, -17, 12] : [-11]) {
+        const x = channel(d - z)!.far - road(d) - 2
+        for (const a of [-1, 1]) {
+          for (const b of [-1, 1])
+            box(wood, x + 1.45 * a, 0.54, z + 1.92 * b, 0.145, 5.44, 0.145)
+          box(0x54787b, x + 0.98 * a, 3.21, z, 2.2, 0.099, 5.06, -a * 0.38)
+        }
+        box(wood, x, 0.99, z, 3.6, 0.19, 4.5)
+        for (let j = 0; j < 32; j++)
+          box(
+            j % 3 ? 0xab7841 : 0x896039,
+            x - 1.57,
+            1.99,
+            z + j * 0.122 - 1.89,
+            0.085,
+            2.03,
+            0.116,
+          )
+      }
+    }
+    flush()
+  }
   // Green CNGs parked at the ghat and bazar
   for (const d of [0, 1120]) {
     start(d)

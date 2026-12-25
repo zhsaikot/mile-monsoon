@@ -1,3 +1,4 @@
+import { garage } from './garage'
 import { launch } from './game'
 import { enableSound, updateSound } from './sound'
 import './style.css'
@@ -53,6 +54,7 @@ export const menu = document.querySelector('#menu') as HTMLElement,
   hud = document.querySelector('#hud') as HTMLElement
 export const $ = (id: string) => document.getElementById(id)!
 export const opt = {
+  vehicle: 0,
   quality: 'Medium',
   sound: false,
   engine: 45,
@@ -78,6 +80,7 @@ export const opt = {
 try {
   Object.assign(opt, JSON.parse(localStorage.options || '{}'))
 } catch {}
+if (!Number.isInteger(opt.vehicle) || !garage[opt.vehicle]) opt.vehicle = 0
 export function mix(
   drive?: import('./sound').DriveInput,
   dt = 0,
@@ -145,6 +148,53 @@ export function dialog(
 }
 export function settings(back: () => void) {
   dialog('Settings', back)
+  const label = document.createElement('label')
+  label.textContent = 'Vehicle'
+  const picker = document.createElement('select')
+  picker.id = 'vehicle'
+  garage.forEach(([name], i) => picker.add(new Option(name, String(i))))
+  picker.value = String(opt.vehicle)
+  const views = [
+    './car0.webp',
+    './car1.webp',
+    './car2.webp',
+    './car3.webp',
+    './car4.webp',
+    './car5.webp',
+    './car6.webp',
+  ]
+  const gallery = document.createElement('div')
+  gallery.className = 'garage'
+  const preview = document.createElement('img')
+  const refresh = () => {
+    preview.src = views[opt.vehicle]
+    preview.alt = garage[opt.vehicle][0]
+  }
+  picker.onchange = () => {
+    opt.vehicle = +picker.value
+    commit()
+    refresh()
+  }
+  for (const delta of [-1, 1]) {
+    const arrow = button(
+      icon(delta < 0 ? 'ChevronLeft' : 'ChevronRight'),
+      () => {
+        picker.selectedIndex =
+          (opt.vehicle + delta + garage.length) % garage.length
+        picker.dispatchEvent(new Event('change'))
+      },
+      '',
+      gallery,
+    )
+    arrow.setAttribute(
+      'aria-label',
+      delta < 0 ? 'Previous vehicle' : 'Next vehicle',
+    )
+    if (delta < 0) gallery.append(preview)
+  }
+  refresh()
+  label.append(picker)
+  $('choices').append(label, gallery)
   const entries: any = {
     sound: 'Sound',
     engine: 'Engine',

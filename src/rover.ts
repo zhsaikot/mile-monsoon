@@ -330,5 +330,6 @@ export function buildRover(
   )
   shade.rotation.x = -Math.PI / 2
   shade.position.y = 0.098
+  shade.name = 'contactShadow'
   body.add(shade)
 }

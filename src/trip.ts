@@ -267,6 +267,18 @@ export function restore(raw: string) {
     )
       throw Error()
   }
+  // Move a boat saved inside newly grown roots back to its last landing.
+  if (
+    t.mode === 'boat' &&
+    Math.abs(t.pd - 3350) <= 76 &&
+    trunkAt(t.px, t.pd, clearance) &&
+    Number.isFinite(t.ratargulDock) &&
+    landingZone(t.ratargulDock, 3350)
+  ) {
+    t.pd = t.ratargulDock
+    t.px = limits(t.pd).right
+    t.boatSpeed = 0
+  }
   if (
     !Number.isSafeInteger(t.day) ||
     !Number.isSafeInteger(t.money) ||
@@ -473,6 +485,36 @@ export const swampTrees = Array.from({ length: 30 }, (_, i) => {
   const x = channel(d)!.near - 14 - row * 12.6 - 1.34 * Math.cos(i * 7.22)
   return { x, d, h: 10 + 3.2 * Math.cos(i * 2.1) ** 2 }
 })
+// Offset secondary trunks along the channel, leaving cross-cuts between
+// groves. Keep both the mooring strip and the two ferry tracks open.
+for (const [i, tree] of [...swampTrees].entries()) {
+  for (const dir of [-1, 1]) {
+    const d = tree.d + dir * (2.1 + 1.55 * Math.sin(i * 23) ** 2)
+    if (Math.abs(d - 3344) < 5.6 || Math.abs(d - 3359) < 5.4) continue
+    const x = tree.x + 1.22 * Math.sin(i * 5.13 + dir)
+    if (channel(d)!.near - x < 11 || channel(d)!.near - x > 41) continue
+    swampTrees.push({ x, d, h: 7.6 + 2.8 * Math.cos(i + dir) ** 2 })
+  }
+}
+for (let i = 0; i < 65; i++) {
+  const d = 3254 + i * 3 + Math.sin(i * 12.1)
+  const { far, near } = channel(d)!
+  swampTrees.push({
+    x: far + 1.6 + 2.1 * Math.sin(i * 2.1) ** 2,
+    d,
+    h: 11 + 3 * Math.sin(i),
+  })
+  if (
+    Math.abs(d - 3350) > 79 ||
+    (Math.abs(d - 3350) > 27 && Math.abs(d - 3350) < 70)
+  ) {
+    swampTrees.push({
+      x: near - 13 - 21 * Math.cos(i) ** 2,
+      d,
+      h: 9 + 3 * Math.cos(i),
+    })
+  }
+}
 export function trunkAt(x: number, d: number, r: number) {
   if (Math.abs(d - 3350) > 82) return
   return swampTrees.find(

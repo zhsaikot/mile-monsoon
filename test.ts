@@ -327,3 +327,17 @@ assert.ok(forest.px - trunk.x > 6)
 console.log(
   'Ratargul turning, alternate landing and reversing from a trunk passed',
 )
+assert.ok(swampTrees.length >= 150)
+const grown = swampTrees[31]
+const migrated = restore(
+  JSON.stringify({ ...forest, px: grown.x, pd: grown.d }),
+)
+assert.equal(migrated.mode, 'boat')
+assert.ok(navigable(migrated.px, migrated.pd))
+for (let i = 0; i < 2; i++)
+  for (let sec = 0; sec < 160; sec += 0.5) {
+    const b = boatPath(3350, i, sec)
+    assert.ok(
+      swampTrees.every((tree) => Math.hypot(b.x - tree.x, b.d - tree.d) > 4),
+    )
+  }

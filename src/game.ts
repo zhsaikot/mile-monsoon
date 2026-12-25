@@ -1,3 +1,5 @@
+import { garage } from './garage'
+const vehicleName = () => garage[opt.vehicle][1]
 import { sights, bengali } from './sylhet'
 import { cast } from './people'
 import { door, gearLabel } from './sound'
@@ -200,7 +202,7 @@ function objective() {
     )
     return distance(p.x, p.d) < 24
       ? p.label + ' · ' + Math.round(distance(p.x, p.d)) + ' m'
-      : '4×4 · ' + Math.round(distance(t.x, t.d)) + ' m'
+      : vehicleName() + ' · ' + Math.round(distance(t.x, t.d)) + ' m'
   }
   if (t.mode === 'sit') return 'Enjoy the view'
   if (t.d < 30 && !has('plan')) return 'Park & exit · Visit Pial on the left'
@@ -385,7 +387,9 @@ function update() {
     t.mode === 'boat'
       ? '<b>' +
         Math.round(Math.abs(t.boatSpeed) * 3.6) +
-        '</b><small>km/h · Boat<br>4×4 · ' +
+        '</b><small>km/h · Boat<br>' +
+        vehicleName() +
+        ' · ' +
         Math.round(distance(t.x, t.d)) +
         ' m</small>'
       : drive
@@ -416,12 +420,12 @@ function update() {
           ? Math.abs(t.v) < 0.65
             ? facingEnd(t)
               ? 'Turn around'
-              : 'Exit 4×4'
+              : 'Exit ' + vehicleName()
             : ''
           : t.mode === 'sit'
             ? 'At the bench'
             : n === -2
-              ? 'Enter 4×4'
+              ? 'Enter ' + vehicleName()
               : n >= 0
                 ? names[n]
                 : ''
@@ -495,7 +499,10 @@ function pause() {
   button('Journey diary', diary)
   button('Backpack & vehicle', bag)
   button(
-    'Recover 4×4 · ' + (t.free || !t.fuel ? 'Free' : Math.min(50, t.money)),
+    'Recover ' +
+      vehicleName() +
+      ' · ' +
+      (t.free || !t.fuel ? 'Free' : Math.min(50, t.money)),
     () => {
       recover(t)
       yaw = pitch = 0

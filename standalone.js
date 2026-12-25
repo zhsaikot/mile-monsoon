@@ -29,9 +29,13 @@ const css = read(
 const script = bundle.outputFiles[0].text.replace(/\.\/([0-8])\.mp3/g, (_, i) =>
   data('public/' + i + '.mp3', 'audio/mpeg'),
 )
-const js = script.replace(/\.\/([a-z-]+)\.webp/g, (_, n) =>
-  data('public/' + n + '.webp', 'image/webp'),
-)
+const js = script
+  .replace(/\.\/([a-z0-9-]+\.(?:glb|obj))/g, (_, file) =>
+    data('public/' + file, 'application/octet-stream'),
+  )
+  .replace(/\.\/([a-z0-9-]+)\.webp/g, (_, n) =>
+    data('public/' + n + '.webp', 'image/webp'),
+  )
 const notices = readdirSync('public/licenses')
   .map((f) => read('public/licenses/' + f, 'utf8'))
   .join('\n')

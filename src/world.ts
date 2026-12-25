@@ -144,7 +144,9 @@ function sign(
   p.add(mesh)
   return mesh
 }
-function vehicle() {
+import { fleet } from './fleet'
+let selectCar: Awaited<ReturnType<typeof fleet>>
+async function vehicle() {
   scene.add(car)
   buildRover(
     car,
@@ -159,6 +161,12 @@ function vehicle() {
   )
   sign(body, 'MM   042', 0.47, 0.827, 2.344, 0.59, 0.158, '#c98017')
   sign(body, 'T A M A R', -0.087, 2.021, 2.32, 0.67, 0.113, '#142124')
+  selectCar = await fleet(
+    scene,
+    { root: car, body, wheels, brakes },
+    lamps,
+    maps.env,
+  )
 }
 function strip(
   from: number,
@@ -628,8 +636,7 @@ export async function setup() {
   hubs()
   animate = people(scene, places)
   local = scenery(scene, maps.stone.map)
-  vehicle()
-  return texturesReady()
+  await Promise.all([vehicle(), texturesReady()])
 }
 const solarTint = new T.Color()
 let lastWeather = '',
@@ -739,6 +746,12 @@ export function render(
     s = Math.sin(a),
     c = Math.cos(a),
     y = height(t.d) + 0.07
+  const {
+    root: car,
+    body,
+    wheels,
+    brakes,
+  } = selectCar(opt.vehicle, t, focus, seconds, opt.quality === 'Low')
   car.position.set(t.x, y, -t.d)
   car.rotation.y = -a
   const slope = Math.atan((height(t.d + 1) - height(t.d - 1)) / 2)
@@ -757,10 +770,15 @@ export function render(
     (-s * slope + t.steer * t.v * 0.001 - body.rotation.z) * spring
   wheels.forEach((g, i) => {
     const d = t.d - s * g.position.x - c * g.position.z
-    g.position.y = height(d) + 0.517 - y + bump * (i % 2 ? 1 : -1)
+    g.position.y =
+      height(d) +
+      (g.userData.radius ?? 0.457) +
+      0.06 -
+      y +
+      bump * (i % 2 ? 1 : -1)
     g.rotation.order = 'YXZ'
-    g.rotation.y = i % 2 ? 0 : -t.steer * 0.42
-    g.rotation.x = -t.distance / 0.46
+    g.rotation.y = g.position.z > 0 ? 0 : -t.steer * 0.42
+    g.rotation.x -= (t.v * dt) / (g.userData.radius ?? 0.46)
   })
   brakes.forEach((m) =>
     (m.material as T.MeshStandardMaterial).emissive.set(
@@ -807,6 +825,8 @@ export function render(
       snap || lastMode !== state || opt.motion,
     )
     camera.position.set(arm.x, arm.y, -arm.d)
+    if (t.mode === 'boat' && Math.abs(t.pd - 3350) < 80)
+      camera.position.y = Math.min(camera.position.y, 7.94)
     if (t.mode === 'boat' && Math.abs(arm.d - 22) < 4)
       camera.position.y = Math.min(camera.position.y, 2.6)
     aim.set(

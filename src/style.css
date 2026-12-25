@@ -669,3 +669,36 @@ h1 span {
     sans-serif;
   color: #ffdf97;
 }
+.garage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: radial-gradient(
+    ellipse at 50% 88%,
+    #52756e 0%,
+    #2f5049 34%,
+    #142b27 74%
+  );
+  border-radius: 10px;
+  padding: 5px;
+}
+.garage button {
+  padding: 0.4em;
+  flex: none;
+  background: #0b201e99;
+  border-radius: 50%;
+}
+.garage img {
+  min-width: 0;
+  width: 75%;
+  aspect-ratio: 2.6;
+  object-fit: contain;
+}
+#vehicle {
+  max-width: 72%;
+  padding: 0.6em 0.45em;
+  font-size: 0.91em;
+}
+#vehicle option {
+  background: #132725;
+}

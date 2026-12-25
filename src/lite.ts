@@ -1,3 +1,5 @@
+import { garage } from './garage'
+import { opt } from './main'
 import {
   channel,
   watersides,
@@ -202,13 +204,20 @@ export function overhead(
     rect(brake ? '#ff2613' : '#b33927', s * 0.77 - 0.19, 2.08, 0.38, 0.24)
     rect('#fff3ad', s * 0.75 - 0.19, -2.3, 0.38, 0.23)
   }
-  rect('#e76d27', -1, -2.04, 2, 4.06)
+  const paint = garage[opt.vehicle][2]
+  rect(paint, -1, -2.04, 2, 4.06)
   rect('#233c42', -0.91, -1.15, 1.82, 2.96)
-  rect('#ffe6ac', -0.92, -0.55, 1.84, 2)
-  rect('#343834', -0.79, -0.45, 1.58, 1.76)
-  rect('#8c814d', -0.65, -0.3, 1.3, 1.47)
-  rect('#363726', -0.05, -0.3, 0.1, 1.47)
-  oval('#20201e', 0, 2, 0.57, 0.3)
+  if (opt.vehicle) {
+    rect(opt.vehicle === 2 ? '#272a2e' : paint, -0.9, -0.52, 1.8, 1.69)
+    if (opt.vehicle <= 2) oval('#1c1f20', 0, 2.15, 0.48, 0.22)
+    if (opt.vehicle === 6) rect('#e4dfc8', -0.91, -0.24, 1.82, 2.15)
+  } else {
+    rect('#ffe6ac', -0.92, -0.55, 1.84, 2)
+    rect('#343834', -0.79, -0.45, 1.58, 1.76)
+    rect('#8c814d', -0.65, -0.3, 1.3, 1.47)
+    rect('#363726', -0.05, -0.3, 0.1, 1.47)
+    oval('#20201e', 0, 2, 0.57, 0.3)
+  }
   c.restore()
   if (!drive) {
     c.save()

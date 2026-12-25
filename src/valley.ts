@@ -219,18 +219,18 @@ export function grove(
       trees.add(
         k === 1 ? 0 : 2,
         x,
-        water + 4.85,
+        water + 4.1 + 0.42 * Math.sin(i),
         d,
-        h * 1.16,
-        h * 0.86,
+        h * 1.52,
+        h * 0.76,
         angle,
-        0.75 + 0.14 * Math.sin(i),
+        1.06 + 0.19 * Math.sin(i),
         true,
       )
       plants.add(
         2,
         x + Math.cos(angle) * 1.5,
-        water + 5.3,
+        water + 4.16 + 0.44 * Math.sin(i + k),
         d + Math.sin(angle) * 1.5,
         7,
         4.3,
@@ -291,7 +291,7 @@ export function grove(
         continue
       }
       if (hub) {
-        if (d > 1900) {
+        if (d > 1900 || tea) {
           if (tea && Number.isInteger(d))
             for (let k = 0; k < 10; k++) {
               const xx = x + s * (19 + k * 2.62)
