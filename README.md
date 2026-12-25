@@ -66,3 +66,9 @@ git fetch origin gh-pages
 release=$(git commit-tree HEAD:docs -p origin/gh-pages -m "Publish $(git rev-parse --short HEAD)")
 git push origin "$release:refs/heads/gh-pages"
 ```
+
+## Driving audio
+
+The game uses signed speed and the same accelerator, reverse and brake inputs as vehicle physics. A four-speed automatic model estimates RPM and uses separate upshift and downshift thresholds. RPM controls pitch. Engine load changes the gain of the exhaust recording. Tire noise follows wheel speed, surface and braking. The engine clips are steady recordings with overlapping loop endpoints. The 840 RPM idle, ratios and load curves are gameplay tuning choices.
+
+References include the [MathWorks generic engine model](https://www.mathworks.com/help/sdl/ref/genericengine.html) for throttle and speed and [MDN AudioParam smoothing](https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime) for gain and pitch ramps.

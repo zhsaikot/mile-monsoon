@@ -41,8 +41,7 @@ import {
 } from './main'
 import { write } from './save'
 let prior: ReturnType<typeof previousPose>
-let sinceMix = 0,
-  stickX = 0,
+let stickX = 0,
   stickY = 0,
   runningOnFoot = false,
   walked = 0
@@ -859,12 +858,16 @@ function bind() {
     { once: true },
   )
 }
-function tick() {
+function controlsInput() {
   const value = (k: string) => Number(held.has(k))
   const throttle =
       (auto && !held.has('back') ? 1 : value('forward')) - value('back'),
     turn = value('right') - value('left')
-  step(t, throttle, turn, held.has('brake'))
+  return { throttle, turn, brake: held.has('brake') }
+}
+function tick() {
+  const { throttle, turn, brake } = controlsInput()
+  step(t, throttle, turn, brake)
   if (t.mode !== 'walk') return
   walked += walk(
     t,
@@ -894,29 +897,28 @@ function loop(now: number) {
     prior = previousPose(t)
     tick()
   }
+  const { throttle, brake } = controlsInput()
   render(
     samplePose(t, prior, carry * 60),
     cam,
     yaw,
     pitch,
-    held.has('brake') || held.has('back'),
+    brake || throttle * t.v < 0,
     false,
     dt,
   )
-  sinceMix += dt
-  if (frame++ % 3 === 0) {
-    update()
-    mix(
-      t.mode === 'drive' ? Math.abs(t.v) : -1,
-      rainAt(t),
-      ['Mud', 'Grass', 'Gravel'].includes(surface(t.x, t.d, rainAt(t))),
-      walked / Math.max(0.001, sinceMix),
-      [0, 1470].some((d) => Math.abs(focusD() - d) < 36),
-      held.has('forward') || auto,
-      t.low,
-    )
-    walked = sinceMix = 0
-  }
+  if (frame++ % 3 === 0) update()
+  mix(
+    t.mode === 'drive'
+      ? { v: t.v, pedal: throttle, brake, low: t.low, fuel: t.fuel > 0 }
+      : undefined,
+    dt,
+    rainAt(t),
+    ['Mud', 'Grass', 'Gravel'].includes(surface(t.x, t.d, rainAt(t))),
+    walked / Math.max(0.001, dt),
+    [0, 1470].some((d) => Math.abs(focusD() - d) < 36),
+  )
+  walked = 0
   if (now - saveAt > 8000) {
     saveAt = now
     save()

@@ -1,3 +1,4 @@
+import { Engine } from './powertrain'
 // Only play the recorded clips. Gain ramps avoid clicks across surfaces and gear changes.
 const clips = [
   './0.mp3',
@@ -10,6 +11,24 @@ const clips = [
   './7.mp3',
   './8.mp3',
 ]
+// Crossfade the end into the beginning. The two engine offsets match
+// similar phases measured in each decoded recording.
+function loop(buffer: AudioBuffer, index: number) {
+  const hz = buffer.sampleRate
+  const start = Math.round(
+    hz * (index === 0 ? 0.283229 : index === 8 ? 0.8585 : 0.05),
+  )
+  const n = Math.round(hz * 0.1)
+  const end = buffer.length - Math.round(hz * 0.05)
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const data = buffer.getChannelData(c)
+    for (let k = 0; k < n; k++) {
+      const t = 0.5 - 0.5 * Math.cos((Math.PI * k) / (n - 1))
+      data[end - n + k] = data[end - n + k] * (1 - t) + data[start + k] * t
+    }
+  }
+  return { start: (start + n) / hz, end: end / hz }
+}
 let ctx: AudioContext | undefined
 const buffers: AudioBuffer[] = []
 const channels: { source: AudioBufferSourceNode; volume: GainNode }[] = []
@@ -39,11 +58,14 @@ export function enableSound(on: boolean) {
         if (i === 6) return
         const source = ac.createBufferSource(),
           volume = ac.createGain()
+        const region = loop(buffer, i)
+        source.loopStart = region.start
+        source.loopEnd = region.end
         source.buffer = buffer
         source.loop = true
         volume.gain.value = 0
         source.connect(volume).connect(bus)
-        source.start()
+        source.start(0, region.start)
         channels[i] = { source, volume }
         apply(i)
       } catch {
@@ -56,8 +78,12 @@ export function enableSound(on: boolean) {
 function apply(i: number) {
   const ch = channels[i]
   if (!ch || !ctx) return
-  ch.volume.gain.setTargetAtTime(levels[i], ctx.currentTime, 0.075)
-  ch.source.playbackRate.setTargetAtTime(rates[i], ctx.currentTime, 0.095)
+  ch.volume.gain.setTargetAtTime(
+    levels[i],
+    ctx.currentTime,
+    i === 8 || i === 0 ? 0.022 : 0.054,
+  )
+  ch.source.playbackRate.setTargetAtTime(rates[i], ctx.currentTime, 0.022)
 }
 export function door(level: number) {
   if (!ctx || !enabled || !buffers[6]) return
@@ -68,44 +94,62 @@ export function door(level: number) {
   src.connect(vol).connect(ctx.destination)
   src.start()
 }
+let motor = new Engine()
+export interface DriveInput {
+  v: number
+  pedal: number
+  brake: boolean
+  low: boolean
+  fuel: boolean
+}
 export function updateSound(
   engine: number,
   nature: number,
   fx: number,
-  speed: number,
-  wet: boolean,
-  rough: boolean,
-  walking: number,
-  river: boolean,
-  gas: boolean,
-  low: boolean,
+  drive?: DriveInput,
+  dt = 0,
+  wet = false,
+  rough = false,
+  walking = 0,
+  river = false,
 ) {
-  const driving = speed >= 0,
-    v = Math.max(0, speed)
-  const load = Math.min(1, v / 8 + (gas ? 0.31 : 0)),
-    roll = Math.min(1, v / 9)
-  const gear = low ? 0 : Math.min(4, Math.floor(v / 5))
+  if (!drive) motor = new Engine()
+  const { speed, load, rpm, blend, stopping } = motor.update(
+    drive?.v ?? 0,
+    drive?.pedal ?? 0,
+    drive?.brake ?? false,
+    drive?.low ?? false,
+    !!drive?.fuel,
+    dt,
+  )
+  const gain = drive?.fuel ? engine / 45 : 0
+  // Rolling noise follows wheel speed even with the engine off. Increase
+  // contact noise only under braking, never trigger a periodic skid sample.
+  const roll = Math.min(1, speed / 14) ** 0.76 * (stopping ? 1.52 : 1)
+  const outside = drive ? 0.24 : 1
   levels = [
-    driving ? (engine / 74) * (1 - 0.79 * load) : 0,
-    nature / (wet ? 29 : 11),
-    wet ? nature / 75 : 0,
-    rough ? 0 : (roll * fx) / 143,
-    rough ? (roll * fx) / 82 : 0,
+    gain * (1 - blend) * (0.74 + 0.23 * load),
+    (outside * nature) / (wet ? 29 : 11),
+    wet ? nature / 85 : 0,
+    rough ? 0 : (roll * fx) / 178,
+    rough ? (roll * fx) / 132 : 0,
     walking ? fx / 7 : 0,
     0,
-    river ? nature / 10 : 0,
-    (load * engine) / 65,
+    river ? (outside * nature) / 10 : 0,
+    gain * blend * (0.19 + 0.54 * load) * (0.8 + (0.2 * rpm) / 2700),
   ]
+  // The two recordings have dominant harmonics near 56 and 116 Hz.
+  // Keep their pitch aligned throughout the crossfade.
   rates = [
-    0.85 + load * 0.41,
+    Math.min(1.8, rpm / 840),
     1,
     1,
-    0.72 + v * 0.028,
-    0.8 + v * 0.041,
+    0.7 + speed * 0.022,
+    0.78 + speed * 0.028,
     walking > 3 ? 1.63 : 1,
     1,
     1,
-    0.7 + (v - gear * 5) * 0.074 + (gas ? 0.14 : 0),
+    rpm / 1740,
   ]
   if (enabled) channels.forEach((_, i) => apply(i))
 }

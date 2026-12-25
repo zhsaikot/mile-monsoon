@@ -78,25 +78,23 @@ try {
   Object.assign(opt, JSON.parse(localStorage.options || '{}'))
 } catch {}
 export function mix(
-  speed = -1,
+  drive?: import('./sound').DriveInput,
+  dt = 0,
   rain = false,
   rough = false,
   walking = 0,
   river = false,
-  gas = false,
-  low = false,
 ) {
   updateSound(
     opt.engine,
     opt.nature,
     opt.fx,
-    speed,
+    drive,
+    dt,
     rain,
     rough,
     walking,
     river,
-    gas,
-    low,
   )
 }
 function commit() {

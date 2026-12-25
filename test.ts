@@ -59,3 +59,30 @@ assert.deepEqual(t, restore(JSON.stringify(t)))
 assert.throws(() => restore('{'))
 assert.throws(() => restore('{"version":2,"money":-5}'))
 assert.equal(restore('{"version":1}').version, 2)
+
+import { Engine } from './src/powertrain.ts'
+for (const fps of [30, 60, 120]) {
+  const e = new Engine()
+  const advance = (v: number, pedal: number, brake = false, low = false) =>
+    e.update(v, pedal, brake, low, true, 1 / fps)
+  assert.equal(advance(0, 0).rpm, 840)
+  for (let i = 0; i < fps; i++) advance(5, 1)
+  const pull = advance(5, 1)
+  const coast = advance(5, 0)
+  const braking = advance(5, -1)
+  assert.ok(
+    pull.rpm > 1900 && pull.load > coast.load && coast.load > braking.load,
+  )
+  assert.ok(braking.stopping && advance(5, 1, true).stopping)
+  advance(7.5, 1)
+  assert.equal(e.gear, 1)
+  for (let i = 0; i < fps; i++) advance(i % 2 ? 7 : 7.5, 1)
+  assert.equal(e.gear, 1)
+  for (let i = 0; i < fps; i++) advance(0, 0, true)
+  assert.ok(Math.abs(e.rpm - 840) < 1)
+  assert.equal(advance(-2, -1).load, 1)
+  assert.ok(advance(-2, 1).stopping)
+  advance(9, 1, false, true)
+  assert.equal(e.gear, 0)
+}
+console.log('Engine response, shift hysteresis, reverse and braking passed')
