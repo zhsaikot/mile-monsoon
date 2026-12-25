@@ -1,1 +1,43 @@
 # mile-monsoon
+
+[Play on GitHub Pages](https://zhsaikot.github.io/mile-monsoon/) · [Lightweight mode](https://zhsaikot.github.io/mile-monsoon/?lite)
+
+A browser prototype of Chapter 1, River to Ridge. Play in a WebGL 2 browser. Sound is off until enabled. No server-side game logic, accounts, analytics, premium services or runtime asset providers are required.
+
+## Play
+
+Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Settings → Save management to export before starting another trip. Progress is saved at interactions, on pause, periodically and overnight. Local data is specific to your browser and site address.
+
+- W/S and the up/down arrows accelerate, brake and reverse. A/D or left/right steer. Hold Space for a full stop. L toggles low range. H toggles lights.
+- Press E at rest to exit. Walk with WASD, drag to face another direction, and press E near a person, bench or the 4×4. Interact again while seated to drink or stand up.
+- C cycles driving views or downloads a picture on foot. M opens the map. Esc pauses. The backpack contains provisions, the vehicle charger and lighting. Pause has recovery and save controls.
+- On touchscreens hold the direction buttons with separate fingers. P brakes. Tap the context prompt to interact. Enable auto throttle in Settings to expose its toggle.
+- At Rivergate, Rafi is left of the vehicle. Mina is on the right. At the tea estate buy a drink, then walk north to the bench. Nila on the opposite side offers a parcel. Keep straight at the ridge for the muddy shortcut or follow the pavement right. Hasan takes deliveries on the left at Hill Market. Stop by Bluebank and continue north to Lantern Camp. Set up the tent, then interact again to sleep. Optional favors can be skipped.
+
+## Run or host
+
+Use Node 24 and npm. Run `npm ci` then `npm run dev`. Run `npm run build` to regenerate dist and `npm run preview` for a production-style localhost server. Serve the contents of dist on HTTPS or localhost, including sw.js and the licenses directory. Opening index.html from the file system will not work. The first successful service-worker installation downloads the static files. Keep the page open until installation finishes. Offline storage can be evicted by the browser.
+
+## Evidence and limits
+
+`npm run check` checks TypeScript. `npm test` steers the fixed-step simulation along both centerlines and checks braking, reverse, recovery, resource transactions, duplicate parcel rewards and save parsing. It measured 1,868 m paved and 1,799 m via the track. These are simulation results.
+
+With the production preview on port 4173, `npm run browser` runs Playwright against the built game. Set CHROMIUM to the local Chromium executable if different from /usr/bin/chromium. The script disconnects networking after installation and uses prepared IndexedDB positions to exercise interactions. It does not drive the entire route through the UI. Headless SwiftShader timing is not a real device benchmark.
+
+This slice uses procedural low-poly meshes, fixed-step kinematic handling, height-based wheel placement, simplified collision boundaries and camera overlays. It lacks full rigid-body suspension, detailed cockpit and avatar animation, NPC schedules, Bangla translation, a second chapter and broader device validation. The painted title screen illustrates the setting. The live 3D view has a different level of detail.
+
+## Asset sources
+
+- Title illustration generated for this game with OpenAI ImageGen. The vehicle and landscape geometry, signs and UI composition were made for this project.
+- Three optional nonmusical Sound clips generated for this game and converted to MP3. Files 0, 1 and 2 supply engine, woodland/river and rain respectively. No soundtrack.
+- Three.js (MIT), Lucide (ISC and MIT), Manrope, Barlow Condensed and IBM Plex Mono (SIL Open Font License). The distribution includes notices under licenses.
+
+The recorded headless Chromium run used a 640 × 380 touch viewport on Low, with SwiftShader. A 24-frame sample at camp gave a p95 of 183.3 ms. No uncaught page errors occurred in that run. Actual mobile and hardware-accelerated desktop frame budgets remain unverified.
+
+## Single-file edition
+
+Open Mile-and-Monsoon.html in a browser with JavaScript enabled. It embeds graphics, audio and code. WebGL 2 uses the 3D view. Browsers without WebGL 2 and recognized software renderers get an overhead view. The hosted edition also accepts ?lite to force this view. Local save availability depends on browser storage permissions.
+
+## Publish to GitHub Pages
+
+Pages serves the committed docs directory on main. After changing the game, run `npm run pages` with Node 24, review the changes and commit the source and refreshed docs together. GitHub publishes on push. The build uses relative URLs for the project subdirectory.

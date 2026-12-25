@@ -1,0 +1,6 @@
+node_modules/
+dist/
+Mile-and-Monsoon.html
+scratch/
+*.log
+.env*

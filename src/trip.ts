@@ -1,0 +1,230 @@
+export const clamp = (v: number, a: number, b: number) =>
+  Math.min(b, Math.max(a, v))
+export const stops = [
+  'Rivergate Station',
+  'Emerald Tea Estate',
+  'Cedar Ridge',
+  'Hill Market',
+  'Bluebank River',
+  'Lantern Camp',
+]
+export const km = [0, 390, 660, 1120, 1470, 1770]
+export const fork = (d: number) => d > 510 && d < 1020
+export const base = (d: number) =>
+  14 * Math.sin(d / 76) ** 2 - 22 * Math.sin(d / 125) ** 2
+export const road = (d: number) =>
+  base(d) + (fork(d) ? 107 * Math.sin((Math.PI * (d - 510)) / 510) ** 2 : 0)
+export const height = (d: number) =>
+  17 - 17 * Math.cos(d / 234) + 4 * Math.sin(d / 73) ** 2
+export const terrain = (x: number, d: number) =>
+  height(d) +
+  (x < road(d) && [0, 1470].some((k) => Math.abs(k - d) < 50)
+    ? 0
+    : Math.min(
+        20,
+        Math.max(
+          0,
+          Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) - 17,
+        ) * 0.55,
+      ) *
+      (1 + 0.45 * Math.sin(d * 0.046 + x * 0.057)))
+export const surface = (x: number, d: number, rain: boolean) =>
+  Math.abs(x - road(d)) < 4.6
+    ? rain
+      ? 'Wet road'
+      : 'Asphalt'
+    : fork(d) && Math.abs(x - base(d)) < 4
+      ? rain && d > 660 && d < 895
+        ? 'Mud'
+        : 'Gravel'
+      : 'Grass'
+export const fresh = (free = false) => ({
+  version: 2,
+  free,
+  seed: Math.floor(Math.random() * 10000),
+  x: 0,
+  d: 0,
+  a: 0,
+  v: 0,
+  steer: 0,
+  px: 0,
+  pd: 0,
+  pa: 0,
+  mode: 'drive',
+  low: false,
+  lights: false,
+  day: 1,
+  time: 470,
+  money: 2500,
+  fuel: 81,
+  condition: 100,
+  food: 91,
+  water: 86,
+  phone: 76,
+  charging: false,
+  bag: ['Water', 'Snack'],
+  flags: [] as string[],
+  notes: [] as string[],
+  distance: 0,
+  parcel: 'open',
+  tent: false,
+})
+export type Trip = ReturnType<typeof fresh>
+export function restore(raw: string) {
+  const data = JSON.parse(raw)
+  if (![1, 2].includes(data?.version)) throw Error()
+  if (data.version === 2 && Object.keys(fresh()).some((k) => !(k in data)))
+    throw Error()
+  const t = { ...fresh(), ...data, version: 2 }
+  if (
+    !['open', 'active', 'declined', 'delivered'].includes(t.parcel) ||
+    t.bag.some(
+      (i: string) =>
+        !['Snack', 'Water', 'Tea', 'Coffee', 'Meal', 'Parcel'].includes(i),
+    ) ||
+    t.day < 1 ||
+    t.time < 0 ||
+    t.time > 1439 ||
+    Math.abs(t.v) > 25 ||
+    t.pd < -20 ||
+    t.pd > 1800 ||
+    Math.abs(t.px) > 160
+  )
+    throw Error()
+  for (const [k, v] of Object.entries(fresh())) {
+    const a = t[k]
+    if (
+      (typeof v === 'number' && !Number.isFinite(a)) ||
+      typeof v !== typeof a ||
+      (Array.isArray(v) &&
+        (!Array.isArray(a) || a.some((s: any) => typeof s !== 'string')))
+    )
+      throw Error()
+  }
+  if (
+    !Number.isSafeInteger(t.money) ||
+    t.money < 0 ||
+    Math.abs(t.x - road(t.d)) > 140 ||
+    t.d < -20 ||
+    t.d > 1800 ||
+    !['drive', 'walk', 'sit'].includes(t.mode) ||
+    t.bag.length > 8 ||
+    ['food', 'water', 'phone', 'fuel', 'condition'].some(
+      (k) => t[k] < 0 || t[k] > 100,
+    )
+  )
+    throw Error()
+  return t as Trip
+}
+export function pay(t: Trip, cost: number, item?: string) {
+  if (
+    t.money < cost ||
+    !Number.isSafeInteger(cost) ||
+    cost < 0 ||
+    (item && t.bag.length >= 8)
+  )
+    return false
+  t.money -= cost
+  if (item) t.bag.push(item)
+  return true
+}
+export function deliver(t: Trip) {
+  if (t.parcel !== 'active' || !t.bag.includes('Parcel')) return false
+  t.bag.splice(t.bag.indexOf('Parcel'), 1)
+  t.money += 350
+  t.parcel = 'delivered'
+  return true
+}
+export const rainAt = (t: Trip) =>
+  t.d > 510 && t.d < 1040 && (t.day === 1 || (t.seed + t.day) % 3 !== 0)
+export const obstacles: number[][] = []
+export function clear(x: number, d: number, r: number) {
+  return (
+    d >= -18 &&
+    d <= 1795 &&
+    Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) <= 15 &&
+    !(x < road(d) - 12 && [0, 1470].some((k) => Math.abs(k - d) < 50)) &&
+    !obstacles.some(
+      ([cx, cd, w, l]) => Math.abs(x - cx) < w + r && Math.abs(d - cd) < l + r,
+    )
+  )
+}
+export function recover(t: Trip) {
+  if (!t.free && t.fuel > 0) t.money -= Math.min(50, t.money)
+  t.fuel = Math.max(t.fuel, 20)
+  t.mode = 'drive'
+  t.v = t.steer = 0
+  const path =
+    Math.abs(t.x - road(t.d)) < Math.abs(t.x - base(t.d)) ? road : base
+  t.x = path(t.d)
+  t.a = Math.atan(path(t.d + 1) - t.x)
+}
+export function step(
+  t: Trip,
+  throttle: number,
+  turn: number,
+  brake: boolean,
+  h = 1 / 60,
+) {
+  const free = t.free,
+    drive = t.mode === 'drive',
+    rain = rainAt(t)
+  t.time = Math.min(1439, t.time + h * 1.65)
+  t.phone = clamp(
+    t.phone + h * (t.charging && drive ? 1 : free ? 0 : -0.043),
+    0,
+    100,
+  )
+  if (!free) {
+    t.food = Math.max(0, t.food - h * 0.084)
+    t.water = Math.max(0, t.water - h * 0.11)
+  }
+  if (!drive) return
+  const s = surface(t.x, t.d, rain),
+    mud = s === 'Mud',
+    rough = s === 'Grass' || mud
+  const grip = mud ? 0.48 : s === 'Wet road' ? 0.81 : s === 'Asphalt' ? 1 : 0.72
+  const limit =
+    Math.min(t.low ? 9 : rough ? 13 : 24, mud ? (t.low ? 9 : 5) : 26) *
+    (0.65 + t.condition * 0.0035)
+  const driveForce =
+    throttle * t.v < 0 ? 10 : !t.fuel ? 0 : (t.low ? 8 : 5) * grip
+  const grade = (height(t.d + 1) - height(t.d - 1)) * 0.5 * Math.cos(t.a)
+  t.v += h * (throttle * driveForce - grade * 8 - t.v * Math.abs(t.v) * 0.006)
+  t.v =
+    Math.sign(t.v) *
+    Math.max(
+      0,
+      Math.abs(t.v) -
+        h *
+          (brake
+            ? 17
+            : !throttle && Math.abs(t.v) < 0.5
+              ? 2
+              : rough
+                ? 1.4
+                : 0.48),
+    )
+  t.v = clamp(t.v, -7, Math.max(limit, Math.abs(t.v) - h * 5))
+  if (t.v > limit) t.v = Math.max(limit, t.v - h * 7)
+  t.steer += (turn - t.steer) * h * 6
+  t.a +=
+    h * t.steer * grip * Math.sign(t.v) * Math.min(1.25, Math.abs(t.v) * 0.34)
+  const ds = t.v * h,
+    x = t.x + ds * Math.sin(t.a),
+    d = t.d + ds * Math.cos(t.a)
+  if (!clear(x, d, 2.05)) {
+    if (!free && Math.abs(t.v) > 6) t.condition = Math.max(0, t.condition - 4)
+    t.v = 0
+    return
+  }
+  t.x = x
+  t.d = d
+  t.distance += Math.abs(ds)
+  t.time = Math.min(1439, t.time + Math.abs(ds) * 0.18)
+  if (!free)
+    t.fuel = Math.max(
+      0,
+      t.fuel - Math.abs(ds) * (mud ? 0.069 : t.low ? 0.044 : 0.026),
+    )
+}

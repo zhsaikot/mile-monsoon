@@ -1,0 +1,32 @@
+{
+  "name": "mile-and-monsoon",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --experimental-strip-types test.ts",
+    "dev": "vite",
+    "build": "vite build --base=./ && node cache.js && node standalone.js",
+    "preview": "vite preview",
+    "check": "tsc",
+    "browser": "node browser.mjs",
+    "pages": "npm run check && npm test && npm run build && node pages.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/manrope": "^5.3.2",
+    "@types/three": "^0.188.0",
+    "lucide": "^1.96.0",
+    "playwright": "^1.66.1",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^6.4.6"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  },
+  "private": true
+}
