@@ -9,7 +9,7 @@ export const excursions = [
     flag: 'stones',
     action: 'Sketch the white stones',
     story:
-      'Pale boulders line the Dhalai at Bholaganj. Follow the gravel down to the turquoise water and look across to the hills.',
+      'Pale boulders line the Dhalai at Bholaganj. Follow the shore north to the blue boat. Paddle between the white limestone bars and look across to the hills.',
     water: 0x169995,
   },
   {
@@ -19,7 +19,7 @@ export const excursions = [
     flag: 'swamp',
     action: 'Log the flooded forest',
     story:
-      'During the monsoon, water rises among the trunks of the freshwater swamp forest at Ratargul. Look past the timber lookout for the reflections of the trees.',
+      'During the monsoon, water rises among the trunks of the freshwater swamp forest at Ratargul. The blue boat is south of the lookout. Paddle between the trees and turn in the clearings.',
     water: 0x274e37,
   },
   {
@@ -89,12 +89,12 @@ export function height(d: number) {
 export const teaZone = (d: number) =>
   (d > 235 && d < 510) || Math.abs(d - 4300) < 250
 // Both banks follow the valley, then bend away from the road upstream.
-export const reaches = [0, 1470, 5250, 6350]
 export const watersides = [
   0,
   1470,
   ...excursions.filter((e) => e.water).map((e) => e.d),
 ]
+export const reaches = watersides
 export function channel(d: number) {
   const origin = watersides.find((o) => Math.abs(o - d) < 122)
   if (origin === undefined) return
@@ -109,7 +109,7 @@ export function channel(d: number) {
     0.014 * bend * bend
   const far =
     near -
-    (origin === 6350 ? 104 : origin === 5250 ? 55 : 39) -
+    (origin === 6350 ? 104 : origin === 3350 ? 72 : origin === 5250 ? 55 : 39) -
     3 * Math.sin(d * 0.092)
   const level = origin === 0 ? -0.98 : origin === 1470 ? 0.55 : 5.1
   return { near, far, level, offset }
@@ -159,7 +159,8 @@ export function boatPath(origin: number, index: number, seconds: number) {
   const a = seconds * (0.047 + index * 0.006) + index * 2.1
   const d = origin + Math.sin(a) * 15
   const bank = channel(d)!
-  const x = bank.near - 16 - index * 9 - 2.4 * Math.cos(a)
+  const x =
+    bank.near - (origin === 3350 ? 50 : 16) - index * 9 - 2.4 * Math.cos(a)
   const dx = (channel(d + 0.1)!.near - channel(d - 0.1)!.near) * 5
   return {
     x,
@@ -184,6 +185,8 @@ export const surface = (x: number, d: number, rain: boolean) =>
 const riverDefaults = {
   surmaDock: 9,
   piyainDock: 1466,
+  dhalaiDock: 2506,
+  ratargulDock: 3344,
   lalaDock: 5256,
   haorDock: 6356,
   boatSpeed: 0,
@@ -274,6 +277,8 @@ export function restore(raw: string) {
     !['drive', 'walk', 'sit', 'boat'].includes(t.mode) ||
     !landingZone(t.surmaDock, 0) ||
     !landingZone(t.piyainDock, 1470) ||
+    !landingZone(t.dhalaiDock, 2500) ||
+    !landingZone(t.ratargulDock, 3350) ||
     !landingZone(t.lalaDock, 5250) ||
     !landingZone(t.haorDock, 6350) ||
     Math.abs(t.boatSpeed) > 6 ||
@@ -449,14 +454,32 @@ export function step(
 // Boat coordinates share the walking pose. The parked 4x4 keeps its own pose.
 export const riverOrigin = (d: number) =>
   reaches.reduce((a, b) => (Math.abs(d - b) < Math.abs(d - a) ? b : a))
-const dockKey = (origin: number) =>
-  origin === 0
-    ? 'surmaDock'
-    : origin === 1470
-      ? 'piyainDock'
-      : origin === 5250
-        ? 'lalaDock'
-        : 'haorDock'
+const dockKeys = {
+  0: 'surmaDock',
+  1470: 'piyainDock',
+  2500: 'dhalaiDock',
+  3350: 'ratargulDock',
+  5250: 'lalaDock',
+  6350: 'haorDock',
+} as const
+const dockKey = (origin: number) => dockKeys[origin as keyof typeof dockKeys]
+
+// The canopy, roots, camera, collision checks and overhead map use the same
+// trunks. Leave crossing gaps at the launch and long, winding lanes in between.
+export const swampTrees = Array.from({ length: 30 }, (_, i) => {
+  const row = Math.floor(i / 10),
+    slot = i % 10
+  const d = 3344 + (slot - 4.5) * 14 + Math.sin(i * 4.72) * 1.55
+  const x = channel(d)!.near - 14 - row * 12.6 - 1.34 * Math.cos(i * 7.22)
+  return { x, d, h: 10 + 3.2 * Math.cos(i * 2.1) ** 2 }
+})
+export function trunkAt(x: number, d: number, r: number) {
+  if (Math.abs(d - 3350) > 82) return
+  return swampTrees.find(
+    (tree) => (tree.x - x) ** 2 + (tree.d - d) ** 2 < r * r,
+  )
+}
+const clearance = 4.72
 function landingZone(d: number, origin: number) {
   return (
     Math.abs(d - origin) <= 64 &&
@@ -480,7 +503,7 @@ function limits(d: number) {
 export function navigable(x: number, d: number) {
   if (d < -17 || d > routeEnd || Math.abs(d - riverOrigin(d)) > 76) return false
   const { left, right } = limits(d)
-  if (x < left || x > right) return false
+  if (x < left || x > right || trunkAt(x, d, clearance)) return false
   // Under Keane Bridge only the open spans are navigable.
   return (
     Math.abs(d - 22) > 7.1 ||
@@ -576,6 +599,21 @@ function sail(
     navigable(x, d) && trafficClear(x, d, t.riverClock)
   const { left, right } = limits(t.pd + dd)
   const x = clamp(t.px + dx, left, right)
+  // Slide a glancing stroke along the root instead of pinning the hull.
+  const tree = trunkAt(x, t.pd + dd, clearance)
+  if (tree) {
+    const nx = t.px - tree.x,
+      nd = t.pd - tree.d
+    const inward = (dx * nx + dd * nd) / (nx * nx + nd * nd)
+    const sx = dx - nx * inward,
+      sd = dd - nd * inward
+    if (can(t.px + sx, t.pd + sd)) {
+      t.px += sx
+      t.pd += sd
+    }
+    t.boatSpeed *= Math.exp(-h * 6)
+    return
+  }
   if (
     (x === t.px + dx || Math.abs(dd) > Math.abs(dx) * 0.25) &&
     can(x, t.pd + dd)

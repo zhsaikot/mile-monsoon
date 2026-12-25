@@ -7,6 +7,7 @@ import {
   clamp,
   terrain,
   channel,
+  trunkAt,
   height,
   type Trip,
 } from './trip'
@@ -102,6 +103,7 @@ export class Follow {
       const xx = x - dx * dist,
         dd = d + dz * dist
       if (
+        (t.mode === 'boat' && trunkAt(xx, dd, 1.45)) ||
         blocked(xx, dd, 0.19) ||
         (!drive && inCar(t, xx, dd, 0.14)) ||
         (t.mode !== 'boat' && terrain(xx, dd) > floorAt(x, d) + 1.25)
@@ -110,6 +112,8 @@ export class Follow {
         break
       }
     }
+    if (t.mode === 'boat' && Math.abs(d - 3350) < 80)
+      this.radius = Math.min(this.radius, limit)
     this.radius +=
       (limit - this.radius) *
       (snap ? 1 : -Math.expm1(-dt * (limit < this.radius ? 24 : 6)))

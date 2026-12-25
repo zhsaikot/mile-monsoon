@@ -1,5 +1,14 @@
 import * as T from 'three'
-import { teaZone, channel, km, terrain, base, road, height } from './trip'
+import {
+  teaZone,
+  swampTrees,
+  channel,
+  km,
+  terrain,
+  base,
+  road,
+  height,
+} from './trip'
 const loader = new T.TextureLoader()
 const pending: Promise<void>[] = []
 export function texturesReady() {
@@ -141,6 +150,7 @@ function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
     h: number,
     angle: number,
     tint: number,
+    crownOnly = false,
   ) {
     const rows = trees ? 4 : 1,
       index = pos.length / 3
@@ -150,8 +160,11 @@ function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
       for (let b = 0; b <= 1; b++) {
         const l = w * (b - 0.5)
         pos.push(x + l * Math.cos(angle), y + f * h, -d - l * Math.sin(angle))
-        if (trees) uv.push(treeUV[type][k][b], 0.005 + 0.993 * f)
-        else
+        if (trees) {
+          // Use only the foliage above the modeled roots in the flooded forest.
+          const crop = crownOnly ? (type === 0 ? 0.236 : 0.078) : 0
+          uv.push(treeUV[type][k][b], 0.005 + 0.993 * (crop + (1 - crop) * f))
+        } else
           uv.push(
             (type % 2) * 0.5 + 0.006 + b * 0.488,
             (type < 2 ? 0.515 : 0.012) + f * 0.48,
@@ -197,14 +210,35 @@ export function grove(
     const tint = 0.45 + rand() * 0.51
     trees.add(type, x, y, d, w, h, a, tint)
   }
-  if (j === 3300)
-    for (let i = 0; i < 115; i++) {
-      const d = 3350 + Math.sin(i * 3.45) * 46
-      const x = channel(d)!.near - 3 - 29 * Math.sin(i * 16.57) ** 2
-      const h = 8 + Math.sin(i * 0.79) * 3
-      for (const a of [0, 1.57])
-        trees.add(2, x, 3.85, d, h * 0.95, h, a, 0.5 + 0.3 * Math.sin(i) ** 2)
+  // Raise the foliage above a solid trunk so the chase camera fits under it.
+  for (const [i, { x, d, h }] of swampTrees.entries()) {
+    if (d < j || d >= j + 100) continue
+    const water = channel(d)!.level
+    for (let k = 0; k < 3; k++) {
+      const angle = i + (k * Math.PI) / 3
+      trees.add(
+        k === 1 ? 0 : 2,
+        x,
+        water + 4.85,
+        d,
+        h * 1.16,
+        h * 0.86,
+        angle,
+        0.75 + 0.14 * Math.sin(i),
+        true,
+      )
+      plants.add(
+        2,
+        x + Math.cos(angle) * 1.5,
+        water + 5.3,
+        d + Math.sin(angle) * 1.5,
+        7,
+        4.3,
+        angle,
+        0.8,
+      )
     }
+  }
   for (let i = 0; i < (j < 1900 ? 360 : 185); i++) {
     const d = j + rand() * 100,
       x = road(d) + (rand() - 0.5) * 205

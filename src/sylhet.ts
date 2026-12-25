@@ -12,6 +12,7 @@ import {
   km,
   excursions,
   reaches,
+  swampTrees,
   routeEnd,
   routeStart,
 } from './trip'
@@ -437,14 +438,14 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     sign('FUEL', -8.57, 1.15, 3, 0.55, 0.24, Math.PI / 2)
     obstacles.push([road(d) - 9, d - 3, 0.44, 0.44])
     if (site.flag === 'stones') {
-      // Pale, water-worn limestone bars run diagonally out into the Dhalai.
+      // Keep the hull and the short landing clear of the limestone bars.
       for (let i = 0; i < 355; i++) {
         const dd = d + Math.sin(i * 2.43) * 39
-        const x =
-          channel(dd)!.near +
-          1.8 -
-          5 * Math.sin(i * 14.3) ** 2 -
-          8 * Math.sin((dd - d) * 0.16) ** 8
+        const bank = channel(dd)!
+        const opposite = i % 3 === 0 || Math.abs(dd - 2506) < 2.4
+        const x = opposite
+          ? bank.far - 0.8 + Math.cos(i * 4.2) ** 2
+          : bank.near + 0.2 + 2.2 * Math.sin(i * 14.3) ** 2
         const r = 0.16 + 0.78 * Math.sin(i * 4.17) ** 6
         const y = Math.max(terrain(x, dd) - 0.26, 4.9 - r * 0.22)
         part(
@@ -457,6 +458,58 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
           i,
           i * 0.14,
         )
+      }
+    }
+    if (site.flag === 'swamp') {
+      for (const [i, tree] of swampTrees.entries()) {
+        const x = tree.x - road(d),
+          z = d - tree.d
+        const base = channel(tree.d)!.level - height(d)
+        const bark = [0x463826, 0x51432e, 0x594a35][i % 3]
+        part(
+          new T.CylinderGeometry(0.24, 0.46, 6.4, 10),
+          bark,
+          x,
+          base + 2.9,
+          z,
+        )
+        for (let k = 0; k < 6; k++) {
+          const angle = i * 1.6 + (k * Math.PI) / 3
+          const limb = (
+            r: number,
+            y: number,
+            span: number,
+            rise: number,
+            radius: number,
+          ) => {
+            const vec = new T.Vector3(
+              span * Math.cos(angle),
+              rise,
+              span * Math.sin(angle),
+            )
+            const trunk = new T.CylinderGeometry(
+              radius * 0.4,
+              radius,
+              vec.length(),
+              7,
+            )
+            trunk.applyQuaternion(
+              new T.Quaternion().setFromUnitVectors(
+                new T.Vector3(0, 1, 0),
+                vec.clone().normalize(),
+              ),
+            )
+            part(
+              trunk,
+              bark,
+              x + r * Math.cos(angle) + vec.x / 2,
+              base + y + rise / 2,
+              z + r * Math.sin(angle) + vec.z / 2,
+            )
+          }
+          limb(0.16, 1.1 + k * 0.11, 1.05, -2.1, 0.24)
+          limb(0.05, 3.2 + k * 0.38, 2.2 + Math.cos(k + i), 2.4, 0.22)
+        }
       }
     }
     if (site.flag === 'swamp' || site.flag === 'estate') {

@@ -145,9 +145,9 @@ for (const origin of reaches) {
       }
     }
 }
-console.log('River banks and eight ambient boat paths passed')
+console.log('River banks and twelve ambient boat paths passed')
 
-for (const d of [9, 1466, 5256, 6356]) {
+for (const d of [9, 1466, 2506, 3344, 5256, 6356]) {
   const t = fresh()
   const parked = [t.x, t.d, t.fuel, t.money]
   t.mode = 'walk'
@@ -182,7 +182,7 @@ assert.equal(
   9,
 )
 console.log(
-  'Board, steer, stop, save, return and re-board passed on all four waterways',
+  'Board, steer, stop, save, return and re-board passed on all six waterways',
 )
 
 import {
@@ -280,3 +280,50 @@ for (const direction of [1, -1]) {
   else assert.ok(tour.d <= 1770)
   console.log('Sightseeing drive', tour.d, seen, tour.fuel)
 }
+
+import { swampTrees } from './src/trip.ts'
+const forest = restore(
+  JSON.stringify({
+    ...fresh(),
+    mode: 'walk',
+    pd: 3344,
+    ratargulDock: undefined,
+    dhalaiDock: undefined,
+  }),
+)
+assert.equal(forest.dhalaiDock, 2506)
+forest.px = mooring(forest).shore
+assert.ok(board(forest))
+const row = (ticks: number, pedal: number, turn = 0) => {
+  for (let j = 0; j < ticks; j++) {
+    step(forest, pedal, turn, !pedal)
+    assert.ok(navigable(forest.px, forest.pd))
+  }
+}
+// Cross the first pair of trunks, turn north in the gap, then row back east.
+row(202, 1)
+row(60, 0)
+row(72, 0, 1)
+row(188, 1)
+row(60, 0)
+assert.ok(forest.pd > 3356)
+row(72, 0, 1)
+row(210, 1)
+row(65, 0)
+assert.ok(land(forest))
+assert.equal(forest.ratargulDock, forest.pd)
+assert.equal(forest.dhalaiDock, 2506)
+assert.ok(board(forest))
+for (const tree of swampTrees) assert.ok(!navigable(tree.x, tree.d))
+// A head-on collision can be backed out of without a reset.
+const trunk = swampTrees[4]
+forest.pd = trunk.d
+forest.px = trunk.x + 6
+forest.pa = -Math.PI / 2
+row(130, 1)
+assert.ok(forest.px - trunk.x >= 4.7 && forest.px - trunk.x < 4.9)
+row(90, -1)
+assert.ok(forest.px - trunk.x > 6)
+console.log(
+  'Ratargul turning, alternate landing and reversing from a trunk passed',
+)

@@ -1,7 +1,7 @@
 import {
   channel,
   watersides,
-  reaches,
+  swampTrees,
   routeStart,
   routeEnd,
   craftPose,
@@ -62,7 +62,13 @@ export function overhead(
       rect('#478d83', left, -bank - i, near - left, 1.1)
       rect('#23615e', left + 2, -bank - i, near - left - 5, 1.1)
     }
-    if (!reaches.includes(bank)) continue
+    if (bank === 3350)
+      for (const tree of swampTrees) {
+        oval('#1e332d99', tree.x, -tree.d, 3.9)
+        oval('#477643', tree.x, -tree.d, 2.7)
+        oval('#8daf4d', tree.x - 0.5, -tree.d - 0.6, 1.8)
+        oval('#53371f', tree.x, -tree.d, 0.72)
+      }
     for (let i = 0; i < 3; i++) {
       const pose = craftPose(t, bank, i, performance.now() / 1000)
       c.save()
@@ -142,8 +148,9 @@ export function overhead(
         for (let k = 0; k < 30; k++) {
           const u = p.x - 10 - ((k * 7) % 13),
             v = -p.d + ((k * 11) % 31) - 15
-          if (p.d === 2500) oval('#faf4e0', u + 5, v, 0.35 + (k % 4) * 0.22)
-          if (p.d === 3350) oval('#224930', u, v, 1.7)
+          if (p.d === 2500 && Math.abs(v + 2506) > 2)
+            oval('#faf4e0', channel(-v)!.near + 0.4, v, 0.35 + (k % 4) * 0.15)
+
           if (p.d === 4300)
             rect(
               '#4b7523',

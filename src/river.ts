@@ -6,7 +6,6 @@ import {
   type Trip,
   channel,
   watersides,
-  reaches,
   excursions,
   road,
   terrain,
@@ -198,10 +197,6 @@ export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
         .multiplyScalar(u.light.value)
       u.glint.value.set(night ? 0x6280a3 : dusk ? 0xffac5c : 0xffedc6)
       for (let i = 0; i < 3; i++) {
-        if (!reaches.includes(origin)) {
-          u.craft.value[i].set(10000, 10000, 0, 1)
-          continue
-        }
         const { x, d, angle } = craftPose(t, origin, i, seconds)
         const direction = i === 2 && t.boatSpeed < 0 ? -1 : 1
         u.craft.value[i].set(

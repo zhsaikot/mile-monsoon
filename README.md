@@ -10,7 +10,7 @@ Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Se
 
 - W/S and the up/down arrows accelerate, brake and reverse. A/D or left/right steer. Hold Space for a full stop. L toggles low range. H toggles lights.
 - Press E at rest to exit. Walk with WASD relative to the camera, hold Shift to run, drag to orbit, press V to reverse the view, and press E near a person, bench or the 4×4. Interact again while seated to drink or stand up.
-- Find a boat on the Surma, the Piyain at Jaflong, at Lalakhal or on Hakaluki Haor. Follow the Blue boat arrow to the timber landing. Press E or tap Board boat. W/S move forward and reverse, A/D turn, and Space or Stop brakes. Follow Road bank to a safe stretch on the road side and stop for Go ashore. Press E or tap to land. Each river has a separate boat that stays where you leave it. The four boating areas are separate and the 4×4 stays parked.
+- Find a boat on the Surma, the Piyain at Jaflong, the Dhalai at Sada Pathor, in Ratargul, at Lalakhal or on Hakaluki Haor. Follow the Blue boat arrow to the timber landing. Press E or tap Board boat. W/S move forward and reverse, A/D turn, and Space or Stop brakes. Follow Road bank to a safe stretch on the road side and stop for Go ashore. Press E or tap to land. Each river has a separate boat that stays where you leave it. The six boating areas are separate and the 4×4 stays parked.
 - C cycles driving views or downloads a picture on foot. M opens the map. Esc pauses. The backpack contains provisions, the vehicle charger and lighting. Pause lets you switch between a mint T-shirt and a pinstripe blazer. It also has recovery and save controls.
 - On touchscreens hold the direction buttons with separate fingers. P brakes. On foot use the joystick, Run and ↻. Tap the context prompt to interact. Enable auto throttle in Settings to expose its toggle.
 - At Surma Ghat, Pial is left of the vehicle. Nazma Parvin is on the right. At the tea estate buy a drink, then walk north to the bench. Najmush Sakib on the opposite side offers a parcel. Keep straight at the ridge for the muddy shortcut or follow the pavement right. Rana Shanto takes deliveries on the left at Jaintapur Bazar. Stop by Jaflong and continue north to Bichanakandi Camp. Set up the tent, then interact again to sleep. Optional favors can be skipped.
@@ -23,8 +23,8 @@ The fictional 6.4 km route continues beyond Bichanakandi Camp at 1.77 km. The di
 
 | Map marker | Stop | Look for |
 | --- | --- | --- |
-| 2.50 km | Bholaganj Sada Pathor | Pale rocks along the Dhalai |
-| 3.35 km | Ratargul | Flooded forest and timber lookout |
+| 2.50 km | Bholaganj Sada Pathor | Pale rocks on the Dhalai, with a boat 6 m north of the sign |
+| 3.35 km | Ratargul | Flooded forest, with a boat 6 m south of the sign. Turn between the trees to explore the side channels. |
 | 4.30 km | Lakkatura | Tea rows and a red-roofed pavilion |
 | 5.25 km | Lalakhal | Sari River and painted boats |
 | 6.35 km | Hakaluki Haor | Bamboo fishing nets, birds and a landing |

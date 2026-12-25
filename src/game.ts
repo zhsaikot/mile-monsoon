@@ -144,6 +144,8 @@ function objective() {
       {
         0: 'Surma',
         1470: 'Piyain',
+        2500: 'Dhalai',
+        3350: 'Ratargul',
         5250: 'Lalakhal',
         6350: 'Hakaluki',
       } as Record<number, string>
@@ -161,7 +163,11 @@ function objective() {
   if (t.mode === 'walk' && channel(t.pd)) {
     const m = mooring(t)
     if (canBoard(t)) return 'Blue boat · Board here'
-    if (distance(m.shore, m.d) < 35 && nearest() < 0)
+    const nearby = nearest()
+    if (
+      distance(m.shore, m.d) < 35 &&
+      (nearby < 0 || places[nearby].d === 2500 || places[nearby].d === 3350)
+    )
       return 'Blue boat ' + bearing(m.shore, m.d)
   }
   if (t.mode === 'drive' && !t.fuel) return 'Out of fuel · Pause → Recover'

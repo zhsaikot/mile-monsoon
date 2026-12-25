@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { fresh, road, excursions, routeEnd } from './src/trip.ts'
+import { fresh, road, excursions, routeEnd, mooring } from './src/trip.ts'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
@@ -240,6 +240,34 @@ try {
       trip = await current()
       assert.equal(trip.fuel, 100)
     }
+  }
+  for (const d of [2506, 3344]) {
+    const old = {
+      ...fresh(true),
+      mode: 'walk',
+      pd: d,
+      d,
+      x: road(d),
+      px: road(d) - 2,
+    }
+    await resumeAt({ ...old, dhalaiDock: undefined, ratargulDock: undefined })
+    await p.keyboard.down('Shift')
+    await hold('a', 3650)
+    await p.keyboard.up('Shift')
+    await prompt.filter({ hasText: 'Board boat' }).tap()
+    await hold('w', 2100)
+    await hold('Space', 850)
+    await p.keyboard.press('Escape')
+    const ride = await current()
+    assert.equal(ride.mode, 'boat')
+    assert.ok(ride.px < mooring(old).x - 5)
+    await click('Resume')
+    await hold('s', 4400)
+    await prompt.filter({ hasText: 'Go ashore' }).tap()
+    const returned = await current()
+    assert.equal(returned.mode, 'walk')
+    assert.equal(returned.d, d)
+    console.log('Boarded, rowed and returned', d)
   }
   await loadAt(11, road(1470) - road(1461) - 11, 1461)
   await click('Record a river memory')
