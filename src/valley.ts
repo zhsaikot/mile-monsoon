@@ -1,0 +1,308 @@
+import * as T from 'three'
+import { km, terrain, base, road, height } from './trip'
+const loader = new T.TextureLoader()
+const pending: Promise<void>[] = []
+export function texturesReady() {
+  return Promise.all(pending)
+}
+export function texture(url: string, data = false) {
+  let loaded!: () => void, fail!: (e: Error) => void
+  pending.push(
+    new Promise<void>((resolve, reject) => {
+      loaded = resolve
+      fail = reject
+    }),
+  )
+  const tex = loader.load(
+    url,
+    () => loaded(),
+    undefined,
+    () =>
+      fail(
+        new Error('Could not load scenery. Check your connection and reload.'),
+      ),
+  )
+  if (!data) tex.colorSpace = T.SRGBColorSpace
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.anisotropy = 4
+  return tex
+}
+export function surfaces() {
+  const env = texture('./reflection.webp')
+  env.mapping = T.EquirectangularReflectionMapping
+  const bitumen = texture('./tarmac.webp'),
+    bump = texture('./tarmac-n.webp', true),
+    rough = texture('./tarmac-r.webp', true)
+  const asphalt = new T.MeshStandardMaterial({
+    map: bitumen,
+    normalMap: bump,
+    normalScale: new T.Vector2(0.29, 0.29),
+    roughnessMap: rough,
+    roughness: 0.58,
+    envMap: env,
+    envMapIntensity: 0.56,
+    vertexColors: true,
+  })
+  // Vary wetness on a larger scale than the grain of the asphalt.
+  asphalt.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      `
+ #include <roughnessmap_fragment>
+ float damp = texture2D(roughnessMap, vRoughnessMapUv * .19).g;
+ roughnessFactor *= mix(.68,1.42,smoothstep(.63,.85,damp));
+ `,
+    )
+  }
+  const soil = texture('./earth.webp')
+  const earth = new T.MeshStandardMaterial({ map: soil, vertexColors: true })
+  const grass = new T.MeshStandardMaterial({
+    map: texture('./meadow.webp'),
+    color: 0x94bc5c,
+    vertexColors: true,
+  })
+  const stripe = new T.MeshStandardMaterial({
+    map: rough,
+    vertexColors: true,
+    roughness: 0.65,
+  })
+  const stone = new T.MeshStandardMaterial({
+    map: texture('./stone.webp'),
+    color: 0xb09b83,
+  })
+  const trees = texture('./trees.webp'),
+    plants = texture('./plants.webp')
+  trees.anisotropy = plants.anisotropy = 1
+  const leaf = (map: T.Texture) =>
+    new T.MeshBasicMaterial({
+      map,
+      alphaTest: 0.39,
+      side: T.DoubleSide,
+      vertexColors: true,
+      forceSinglePass: true,
+    })
+  const verge = new T.MeshStandardMaterial({
+    map: texture('./verge.webp'),
+    vertexColors: true,
+  })
+  const planks = texture('./planks.webp'),
+    iron = texture('./iron.webp')
+  planks.repeat.set(2, 1.2)
+  return {
+    env,
+    planks,
+    verge,
+    iron,
+    asphalt,
+    grass,
+    earth,
+    stripe,
+    stone,
+    canopy: leaf(trees),
+    understory: leaf(plants),
+  }
+}
+type Surfaces = ReturnType<typeof surfaces>
+// Atlas UVs follow the silhouette of the palm so adjacent crowns do not bleed through.
+const treeUV = [
+  [
+    [0.01, 0.35],
+    [0.01, 0.35],
+    [0.01, 0.35],
+    [0.01, 0.354],
+    [0.01, 0.354],
+  ],
+  [
+    [0.379, 0.625],
+    [0.38, 0.626],
+    [0.382, 0.66],
+    [0.354, 0.686],
+    [0.35, 0.686],
+  ],
+  [
+    [0.64, 0.999],
+    [0.64, 0.999],
+    [0.66, 0.999],
+    [0.69, 0.999],
+    [0.69, 0.999],
+  ],
+]
+function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
+  const pos: number[] = [],
+    uv: number[] = [],
+    rgb: number[] = [],
+    indices: number[] = []
+  function add(
+    type: number,
+    x: number,
+    y: number,
+    d: number,
+    w: number,
+    h: number,
+    angle: number,
+    tint: number,
+  ) {
+    const rows = trees ? 4 : 1,
+      index = pos.length / 3
+    for (let k = 0; k <= rows; k++) {
+      const f = k / rows
+      const shade = tint * (trees ? 0.22 + 0.67 * f : 0.07 + 0.66 * f)
+      for (let b = 0; b <= 1; b++) {
+        const l = w * (b - 0.5)
+        pos.push(x + l * Math.cos(angle), y + f * h, -d - l * Math.sin(angle))
+        if (trees) uv.push(treeUV[type][k][b], 0.005 + 0.993 * f)
+        else
+          uv.push(
+            (type % 2) * 0.5 + 0.006 + b * 0.488,
+            (type < 2 ? 0.515 : 0.012) + f * 0.48,
+          )
+        rgb.push(shade, shade * 0.994, shade * 0.93)
+      }
+      if (k > 0) {
+        const i = index + k * 2
+        indices.push(i - 2, i - 1, i, i, i - 1, i + 1)
+      }
+    }
+  }
+  function mesh() {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    geo.setIndex(indices)
+    const obj = new T.Mesh(geo, mat)
+    obj.castShadow = trees
+    return obj
+  }
+  return { add, mesh }
+}
+export function grove(
+  scene: T.Scene,
+  j: number,
+  m: Surfaces,
+  rand: () => number,
+) {
+  const trees = foliage(m.canopy, true),
+    plants = foliage(m.understory, false)
+  function tree(x: number, d: number, h: number, type: number) {
+    const y = terrain(x, d) - 0.52
+    const a = (rand() - 0.5) * 0.64 - Math.sign(x - road(d)) * 0.49
+    const w = h * (type === 1 ? 0.68 : 0.72 + rand() * 0.25)
+    const tint = 0.45 + rand() * 0.51
+    trees.add(type, x, y, d, w, h, a, tint)
+  }
+  for (let i = 0; i < 360; i++) {
+    const d = j + rand() * 100,
+      x = road(d) + (rand() - 0.5) * 205
+    const dist = Math.min(Math.abs(x - road(d)), Math.abs(x - base(d)))
+    if (
+      dist < 16 ||
+      (x < road(d) &&
+        [0, 1470].some((k) => Math.abs(k - d) < 48) &&
+        dist < 56) ||
+      (d > 235 && d < 510 && dist < 42)
+    )
+      continue
+    tree(x, d, 8 + rand() * 18, i % 9 === 0 ? 1 : i % 2 ? 2 : 0)
+  }
+  for (let d = j; d < j + 100; d += 0.5) {
+    const hub = km.some((k) => Math.abs(d - k) < 15)
+    const tea = d > 235 && d < 510
+    const y = height(d)
+    for (const s of [-1, 1]) {
+      const x = road(d)
+      if (hub) {
+        if (Number.isInteger(d) && s === 1) {
+          tree(x + 17 + rand() * 9, d, 10 + rand() * 11, d % 4 === 0 ? 1 : 2)
+          plants.add(3, x + 14, y - 0.31, d, 5.6, 4.7, -0.7, 0.8)
+        }
+        continue
+      }
+      if (s < 0 && Math.abs(x - base(d)) > 1 && Math.abs(x - base(d)) < 21)
+        continue
+      if (d % 7 === 0 && (!tea || d % 24 === 0)) {
+        const xx = x + s * (9 + rand() * 5)
+        tree(xx, d, 9 + rand() * 10, rand() < 0.205 ? 1 : rand() > 0.5 ? 0 : 2)
+      }
+      for (let n = 0; n < 3; n++) {
+        const xx = x + s * (5.16 + rand() * 3.9),
+          size = 0.35 + rand() * 0.83
+        plants.add(
+          n < 2 ? 0 : 1,
+          xx,
+          y - 0.23,
+          d + rand(),
+          size * 1.61,
+          size,
+          0.8 * (rand() - 0.5),
+          0.52 + rand() * 0.59,
+        )
+      }
+      if (Number.isInteger(d)) {
+        const r = 1 + rand() * 2.1
+        plants.add(
+          d % 5 === 0 ? 3 : d % 3 === 0 ? 2 : 1,
+          x + s * (8.2 + rand() * 4),
+          y - 0.36,
+          d,
+          r * 1.53,
+          r,
+          rand() - 0.5,
+          0.72,
+        )
+        if (tea)
+          for (let k = 0; k < 10; k++) {
+            const xx = x + s * (12 + 3.2 * k)
+            plants.add(
+              2,
+              xx,
+              terrain(xx, d) - 0.36,
+              d,
+              3.42,
+              1.98,
+              -s * 0.8,
+              0.65 + rand() * 0.31,
+            )
+          }
+      }
+    }
+  }
+  scene.add(trees.mesh(), plants.mesh())
+}
+
+// Screen-space optical falloff. Project the sun with the same angles as the sky dome.
+export function atmosphere(scene: T.Scene, camera: T.Camera) {
+  const source = new T.Vector3()
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      sunUv: { value: new T.Vector2() },
+      light: { value: 0 },
+      aspect: { value: 1 },
+    },
+    vertexShader: `varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader: `varying vec2 st;uniform vec2 sunUv;uniform float light,aspect;
+ void main(){
+ vec2 p=(st-sunUv)*vec2(aspect,1.);
+ float d=length(p);
+ float glare=light*(.28*exp(-5.*d)+.32*exp(-19.*d));
+ float edge=.27*smoothstep(.32,.79,length(st-.5));
+ gl_FragColor=vec4(mix(vec3(.005,.012,.019),vec3(1.,.69,.29),glare/max(.001,glare+edge)),glare+edge);
+ #include <colorspace_fragment>
+ }`,
+  })
+  const plane = new T.Mesh(new T.PlaneGeometry(2, 2), mat)
+  plane.frustumCulled = false
+  plane.renderOrder = 100
+  scene.add(plane)
+  return (wet: boolean, night: boolean) => {
+    camera.updateMatrixWorld()
+    source.set(0.066, 0.142, -1).transformDirection(camera.matrixWorldInverse)
+    mat.uniforms.light.value = source.z < -0.2 && !wet && !night ? 1 : 0
+    source.applyMatrix4(camera.projectionMatrix)
+    mat.uniforms.sunUv.value.set(source.x * 0.5 + 0.5, source.y * 0.5 + 0.5)
+    mat.uniforms.aspect.value = innerWidth / innerHeight
+  }
+}

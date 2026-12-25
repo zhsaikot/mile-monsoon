@@ -332,7 +332,7 @@ async function start(t: Trip) {
   dialog('Loading valley…', home)
   try {
     const game = await import('./game')
-    game.launch(t)
+    await game.launch(t)
   } catch (e) {
     console.error(e)
     dialog('Unable to start', home, String(e))

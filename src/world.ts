@@ -1,3 +1,8 @@
+import { buildRover } from './rover'
+import { surfaces, texture, grove, texturesReady, atmosphere } from './valley'
+let optics: ReturnType<typeof atmosphere>
+let dawn: T.Texture
+let maps: ReturnType<typeof surfaces>
 import { lite, overhead } from './lite'
 export let lightweight = false
 import * as T from 'three'
@@ -126,113 +131,19 @@ function sign(
 }
 function vehicle() {
   scene.add(car)
-  car.add(body)
-  box(body, dark, 0, 0.55, 0, 1.91, 0.28, 4.4)
-  box(body, orange, 0, 0.99, 0, 2, 0.8, 4.26)
-  box(body, 0x243b40, 0, 1.76, 0.46, 1.91, 0.82, 3.24)
-  box(body, cream, 0, 2.19, 0.46, 2.02, 0.13, 3.39)
-  box(body, orange, 0, 1.41, -1.62, 1.94, 0.09, 1.08)
-  box(body, dark, 0, 2.32, 0.44, 1.85, 0.08, 2.97)
-  for (const s of [-1, 1]) {
-    for (const z of [-1.13, -0.04, 1.08, 2.05])
-      box(body, orange, 0.95 * s, 1.76, z, 0.1, 0.81, 0.1)
-    for (const z of [-0.2, 0.86])
-      box(body, dark, 1.01 * s, 1.28, z, 0.04, 0.065, 0.24)
-    box(body, dark, s * 1.12, 1.68, -0.97, 0.28, 0.21, 0.15)
-    box(body, dark, s * 0.9, 2.49, 0.46, 0.055, 0.055, 3)
-    for (let i = 0; i < 6; i++)
-      box(body, dark, s * 0.9, 2.41, -1 + i * 0.58, 0.045, 0.2, 0.045)
-    for (const z of [-2.18, 2.18]) box(body, dark, 0, 0.55, z, 2.14, 0.21, 0.18)
-    for (const z of [-1.39, 1.39]) {
-      const g = new T.Group()
-      car.add(g)
-      g.position.set(s * 0.99, 0.455, z)
-      wheels.push(g)
-      for (const [radius, c, dx] of [
-        [0.465, 0x191c1b, 0],
-        [0.29, 0x625c4c, 0.03],
-        [0.21, dark, 0.05],
-        [0.1, 0xb5af97, 0.06],
-      ])
-        shape(g, pole, c, s * dx, 0, 0, radius, 0.39, radius).rotation.z =
-          Math.PI / 2
-      for (let i = 0; i < 20; i++) {
-        const a = (i * Math.PI) / 10
-        box(
-          g,
-          0x292b28,
-          0,
-          0.46 * Math.sin(a),
-          0.46 * Math.cos(a),
-          0.41,
-          0.095,
-          0.044,
-        ).rotation.x = -a
-      }
-      box(body, dark, s * 1.01, 0.99, z, 0.23, 0.12, 1.15)
-      box(body, dark, s * 0.93, 0.27, z + 0.47, 0.36, 0.47, 0.055)
-    }
-    box(body, dark, s * 0.849, 0.99, 2.15, 0.24, 0.61, 0.12)
-    const m = box(body, 0xcf2513, s * 0.85, 1, 2.22, 0.19, 0.31, 0.04)
-    m.material = m.material.clone()
-    brakes.push(m)
-    box(body, 0xffac35, s * 0.85, 1.22, 2.22, 0.19, 0.1, 0.04)
-    box(body, cream, s * 0.72, 1.12, -2.15, 0.34, 0.21, 0.07)
-    const light = new T.SpotLight(0xffe7a8, 0, 55, 0.46, 0.62, 1.5)
-    light.position.set(s * 0.75, 1.2, -2.25)
-    light.target.position.set(s * 2, 0, -17)
-    body.add(light, light.target)
-    lamps.push(light)
-    wipers.push(box(body, dark, s * 0.42, 1.57, -1.18, 0.7, 0.026, 0.02))
-    box(body, 0x777143, s * 0.41, 2.57, 0.78, 0.77, 0.46, 1.49)
-    for (const z of [0.3, 1.26])
-      box(body, 0x302c22, s * 0.41, 2.57, z, 0.795, 0.482, 0.055)
-  }
-  box(body, 0x9c5025, 0, 2.52, -0.59, 1.37, 0.35, 0.54)
-  for (let i = 0; i < 3; i++)
-    box(body, dark, 0, 2.32 + i * 0.093, 1.92, 1.83, 0.04, 0.05)
-  for (const [r, c, z] of [
-    [0.51, 0x171b1c, 2.34],
-    [0.305, 0x918776, 2.37],
-    [0.236, dark, 2.4],
-    [0.105, 0xb29b74, 2.42],
-  ])
-    shape(body, pole, c, -0.16, 1.23, z, r, 0.35, r).rotation.x = Math.PI / 2
-  for (let i = 0; i < 26; i++) {
-    const a = (i * Math.PI) / 13
-    box(
-      body,
-      0x252825,
-      -0.16 + 0.5 * Math.cos(a),
-      1.23 + 0.5 * Math.sin(a),
-      2.34,
-      0.055,
-      0.095,
-      0.37,
-    ).rotation.z = a
-  }
-  for (const x of [0.51, 0.79]) box(body, dark, x, 1.71, 2.27, 0.04, 1.42, 0.05)
-  for (let i = 0; i < 6; i++)
-    box(body, dark, 0.65, 1.1 + i * 0.245, 2.27, 0.29, 0.04, 0.05)
-  sign(body, 'MM  •  042', 0.48, 0.8, 2.24, 0.55, 0.16, '#c47a18')
-  sign(body, 'T A M A R', -0.12, 2.012, 2.09, 0.83, 0.14, '#1b2928')
-  for (const s of [-1, 1]) {
-    box(body, 0x323832, s * 0.88, 2.35, 0.5, 0.045, 0.04, 2.8)
-    box(body, 0x303635, s * 0.55, 2.8, 0.78, 0.05, 0.04, 1.52)
-    box(body, 0xf47c21, s * 0.976, 1.39, 0.45, 0.08, 0.06, 3.3)
-  }
-  const shadow = new T.Mesh(
-    new T.CircleGeometry(1, 24),
-    new T.MeshBasicMaterial({
-      color: 0x15100e,
-      transparent: true,
-      opacity: 0.44,
-    }),
+  buildRover(
+    car,
+    body,
+    wheels,
+    brakes,
+    lamps,
+    wipers,
+    maps.env,
+    dawn,
+    maps.canopy.map!,
   )
-  shadow.rotation.x = -Math.PI / 2
-  shadow.scale.set(1.42, 2.66, 1)
-  shadow.position.y = 0.11
-  body.add(shadow)
+  sign(body, 'MM   042', 0.47, 0.827, 2.344, 0.59, 0.158, '#c98017')
+  sign(body, 'T A M A R', -0.087, 2.021, 2.32, 0.67, 0.113, '#142124')
 }
 function strip(
   from: number,
@@ -244,15 +155,37 @@ function strip(
   color: number,
   ground = false,
 ) {
-  const pos: number[] = [],
+  const uvs: number[] = [],
+    pos: number[] = [],
     idx: number[] = [],
     colors: number[] = []
-  const n = ground ? 70 : 1
+  const roadbed = color === 0x505455
+  const paint = color === 0xeaddb9
+  const n = ground ? 70 : roadbed ? 20 : 1
   for (let d = from; d <= to; d += 2) {
     for (let i = 0; i <= n; i++) {
       const x = path(d) + left + ((right - left) * i) / n
       pos.push(x, (ground ? terrain(x, d) : height(d)) + y, -d)
-      const c = new T.Color(color).multiplyScalar(0.87 + rand() * 0.21)
+      const lateral = left + ((right - left) * i) / n
+      const scale = ground ? 6 : roadbed || paint ? 4.6 : 3.4
+      uvs.push(lateral / scale, d / scale)
+      const track = Math.pow(Math.sin(lateral * 1.37), 6)
+      const c = new T.Color(
+        ground || roadbed
+          ? 0xffffff
+          : paint
+            ? 0xfff4cf
+            : color === 0x72452d
+              ? 0x8b6957
+              : 0xd0bfa6,
+      )
+      c.multiplyScalar(
+        roadbed
+          ? 0.89 - 0.18 * track + 0.045 * Math.sin(d * 0.68) + 0.056 * rand()
+          : ground
+            ? 0.7 + rand() * 0.48
+            : 0.91 + rand() * 0.09,
+      )
       colors.push(c.r, c.g, c.b)
       if (d === from || !i) continue
       const a = pos.length / 3 - 1
@@ -262,11 +195,20 @@ function strip(
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   g.setIndex(idx)
   g.computeVertexNormals()
   const m = new T.Mesh(
     g,
-    new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide }),
+    ground
+      ? maps.grass
+      : roadbed
+        ? maps.asphalt
+        : paint
+          ? maps.stripe
+          : path === base
+            ? maps.earth
+            : maps.verge,
   )
   scene.add(m)
   m.receiveShadow = true
@@ -300,7 +242,10 @@ function landscape() {
       96,
     )
     river.material = river.material.clone()
-    river.material.roughness = 0.18
+    river.material.roughness = 0.19
+    river.material.envMap = maps.env
+    river.material.envMapIntensity = 1.45
+    river.material.metalness = 0.54
     for (let i = 0; i < 105; i++)
       box(
         scene,
@@ -330,7 +275,11 @@ function landscape() {
       tilt = 0,
     ) {
       if (!batches.has(g)) {
-        const mesh = new T.InstancedMesh(g, new T.MeshStandardMaterial(), 3200)
+        const mesh = new T.InstancedMesh(
+          g,
+          g === round ? maps.stone : new T.MeshStandardMaterial(),
+          350,
+        )
         mesh.count = 0
         mesh.castShadow = mesh.receiveShadow = true
         scene.add(mesh)
@@ -344,6 +293,35 @@ function landscape() {
       m.setMatrixAt(m.count, dummy.matrix)
       m.setColorAt(m.count++, new T.Color(col))
     }
+    grove(scene, j, maps, rand)
+    // Weathered roadside fencing and delineators frame the tea estate and the river.
+    for (let d = j; d < j + 100; d += 4) {
+      if (!(
+        (d > 16 && d < 87) ||
+        (d > 245 && d < 366) ||
+        (d > 1380 && d < 1450)
+      ))
+        continue
+      const x = road(d) - 5.74,
+        y = height(d)
+      add(cube, 0x5f4939, x, y + 0.49, d, 0.122, 1.13, 0.13)
+      const dx = road(d + 4) - road(d),
+        dy = height(d + 4) - y
+      for (const offset of [0.45, 0.89]) {
+        add(
+          cube,
+          0x89684b,
+          x + dx * 0.5,
+          y + dy * 0.5 + offset,
+          d + 2,
+          0.082,
+          0.139,
+          Math.hypot(dx, 4) + 0.1,
+          -Math.atan2(dx, 4),
+        )
+      }
+    }
+
     for (let d = j; d < j + 100; d += 2) {
       const x = road(d),
         y = height(d),
@@ -373,111 +351,27 @@ function landscape() {
           if (rand() < 0.22)
             add(round, 0x9f9580, base(d) + s * 3, y, d, 0.38, 0.29, 0.52)
         }
-        for (let i = 0; i < 5; i++) {
-          const xx = x + s * (5.6 + rand() * 7)
-          if (
-            Math.abs(xx - base(d)) < 5 ||
-            km.some((k) => Math.abs(k - d) < 18)
-          )
-            continue
+        if (rand() < 0.61 && km.every((k) => Math.abs(k - d) > 15)) {
+          const xx = x + s * (6.2 + rand() * 4)
           add(
-            cone,
-            rand() < 0.4 ? 0xc2b551 : 0x73882a,
+            round,
+            0xffffff,
             xx,
-            y,
-            d + rand(),
-            0.16,
-            0.44 + rand() * 0.72,
-            0.16,
-            0,
-            rand() - 0.5,
+            y - 0.21,
+            d,
+            0.6 + rand(),
+            0.32 + rand() * 0.66,
+            0.69 + rand(),
+            rand() * 3,
           )
         }
-        if (d > 230 && d < 510)
-          for (let k = 0; k < 10; k++) {
-            const xx = x + s * (12 + k * 3.1)
-            add(
-              round,
-              k % 2 ? 0x71952c : 0x83a834,
-              xx,
-              terrain(xx, d) + 0.1,
-              d,
-              1.46,
-              0.88,
-              1.54,
-            )
-          }
       }
-    }
-    for (let d = j; d < j + 100; d += 1.7) {
-      if (km.some((k) => Math.abs(k - d) < 20)) continue
-      for (const s of [-1, 1]) {
-        const x = road(d) + s * (7.6 + rand() * 5)
-        if (Math.abs(x - base(d)) < 6) continue
-        const r = rand() * 1.5 + 0.5
-        add(
-          round,
-          rand() < 0.5 ? 0x46722c : 0x688e33,
-          x,
-          height(d) + 0.1,
-          d,
-          r,
-          r * 0.8,
-          r,
-          rand() * 3,
-        )
-        if (rand() < 0.35)
-          add(round, 0x867658, x - s * 1.7, height(d), d, 0.8, 0.46, 0.61)
-      }
-    }
-    for (let i = 0; i < 180; i++) {
-      const d = j + rand() * 100,
-        x = road(d) + (rand() - 0.5) * 220,
-        dist = Math.min(Math.abs(x - road(d)), Math.abs(x - base(d)))
-      if (
-        dist < 15 ||
-        (d > 230 && d < 510 && dist < 47) ||
-        (x < road(d) && [0, 1470].some((k) => Math.abs(k - d) < 50))
-      )
-        continue
-      const y = terrain(x, d) - 1,
-        h = 5 + rand() * 13
-      add(pole, 0x58402b, x, y + h * 0.46, d, 0.27, h, 0.27)
-      if (i % 5 === 0) {
-        for (let k = 0; k < 9; k++) {
-          const a = k * 0.7
-          add(
-            round,
-            k % 2 ? 0x486c25 : 0x67922f,
-            x + 2 * Math.cos(a),
-            y + h,
-            d - 2 * Math.sin(a),
-            3.1,
-            0.32,
-            0.78,
-            -a,
-            rand() * 0.9 - 0.55,
-          )
-        }
-      } else
-        for (let k = 0; k < 4; k++)
-          add(
-            round,
-            [0x204b30, 0x325d2a, 0x4b782e, 0x648932][k],
-            x + rand() * 4 - 2,
-            y + h * 0.67 + k * h * 0.12,
-            d + rand() * 4 - 2,
-            2 + h * 0.18,
-            h * 0.24,
-            2 + h * 0.18,
-            rand() * 4,
-          )
     }
     chunks.push({ start: j, end: j + 100, parts: scene.children.slice(start) })
   }
   for (let i = 0; i < 60; i++) {
     const x = (i % 2 ? 1 : -1) * (125 + rand() * 75)
-    shape(scene, round, 0x396e62, x, -50, -i * 33, 98, 100 + rand() * 110, 135)
+    shape(scene, round, 0x396e62, x, -58, -i * 33, 82, 80 + rand() * 45, 112)
   }
 }
 function hubs() {
@@ -511,14 +405,24 @@ function hubs() {
       const c = [0xdf995a, 0xa54c2c, 0x61978b, 0, 0xa45232, 0xe9b762, 0x689998][
         i
       ]
-      box(g, c, s * 5, 1.63, 0, 4, 3.7, 7)
+      const cabin = box(g, c, s * 5, 1.63, 0, 4, 3.7, 7)
+      cabin.material = new T.MeshStandardMaterial({
+        map: maps.planks,
+        color: 0xffd6a7,
+      })
+      for (const n of [-1, 1]) {
+        box(g, wood, s * 5, 1.8, n * 3.52, 3.98, 0.19, 0.09)
+        box(g, wood, s * 5, 0.35, n * 3.52, 3.98, 0.19, 0.09)
+        for (const off of [-1, 1])
+          box(g, wood, s * 5 + off * 1.9, 1.65, n * 3.52, 0.14, 3.42, 0.13)
+      }
       obstacles.push([x + s * 5, d, 2, 3.5])
       for (const side of [-1, 1]) {
         box(g, 0x314d4a, s * 2.97, 1.74, side * 2, 0.12, 1.5, 1.56)
         for (const z of [-0.7, 0, 0.7])
           box(g, cream, s * 2.89, 1.74, 2 * side + z, 0.1, 1.6, 0.07)
         box(g, wood, s * 1.6, 1.6, side * 3, 0.16, 3.7, 0.16)
-        box(
+        const roof = box(
           g,
           i % 2 ? 0xa34527 : 0x345351,
           s * 4,
@@ -527,7 +431,11 @@ function hubs() {
           6.5,
           0.18,
           4.65,
-        ).rotation.x = side * 0.34
+        )
+        roof.material = roof.material.clone()
+        roof.material.map = maps.iron
+        roof.material.metalness = 0.3
+        roof.rotation.x = side * 0.34
       }
       box(g, wood, s * 2.91, 1.14, 0, 0.2, 2.45, 1.35)
       box(g, wood, s * 1.24, 0.49, 0, 0.8, 0.92, 4)
@@ -578,7 +486,7 @@ function hubs() {
         box(g, dark, a * 0.092, 1.6, 0.211, 0.043, 0.04, 0.035)
       obstacles.push([x, d, 0.34, 0.32])
     }
-    sign(g, label.split(' · ')[0], 0, 3.87, 0, 3, 0.73, '#133b32')
+    sign(g, label.split(' · ')[0], 0, 2.11, 0.6, 1.15, 0.29, '#133b32')
   }
   for (const [i, d] of km.entries()) {
     const x = road(d - 21) + 5.8
@@ -602,7 +510,7 @@ const v = new T.Vector3(),
   target = new T.Vector3(),
   look = new T.Vector3()
 export function setup() {
-  if (renderer || lightweight) return
+  if (renderer || lightweight) return texturesReady()
   const element = document.createElement('canvas')
   const context = location.search.includes('lite')
     ? null
@@ -638,10 +546,16 @@ export function setup() {
     preserveDrawingBuffer: true,
   })
   document.querySelector('#world')!.append(renderer.domElement)
+  maps = surfaces()
+  optics = atmosphere(scene, camera)
+  dawn = texture('./dawn.webp')
+  renderer.shadowMap.type = T.PCFShadowMap
   scene.add(sun, sun.target, skyLight)
   scene.fog = fog
   sun.castShadow = true
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.setScalar(opt.quality === 'High' ? 2048 : 1536)
+  sun.shadow.bias = -0.00024
+  sun.shadow.radius = 2
   sun.shadow.normalBias = 0.04
   Object.assign(sun.shadow.camera, {
     left: -32,
@@ -657,14 +571,18 @@ export function setup() {
       side: T.BackSide,
       uniforms: {
         horizon: { value: fog.color },
-        upper: { value: new T.Color(0x529ec4) },
+        upper: { value: new T.Color(0xffffff) },
+        skyMap: { value: dawn },
       },
       vertexShader:
         'varying vec3 p; void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 p;uniform vec3 horizon,upper;void main(){
- vec3 n=normalize(p);float r=distance(n,normalize(vec3(.37,.23,-1.)));
- vec3 c=mix(horizon,upper,smoothstep(0.,.58,n.y));
- c+=vec3(1.,.72,.34)*(max(0.,1.-r*2.)*.4+1.-smoothstep(.048,.05,r));
+      fragmentShader: `varying vec3 p;uniform sampler2D skyMap;uniform vec3 horizon,upper;void main(){
+
+ vec3 n=normalize(p);
+ float u=atan(n.x,-n.z)/3.14159265+.567;
+ vec2 st=vec2(1.-abs(mod(u,2.)-1.),clamp(.119+asin(n.y)*.83,.008,.99));
+ vec3 c=texture2D(skyMap,st).rgb*upper;
+ c=mix(horizon,c,smoothstep(-.06,.112,n.y));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
  }`,
@@ -688,6 +606,7 @@ export function setup() {
   landscape()
   hubs()
   vehicle()
+  return texturesReady()
 }
 let lastWeather = '',
   frame = 0,
@@ -709,13 +628,21 @@ export function render(
   const range =
     opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
   for (const { start, end, parts } of chunks)
-    for (const m of parts)
-      m.visible = start < focus + range && end > focus - range
+    for (const m of parts) {
+      const limit =
+        m instanceof T.Mesh && m.material === maps.understory
+          ? opt.quality === 'Low'
+            ? 55
+            : 120
+          : range
+      m.visible = start < focus + limit && end > focus - limit
+    }
   const q = opt.quality,
     key = [innerWidth, innerHeight, q].join()
   if (previous !== key) {
     previous = key
     camera.aspect = innerWidth / innerHeight
+    camera.fov = camera.aspect < 1 ? 62 : 54
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(
       adaptive *
@@ -731,19 +658,28 @@ export function render(
   if (lastWeather !== mood) {
     lastWeather = mood
     fog.color.set(
-      wet ? 0x9cb4b4 : night ? 0x384663 : dusk ? 0xffbd7c : 0xcce3dc,
+      wet ? 0x819699 : night ? 0x384663 : dusk ? 0xffbd7c : 0xffdfb1,
     )
+    maps.canopy.color.set(
+      night ? 0x3c4d6a : wet ? 0xb3c3c1 : dusk ? 0xffbd8a : 0xffffff,
+    )
+    maps.understory.color.copy(maps.canopy.color)
     fog.density = wet ? 0.017 : q === 'Low' ? 0.013 : 0.007
     ;(sky.material as T.ShaderMaterial).uniforms.upper.value.set(
-      wet ? 0x465861 : night ? 0x101731 : dusk ? 0x736796 : 0x428db9,
+      wet ? 0x6588a0 : night ? 0x15233b : dusk ? 0xff946c : 0xfff9f2,
     )
-    sun.intensity = wet ? 0.52 : night ? 0.17 : 2.18
-    skyLight.intensity = night ? 0.52 : 1.53
+    maps.asphalt.roughness = wet ? 0.37 : 0.76
+    maps.asphalt.envMapIntensity = wet ? 0.91 : 0.37
+    sun.color.set(dusk ? 0xffa166 : 0xffd19a)
+    sun.intensity = wet ? 0.49 : night ? 0.12 : 3.36
+    skyLight.color.set(0xc9defe)
+    skyLight.groundColor.set(0x796853)
+    skyLight.intensity = night ? 0.46 : 1.43
   }
   rain.visible = wet
   kit.visible = t.tent
   sun.target.position.set(t.x, height(t.d), -t.d)
-  sun.position.copy(sun.target.position).add(v.set(38, 47, -26))
+  sun.position.copy(sun.target.position).add(v.set(15, 23, -51))
   const a = t.a,
     s = Math.sin(a),
     c = Math.cos(a),
@@ -764,35 +700,44 @@ export function render(
   body.rotation.z = -s * slope + t.steer * t.v * 0.002
   wheels.forEach((g, i) => {
     const d = t.d - s * g.position.x - c * g.position.z
-    g.position.y = height(d) + 0.54 - y + bump * (i % 2 ? 1 : -1)
+    g.position.y = height(d) + 0.517 - y + bump * (i % 2 ? 1 : -1)
     g.rotation.order = 'YXZ'
     g.rotation.y = i % 2 ? 0 : -t.steer * 0.42
     g.rotation.x = -t.distance / 0.46
   })
   brakes.forEach((m) =>
     (m.material as T.MeshStandardMaterial).emissive.set(
-      braking ? 0xff2200 : 0x500000,
+      braking ? 0xff2800 : 0x9e0800,
     ),
   )
   lamps.forEach((l) => (l.intensity = t.lights || night ? 180 : 0))
   wipers.forEach(
-    (w) => (w.rotation.z = wet ? 0.85 + 0.8 * Math.sin(frame * 0.13) : 0),
+    (w) => (w.visible = cam !== 1, w.rotation.z = wet ? 0.85 + 0.8 * Math.sin(frame * 0.13) : 0),
   )
   const drive = t.mode === 'drive',
-    angle = (drive ? t.a : t.pa) + yaw,
+    angle =
+      (drive ? t.a : t.pa) +
+      yaw +
+      (drive && cam === 0 && !opt.motion
+        ? 0.285 * Math.max(0, 1 - t.distance / 26) ** 2
+        : 0),
     dx = Math.sin(angle),
     dz = -Math.cos(angle)
-  body.visible = !drive || cam === 0
+  body.visible = !drive || cam === 0 || (cam === 1 && Math.abs(yaw) < 0.65)
   wheels.forEach((w) => (w.visible = body.visible))
   if (drive && cam === 0) {
-    let r = 7.6
+    let r = 8.3 + Math.max(0, 1 - camera.aspect) * 5
     while (r > 2 && !clear(t.x - dx * r, t.d + dz * r, 0.25)) r -= 0.35
-    target.set(t.x - dx * r, y + 3.9 - pitch * 3, -t.d - dz * r)
-    look.set(t.x + dx * 5, y + 1.14 + pitch * 3, -t.d + dz * 5)
+    target.set(t.x - dx * r, y + 3.37 - pitch * 3, -t.d - dz * r)
+    look.set(t.x + dx * 5, y + 1.53 + pitch * 3, -t.d + dz * 5)
   } else {
-    const off = cam === 1 ? 1.3 : 0.36
+    const off = cam === 1 ? 1.31 : 0.36
     if (drive)
-      target.set(t.x + s * off, y + (cam === 1 ? 1.59 : 1.89), -t.d - c * off)
+      target.set(
+        t.x + s * off,
+        y + (cam === 1 ? 1.798 + slope * c * off : 1.89),
+        -t.d - c * off,
+      )
     else
       target.set(t.px, height(t.pd) + (t.mode === 'sit' ? 1.14 : 1.69), -t.pd)
     look.copy(target).add(v.set(dx, pitch - 0.06 + (drive ? slope * c : 0), dz))
@@ -804,6 +749,7 @@ export function render(
   sky.position.copy(camera.position)
   rain.position.copy(camera.position)
   rain.position.y -= (frame++ * 0.36) % 12
+  optics(wet, night)
   renderer.render(scene, camera)
 }
 export const canvas = () => (lightweight ? lite : renderer.domElement)

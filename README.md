@@ -24,15 +24,21 @@ Use Node 24 and npm. Run `npm ci` then `npm run dev`. Run `npm run build` to reg
 
 With the production preview on port 4173, `npm run browser` runs Playwright against the built game. Set CHROMIUM to the local Chromium executable if different from /usr/bin/chromium. The script disconnects networking after installation and uses prepared IndexedDB positions to exercise interactions. It does not drive the entire route through the UI. Headless SwiftShader timing is not a real device benchmark.
 
-This slice uses procedural low-poly meshes, fixed-step kinematic handling, height-based wheel placement, simplified collision boundaries and camera overlays. It lacks full rigid-body suspension, detailed cockpit and avatar animation, NPC schedules, Bangla translation, a second chapter and broader device validation. The painted title screen illustrates the setting. The live 3D view has a different level of detail.
+This slice uses a custom 3D expedition vehicle, texture-mapped roads, layered foliage cards, procedural buildings, fixed-step kinematic handling, height-based wheel placement, simplified collision boundaries and camera overlays. It lacks full rigid-body suspension, detailed cockpit and avatar animation, NPC schedules, Bangla translation, a second chapter and broader device validation. The painted title screen illustrates the setting. The live 3D view has a different level of detail.
+
+## Graphics
+
+The 3D view uses a beveled 4×4 body, treaded tires, metallic paint, tinted glass and warm sunrise lighting. The asphalt material combines normal and roughness maps with variable wetness. Foliage uses layered alpha-tested textures and distance culling to contain the drawing cost. Switch to Low under Settings to reduce resolution and disable shadow maps. Use [3D mode](https://zhsaikot.github.io/mile-monsoon/?3d) to request 3D even on a software renderer with WebGL 2. Software rendering may be slow. Use [Lite mode](https://zhsaikot.github.io/mile-monsoon/?lite) for the overhead view.
 
 ## Asset sources
 
+- [Poly Haven](https://polyhaven.com/license) CC0 textures converted to WebP. [Asphalt 02](https://polyhaven.com/a/asphalt_02) supplies road color, OpenGL normals and roughness. The other materials use [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Corrugated Iron](https://polyhaven.com/a/corrugated_iron), [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks), [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) and the tonemapped [Spruit Sunrise](https://polyhaven.com/a/spruit_sunrise) environment.
+- Dawn panorama and two transparent vegetation atlases generated with OpenAI ImageGen.
 - Title illustration generated for this game with OpenAI ImageGen. The vehicle and landscape geometry, signs and UI composition were made for this project.
 - Three optional nonmusical Sound clips generated for this game and converted to MP3. Files 0, 1 and 2 supply engine, woodland/river and rain respectively. No soundtrack.
 - Three.js (MIT), Lucide (ISC and MIT), Manrope, Barlow Condensed and IBM Plex Mono (SIL Open Font License). The distribution includes notices under licenses.
 
-The recorded headless Chromium run used a 640 × 380 touch viewport on Low, with SwiftShader. A 24-frame sample at camp gave a p95 of 183.3 ms. No uncaught page errors occurred in that run. Actual mobile and hardware-accelerated desktop frame budgets remain unverified.
+A pre-upgrade headless Chromium run used a 640 × 380 touch viewport on Low, with SwiftShader. A 24-frame sample at camp gave a p95 of 183.3 ms. No uncaught page errors occurred in that run. Actual mobile and hardware-accelerated desktop frame budgets remain unverified.
 
 ## Single-file edition
 

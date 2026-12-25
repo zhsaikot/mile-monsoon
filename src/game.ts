@@ -271,7 +271,7 @@ function update() {
     lightweight || !drive || !cam
       ? ''
       : cam === 1
-        ? '<div class="hood"></div>'
+        ? ''
         : '<div class="dashboard"><b>' + speed + '</b><b>' + gear + '</b></div>'
   if ($('cockpit').innerHTML !== content) $('cockpit').innerHTML = content
 }
@@ -743,8 +743,8 @@ function loop(now: number) {
     save()
   }
 }
-export function launch(state: Trip) {
-  setup()
+export async function launch(state: Trip) {
+  await setup()
   t = state
   cam = yaw = pitch = carry = 0
   running = true

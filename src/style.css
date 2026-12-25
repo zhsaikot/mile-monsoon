@@ -468,24 +468,6 @@ h1 span {
   padding: 1em;
   color: #ffba5c;
 }
-.hood {
-  position: absolute;
-  bottom: -6%;
-  height: 24%;
-  left: 10%;
-  right: 10%;
-  background: linear-gradient(
-    95deg,
-    #984118,
-    #f48a37 12%,
-    #cc5e1e 15%,
-    #df732c 85%,
-    #ff963e 90%,
-    #843916
-  );
-  transform: perspective(200px) rotateX(35deg);
-  border-radius: 16px;
-}
 #map {
   width: 100%;
   border-radius: 7px;
