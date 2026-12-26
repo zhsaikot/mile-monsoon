@@ -425,7 +425,7 @@ for (let i = 0; i < 200; i++) {
 
 import { bankSignal } from './src/v8.ts'
 {
-  const e = new Engine(true)
+  const e = new Engine(1)
   assert.equal(e.rpm, 700)
   let shifts = 0
   for (let i = 0; i < 300; i++) {
@@ -452,3 +452,31 @@ import { bankSignal } from './src/v8.ts'
   assert.ok(a.some((x, i) => Math.abs(x - b[i]) > 0.3))
   console.log('G 63 idle, throttle cuts, braking and stereo exhaust passed')
 }
+
+import { motors } from './src/powertrain.ts'
+import { garage } from './src/garage.ts'
+assert.equal(motors.length, garage.length)
+const responses = new Set<string>()
+for (const [id, tune] of motors.entries()) {
+  const e = new Engine(id)
+  assert.equal(e.rpm, tune.idle)
+  const rpm = []
+  for (let i = 0; i < 300; i++) {
+    const previous = e.gear
+    const state = e.update(i * 0.08, 1, false, false, true, 1 / 60)
+    assert.ok(state.rpm >= tune.idle && Number.isFinite(state.rpm))
+    if (e.gear !== previous) assert.ok(state.load < 0.6)
+    rpm.push(Math.round(state.rpm))
+  }
+  assert.ok(e.gear >= 2)
+  responses.add(rpm.join())
+  for (let i = 240; i >= -70; i--) {
+    const prev = e.rpm
+    e.update(Math.max(0, i * 0.1), 0, true, false, true, 1 / 60)
+    assert.ok(e.rpm <= prev)
+  }
+  assert.ok(Math.abs(e.rpm - tune.idle) < 1)
+  assert.equal(e.display(-1, false), 'R')
+}
+assert.equal(responses.size, garage.length)
+console.log('Distinct RPM curves, shifts and braking across the fleet passed')

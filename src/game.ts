@@ -1,4 +1,3 @@
-import { cabin } from './cabin'
 import {
   accept,
   jobs,
@@ -268,7 +267,7 @@ function portrait(id: number) {
 }
 function controls() {
   hud.innerHTML =
-    '<div class="nav"></div><div class="cluster" id="buttons"></div><div class="meters"></div><div id="cockpit"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
+    '<div class="nav"></div><div class="cluster" id="buttons"></div><div class="meters"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
   if (t.mode !== 'drive')
     hud.querySelector('.meters')!.before(portrait(has('blazer') ? 7 : 6))
   const add = (
@@ -474,15 +473,7 @@ function update() {
   } else if (msg)
     pr.textContent = opt.keys.interact.toUpperCase() + '  ·  ' + msg
   else pr.style.display = 'none'
-  $('cockpit').classList.toggle('wet', rainAt(t))
-  const inside = drive && cam === 2 && !lightweight
-  hud.classList.toggle('inside', inside)
-  hud.classList.toggle('seat3d', inSeat())
-  if (inside && !inSeat()) {
-    cabin($('cockpit'), t, opt.vehicle, gear, navigation())
-    return
-  }
-  if ($('cockpit').firstChild) $('cockpit').replaceChildren()
+  hud.classList.toggle('inside', inSeat())
 }
 function stop() {
   paused = true
@@ -1520,7 +1511,7 @@ function interact() {
   else toast('Walk closer to interact')
 }
 function inSeat() {
-  return !lightweight && t.mode === 'drive' && cam === 2 && opt.vehicle === 1
+  return !lightweight && t.mode === 'drive' && cam === 2
 }
 function camera() {
   cam = (cam + 1) % 3
@@ -1696,7 +1687,7 @@ function loop(now: number) {
           v: t.v,
           pedal: throttle,
           brake,
-          v8: opt.vehicle === 1,
+          vehicle: opt.vehicle,
           cabin: inSeat(),
           low: t.low,
           fuel: t.fuel > 0,

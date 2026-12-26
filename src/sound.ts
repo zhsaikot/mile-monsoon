@@ -2,6 +2,8 @@ import { Engine } from './powertrain'
 import { exhaustV8 } from './v8'
 let v8: ReturnType<typeof exhaustV8> | undefined,
   master: DynamicsCompressorNode | undefined
+import { engineVoice } from './voice'
+let voice: ReturnType<typeof engineVoice> | undefined
 const clips = [
   './0.mp3',
   './1.mp3',
@@ -114,7 +116,7 @@ export function gearLabel(v: number, low: boolean) {
   return motor.display(v, low)
 }
 export interface DriveInput {
-  v8?: boolean
+  vehicle?: number
   cabin?: boolean
   v: number
   pedal: number
@@ -132,9 +134,10 @@ export function updateSound(
   rough = false,
   river = 0,
 ) {
-  const sport = !!drive?.v8
-  if (sport !== motor.v8 || (!drive && (motor.rpm !== 840 || motor.gear !== 0)))
-    motor = new Engine(sport)
+  const id = drive?.vehicle ?? 0,
+    sport = id === 1
+  if (id !== motor.id || (!drive && (motor.rpm !== 840 || motor.gear !== 0)))
+    motor = new Engine(id)
   const { speed, load, rpm, blend, stopping } = motor.update(
     drive?.v ?? 0,
     drive?.pedal ?? 0,
@@ -145,11 +148,26 @@ export function updateSound(
   )
   const level = drive?.fuel ? engine / 45 : 0
   if (enabled && ctx && master) {
+    if (drive && !sport && voice?.id !== id) {
+      voice?.stop()
+      voice = engineVoice(ctx, master, id)
+    }
+    voice?.update(rpm, load, drive && !sport ? level : 0, !!drive?.cabin)
     if (sport && !v8) v8 = exhaustV8(ctx, master)
     v8?.(rpm, load, sport ? level : 0, !!drive?.cabin)
   }
   // Keep a quieter layer of recorded mechanics under the V8 exhaust.
-  const gain = level * (sport ? (drive?.cabin ? 0.21 : 0.31) : 1)
+  const gain =
+    level *
+    (sport
+      ? drive?.cabin
+        ? 0.21
+        : 0.31
+      : id === 7
+        ? 0
+        : id === 0
+          ? 0.54
+          : 0.16)
   // Rolling noise follows wheel speed even with the engine off. Increase
   // contact noise only under braking, never trigger a periodic skid sample.
   const roll = Math.min(1, speed / 14) ** 0.76 * (stopping ? 1.52 : 1)

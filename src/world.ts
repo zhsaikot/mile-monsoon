@@ -1,4 +1,4 @@
-import { makeCabin } from './g63'
+import { makeCabin } from './cabin'
 let interior: ReturnType<typeof makeCabin> | undefined,
   reflectionAt = -1
 import { life } from './life'
@@ -698,7 +698,7 @@ export function render(
     renderer.setSize(innerWidth, innerHeight)
     renderer.shadowMap.enabled = q !== 'Low'
   }
-  const seated = t.mode === 'drive' && cam === 2 && opt.vehicle === 1
+  const seated = t.mode === 'drive' && cam === 2
   const fov = seated
     ? camera.aspect < 1
       ? 90
@@ -867,15 +867,20 @@ export function render(
     aim.copy(camera.position).add(v.set(dx, pitch - 0.06 + slope * c, dz))
   }
   if (seated) {
-    const { eye, mirror } = (interior ??= makeCabin())
+    if (interior?.id !== opt.vehicle) {
+      interior?.dispose()
+      interior = makeCabin(opt.vehicle)
+      reflectionAt = -1
+    }
+    const { eye, mirror, seatX, seatY } = interior
     eye.fov = fov
     eye.aspect = camera.aspect
     eye.updateProjectionMatrix()
     eye.rotation.set(pitch - 0.19, -yaw, 0, 'YXZ')
     const turn = (1 - Math.cos(yaw)) * 0.5
-    eye.position.set(-0.29 * turn, 0, -0.065 * turn)
+    eye.position.set(-Math.min(0.29, seatX) * turn, 0, -0.065 * turn)
     camera.position
-      .set(0.41, 1.61 + body.position.y, -0.14)
+      .set(seatX, seatY + body.position.y, -0.14)
       .add(eye.position)
       .applyQuaternion(car.quaternion)
       .add(car.position)
@@ -886,7 +891,7 @@ export function render(
     if (snap || state !== lastMode || seconds - reflectionAt > 0.09) {
       reflectionAt = seconds
       rear.position.copy(car.position)
-      rear.position.y += 1.58
+      rear.position.y += seatY
       rear.rotation.set(0, Math.PI - t.a, 0)
       rear.aspect = mirror.width / mirror.height
       rear.updateProjectionMatrix()
@@ -903,19 +908,5 @@ export function render(
   optics(wet, night)
   renderer.render(scene, camera)
   if (seated) interior!.draw(renderer, t, light, wet, seconds, opt.paint, route)
-  else if (drive && cam === 2) {
-    rear.position.copy(camera.position)
-    rear.rotation.set(0, Math.PI - t.a, 0)
-    const W = innerWidth,
-      H = innerHeight
-    rear.aspect = (0.22 * W) / (0.089 * H)
-    rear.updateProjectionMatrix()
-    renderer.setScissorTest(true)
-    renderer.setScissor(0.39 * W, 0.746 * H, 0.22 * W, 0.089 * H)
-    renderer.setViewport(0.39 * W, 0.746 * H, 0.22 * W, 0.089 * H)
-    renderer.render(scene, rear)
-    renderer.setScissorTest(false)
-    renderer.setViewport(0, 0, W, H)
-  }
 }
 export const canvas = () => (lightweight ? lite : renderer.domElement)
