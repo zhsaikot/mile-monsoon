@@ -168,6 +168,9 @@ try {
     await p.reload()
     if (state.free) {
       await click('Free Drive')
+      await p.evaluate(() => {
+        window.rideStart = performance.now()
+      })
       await click('Resume Free Drive')
     } else await click('Continue')
     await p.waitForSelector('#prompt')
@@ -251,7 +254,21 @@ try {
   await hold('w', 3200)
   await p.keyboard.press('Escape')
   const lap = await current()
-  assert.ok(lap.d > 1800 && lap.v > 3 && lap.day === 2 && lap.time < 1)
+  // The clock starts on resume, before Playwright sees the prompt. At 24x
+  // speed a slow render can advance past 00:01 before the pause is handled.
+  const elapsed = await p.evaluate(
+    () => (performance.now() - window.rideStart) / 1000,
+  )
+  console.log('Midnight check', {
+    elapsed,
+    day: lap.day,
+    time: lap.time,
+    d: lap.d,
+    v: lap.v,
+  })
+  assert.ok(lap.d > 1800 && lap.v > 3)
+  assert.equal(lap.day, 2)
+  assert.ok(lap.time >= 0 && lap.time <= elapsed * 0.4 - 1 + 1 / 60)
   await p.waitForSelector('text=Ziaul Hasan Saikot')
   console.log(
     'Bichanakandi 23:59 save resumed, drove through and reached day 2',
