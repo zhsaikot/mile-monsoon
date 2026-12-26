@@ -1,5 +1,7 @@
 import {
   anchors,
+  climbs,
+  climbAt,
   findAnchor,
   depthAt,
   spurs,
@@ -178,6 +180,20 @@ function objective() {
         Math.ceil(Math.hypot(t.x - a.x, t.d - a.d)) +
         ' m · Brake to release'
       )
+    const climb = climbAt(t.x, t.d)
+    if (climb) {
+      const gap = (climb.at - t.d) * Math.sign(Math.cos(t.a))
+      if (gap >= -6 && climb.loose && Math.cos(t.a) > 0) {
+        if (gap > 8) return 'Loose climb · Slow down · Winch ahead'
+        return Math.abs(t.v) > 0.6
+          ? 'Steep climb · Stop to winch'
+          : 'X · Winch to crest · Trail controls'
+      }
+      if (gap >= -6)
+        return climb.loose
+          ? 'Steep descent · Brake / Crawl'
+          : 'Rock steps · Use 4L'
+    }
     if (depth > wading[opt.vehicle])
       return 'Engine flooded · X / Explore → Winch'
     if (depth > 0.07)
@@ -631,7 +647,7 @@ function map() {
     t.phone ? 'Route map' : 'Paper map',
     'Sylhet, Bangladesh · Fictional route\n7.6 km · Surma Ghat to Lawachara · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
-      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Amber lines show the six forest trails. Tap a trail or its name below to route to the closer entrance.',
+      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Amber lines show forest trails. W marks steep winch climbs. Tap a trail or its name below to route to the closer entrance.',
   )
   const strip = document.createElement('div')
   strip.className = 'sylhet'
@@ -684,6 +700,16 @@ function map() {
     g.lineWidth = 5
     g.stroke()
     const mid = (p.start + p.end) / 2
+    const crest = climbs[i]
+    if (crest.loose) {
+      g.fillStyle = '#993c20'
+      g.beginPath()
+      g.arc(X(trailX(crest.at)), Y(crest.at), 10, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#fff8dd'
+      g.font = 'bold 15px sans-serif'
+      g.fillText('W', X(trailX(crest.at)) - 7, Y(crest.at) + 5)
+    }
     g.fillStyle = active ? '#953622' : '#603714'
     g.beginPath()
     g.moveTo(X(trailX(mid)), Y(mid))

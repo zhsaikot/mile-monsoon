@@ -11,6 +11,32 @@ import {
   road,
   height,
 } from './trip'
+// A soft tyre footprint also works when directional shadow maps are off.
+// The road and trail meshes both store positions in world coordinates.
+export const sightline = { value: new T.Vector4() }
+export const contactPose = { value: new T.Vector4() }
+export function roadShade(
+  shader: Parameters<T.MeshStandardMaterial['onBeforeCompile']>[0],
+) {
+  shader.uniforms.contactPose = contactPose
+  shader.vertexShader =
+    'varying vec2 pavement;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\npavement=vec2(position.x,-position.z);',
+    )
+  shader.fragmentShader =
+    'varying vec2 pavement; uniform vec4 contactPose;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+ vec2 deltaCar=pavement-contactPose.xy;
+ vec2 footprint=abs(vec2(dot(deltaCar,vec2(contactPose.z,-contactPose.w)),dot(deltaCar,contactPose.wz)));
+ vec2 tyreDistance=(footprint-vec2(.84,1.34))*vec2(3.6,2.2);
+ float occlusion=.53*exp(-dot(tyreDistance,tyreDistance))+.48*(1.-smoothstep(.39,1.28,length(footprint/vec2(1.25,2.6))));
+ diffuseColor.rgb*=1.-min(.82,occlusion);`,
+    )
+}
 const loader = new T.TextureLoader()
 const pending: Promise<void>[] = []
 export function texturesReady() {
@@ -47,7 +73,7 @@ export function surfaces() {
   const asphalt = new T.MeshStandardMaterial({
     map: bitumen,
     normalMap: bump,
-    normalScale: new T.Vector2(0.29, 0.29),
+    normalScale: new T.Vector2(0.48, 0.48),
     roughnessMap: rough,
     roughness: 0.58,
     envMap: env,
@@ -56,6 +82,7 @@ export function surfaces() {
   })
   // Vary wetness on a larger scale than the grain of the asphalt.
   asphalt.onBeforeCompile = (shader) => {
+    roadShade(shader)
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <roughnessmap_fragment>',
       `
@@ -64,7 +91,11 @@ export function surfaces() {
  float lane=pow(abs(sin(vRoughnessMapUv.x*6.3)),6.);
  float patchy=texture2D(roughnessMap,vRoughnessMapUv*.71+vec2(.2,.8)).g;
  roughnessFactor *= mix(.6,1.34,smoothstep(.6,.87,damp))*(1.-lane*.22);
- diffuseColor.rgb*=.91+.14*patchy-.055*lane;
+ float grain=texture2D(roughnessMap,vRoughnessMapUv*3.7).g;
+ float aggregate=smoothstep(.42,.89,grain);
+ float wearBand=smoothstep(.74,1.,abs(vRoughnessMapUv.x));
+ roughnessFactor=clamp(roughnessFactor+.17*(aggregate-.55)+wearBand*.13,.075,.99);
+ diffuseColor.rgb*=.78+.18*patchy-.07*lane+.19*aggregate-.16*wearBand;
  `,
     )
   }
@@ -75,6 +106,22 @@ export function surfaces() {
     color: 0x94bc5c,
     vertexColors: true,
   })
+  // Clip the grass under the road cut, otherwise it fills the deeper holes.
+  grass.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute float trailOffset,cutWidth; varying vec2 bankOffset;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nbankOffset=vec2(trailOffset,cutWidth);',
+      )
+    shader.fragmentShader =
+      'varying vec2 bankOffset;\n' +
+      shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        '#include <clipping_planes_fragment>\nif(abs(bankOffset.x)<2.89*bankOffset.y)discard;',
+      )
+  }
+
   const stripe = new T.MeshStandardMaterial({
     map: rough,
     vertexColors: true,
@@ -90,14 +137,39 @@ export function surfaces() {
   const trees = texture('./trees.webp'),
     plants = texture('./plants.webp')
   trees.anisotropy = plants.anisotropy = 1
-  const leaf = (map: T.Texture) =>
-    new T.MeshBasicMaterial({
+  const leaf = (map: T.Texture) => {
+    const material = new T.MeshBasicMaterial({
       map,
       alphaTest: 0.39,
       side: T.DoubleSide,
       vertexColors: true,
       forceSinglePass: true,
     })
+    // Clear only foliage between the chase camera and the vehicle. Keep
+    // tree silhouettes at the edges, and keep their full shadow casters.
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.sightline = sightline
+      shader.vertexShader =
+        'varying vec3 leafWorld;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nleafWorld=position;',
+        )
+      shader.fragmentShader =
+        'uniform vec4 sightline; varying vec3 leafWorld;\n' +
+        shader.fragmentShader.replace(
+          '#include <alphatest_fragment>',
+          `#include <alphatest_fragment>
+      if(sightline.w>0.){
+        vec3 beam=sightline.xyz-cameraPosition;
+        float u=clamp(dot(leafWorld-cameraPosition,beam)/max(.01,dot(beam,beam)),0.,1.);
+        float dist=length(leafWorld-cameraPosition-beam*u);
+        if(dist<1.7+u*1.4)discard;
+      }`,
+        )
+    }
+    return material
+  }
   const verge = new T.MeshStandardMaterial({
     map: texture('./verge.webp'),
     vertexColors: true,

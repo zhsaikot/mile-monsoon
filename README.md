@@ -20,6 +20,7 @@ Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Se
 
 Heading north, turn right at T1–T6. The six forest routes total about 8 km and rejoin the highway at their far ends. Press M and select an amber trail or its name for GPS guidance to the nearer entrance. Try the Jaflong ford, mossy Bichanakandi cascade, Dhalai sand and limestone, Ratargul roots, Lakkatura tea lanes or Hakaluki floodplain. The main road stays open. Rain deepens the crossings and floods the silt at Hakaluki.
 
+- Expect staggered boulders and washouts. Approach slowly in 4L. The W marks on T1, T5 and T6 are loose rock climbs when heading north. Stop on the incline, release the brake and press X or select Winch in Trail controls. The cable pulls you through the crest and releases automatically. Brake to cancel. Use Crawl for the descent.
 - Open **Trail controls** with T or from the glovebox. Stop before adjusting tyre pressure. Try 24 PSI for mud and return to 32 PSI for pavement. Check tyre wear and the current vehicle's water limit here.
 - Press B to lock the differential for uneven ground. Unlock for tight turns. Use the square bracket keys for left and right wheel views in 3D and C to return.
 - Beyond the vehicle's water limit the engine cuts out. Press X near a yellow-banded tree to pull clear. Brake or press X again to release. The engine restarts in shallower water.

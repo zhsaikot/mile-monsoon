@@ -1,3 +1,5 @@
+import { contactPose, sightline } from './valley'
+import { trailX } from './trip'
 import { buildTrails } from './trails'
 import { contact, spurs, atMouth, trackBed, clamp as limitValue } from './trip'
 let trails: ReturnType<typeof buildTrails>
@@ -192,6 +194,8 @@ function strip(
     pos: number[] = [],
     idx: number[] = [],
     colors: number[] = []
+  const offsets: number[] = [],
+    cuts: number[] = []
   const roadbed = color === 0x505455
   const paint = color === 0xeaddb9
   const n = ground
@@ -202,8 +206,13 @@ function strip(
       ? 20
       : 1
   for (let d = from; d <= to; d += 2) {
+    const center = ground ? trailX(d) : 0
     for (let i = 0; i <= n; i++) {
       const x = path(d) + left + ((right - left) * i) / n
+      if (ground) {
+        offsets.push(x - center)
+        cuts.push(limitValue((center - road(d) - 13) / 12, 0, 1))
+      }
       pos.push(x, (ground ? terrain(x, d) : height(d)) + y, -d)
       const lateral = left + ((right - left) * i) / n
       const scale = ground ? 6 : roadbed || paint ? 4.6 : 3.4
@@ -232,6 +241,9 @@ function strip(
     }
   }
   const g = new T.BufferGeometry()
+  if (ground) g.setAttribute('cutWidth', new T.Float32BufferAttribute(cuts, 1))
+  if (ground)
+    g.setAttribute('trailOffset', new T.Float32BufferAttribute(offsets, 1))
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
@@ -785,9 +797,12 @@ export function render(
     wheels,
     brakes,
   } = selectCar(opt.vehicle, t, focus, seconds, opt.quality === 'Low', opt)
+  contactPose.value.set(t.x, t.d, c, s)
   car.position.set(t.x, y, -t.d)
   car.rotation.y = -a
-  const slope = Math.atan((trackBed(t.x, t.d + 1) - trackBed(t.x, t.d - 1)) / 2)
+  const slope = Math.atan(
+    (trackBed(t.x + s, t.d + c) - trackBed(t.x - s, t.d - c)) / 2,
+  )
   // Sample each tyre in world coordinates. Fit the sprung body to the contact plane.
   let mean = 0,
     pitchForce = 0,
@@ -799,7 +814,18 @@ export function render(
   wheels.forEach((g) => {
     const { x, z } = g.position
     const d = t.d - s * x - c * z
-    const delta = contact(t.x + c * x - s * z, d, t.ruts) - trackBed(t.x, t.d)
+    const wx = t.x + c * x - s * z
+    // The tyre rolls onto a lip before its hub reaches the top.
+    let groundY = contact(wx, d, t.ruts)
+    if (t.x > road(t.d) + 5) {
+      for (const span of [-0.26, 0.26]) {
+        groundY = Math.max(
+          groundY,
+          contact(wx + s * span, d + c * span, t.ruts) - 0.094,
+        )
+      }
+    }
+    const delta = groundY - trackBed(t.x, t.d)
     mean += delta
     pitchForce -= delta * z
     rollForce += delta * x
@@ -817,12 +843,12 @@ export function render(
   const compression = limitValue(mean / Math.max(1, wheels.length), -0.22, 0.58)
   body.position.y += (compression - body.position.y) * spring
   body.rotation.x +=
-    (limitValue(pitchForce / Math.max(0.1, lengthSq), -0.38, 0.38) +
+    (Math.atan(pitchForce / Math.max(0.1, lengthSq)) +
       (braking && t.v > 1 ? -0.035 : 0) -
       body.rotation.x) *
     spring
   body.rotation.z +=
-    (limitValue(rollForce / Math.max(0.1, widthSq), -0.3, 0.3) +
+    (limitValue(Math.atan(rollForce / Math.max(0.1, widthSq)), -0.46, 0.46) +
       t.steer * t.v * 0.001 -
       body.rotation.z) *
     spring
@@ -858,11 +884,11 @@ export function render(
   if (drive && cam >= 3) {
     const side = cam === 3 ? -1 : 1
     camera.position
-      .set(side * 1.62, 0.78 + body.position.y, 0.81)
+      .set(side * 1.62, 0.85 + body.position.y - 0.81 * Math.tan(slope), 0.81)
       .applyQuaternion(car.quaternion)
       .add(car.position)
     aim
-      .set(side * 1.08, 0.39 + body.position.y, -1.62)
+      .set(side * 1.08, 0.39 + body.position.y + 1.62 * Math.tan(slope), -1.62)
       .applyQuaternion(car.quaternion)
       .add(car.position)
   } else if (!drive || cam === 0) {
@@ -899,10 +925,10 @@ export function render(
     const off = cam === 1 ? 1.31 : 0.36
     camera.position.set(
       t.x + s * off,
-      y + (cam === 1 ? 1.798 + slope * c * off : 1.89),
+      y + (cam === 1 ? 1.798 + slope * off : 1.89),
       -t.d - c * off,
     )
-    aim.copy(camera.position).add(v.set(dx, pitch - 0.06 + slope * c, dz))
+    aim.copy(camera.position).add(v.set(dx, pitch - 0.06 + slope, dz))
   }
   if (seated) {
     if (interior?.id !== opt.vehicle) {
@@ -926,10 +952,7 @@ export function render(
       .copy(car.quaternion)
       .multiply(
         opt.motion
-          ? new T.Quaternion().setFromAxisAngle(
-              new T.Vector3(1, 0, 0),
-              slope * c,
-            )
+          ? new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), slope)
           : body.quaternion,
       )
       .multiply(eye.quaternion)
@@ -946,6 +969,7 @@ export function render(
       renderer.setRenderTarget(null)
     }
   } else camera.lookAt(aim)
+  sightline.value.set(t.x, y + 1.42, -t.d, drive && cam === 0 ? 1 : 0)
   lastMode = state
   sky.position.copy(camera.position)
   rain.position.copy(camera.position)

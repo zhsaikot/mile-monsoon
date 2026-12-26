@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {
   anchors,
+  obstacleHeight,
+  climbAt,
   clamp,
   contact,
   depthAt,
@@ -19,29 +21,31 @@ import {
   trailX,
   type Trip,
 } from './trip'
-import { foliage, type surfaces } from './valley'
+import { roadShade, foliage, type surfaces } from './valley'
 
 export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
   const rain = { value: 0 },
     clock = { value: 0 }
   const soil = maps.earth
   soil.bumpMap = soil.map
-  soil.bumpScale = 0.007
+  soil.bumpScale = 0.029
   soil.envMap = maps.env
   soil.onBeforeCompile = (s) => {
+    roadShade(s)
     Object.assign(s.uniforms, {
+      gravel: { value: maps.verge.map },
       stones: { value: maps.stone.map },
       meadow: { value: maps.grass.map },
       rain,
     })
     s.vertexShader =
-      'attribute float groove; varying float cut;\n' +
+      'attribute float groove, ledge; varying float cut,stoneRise;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ncut=groove;',
+        '#include <begin_vertex>\ncut=groove;stoneRise=ledge;',
       )
     s.fragmentShader =
-      'uniform sampler2D stones,meadow;uniform float rain; varying float cut;\n' +
+      'uniform sampler2D stones,meadow,gravel;uniform float rain; varying float cut,stoneRise;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -53,13 +57,26 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
  float edge=smoothstep(1.93,2.8,abs(p.x)+patchiness*.39+grit.g*.3);
  float water=rain*clamp(track*.92+cut*1.72-.35-patchiness*.81+.33*sin(p.y*2.3+p.x)+grit.r*.43,0.,1.)*(1.-edge);
  vec3 dirt=mix(texture2D(map,vMapUv).rgb,grit,smoothstep(.24,.87,patchiness+grit.g*.5)*.77);
+ float exposed=smoothstep(.025,.145,stoneRise+.058*(grit.r-.44));
+ float hollow=smoothstep(.045,.31,-stoneRise);
+ vec3 strata=texture2D(stones,vMapUv*1.35+vec2(.11,.27)).rgb;
+ dirt=mix(dirt*vec3(1.35,1.23,1.04),strata*vec3(1.52,1.53,1.5),exposed);
+ float speck=texture2D(stones,vMapUv*5.3).g;
+ vec3 gravelMix=texture2D(gravel,vMapUv*.76).rgb;
+ float breaks=smoothstep(.07,.3,patchiness+.35*grit.g-.08*track);
+ float tread=track*smoothstep(.12,.68,sin(p.y*29.+abs(abs(p.x)-.84)*18.));
+ dirt=mix(dirt,gravelMix*vec3(1.36,1.39,1.28),(.22+.46*breaks)*(1.-exposed));
+ dirt*=(.69+speck*1.46)*mix(1.84,1.45,exposed)*(1.-.22*track-.25*tread);
+ dirt+=vec3(.21,.18,.14)*smoothstep(.24,.46,grit.g)*breaks;
+ water=max(water*(1.-exposed),rain*hollow);
+ diffuseColor.rgb*=1.-hollow*.48;
  diffuseColor.rgb*=mix(dirt,texture2D(meadow,vMapUv*1.6).rgb*vec3(.66,1.31,.48),edge)*(1.-rain*.28-water*.28-cut*.31);
  `,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
- roughnessFactor=mix(.92-.24*rain,.12,smoothstep(.13,.9,water));`,
+ roughnessFactor=mix(clamp(.79+.31*speck-.27*rain-exposed*.22,.22,.99),.12,smoothstep(.13,.9,water));`,
         )
         .replace(
           '#include <normal_fragment_maps>',
@@ -205,6 +222,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       const pos = grid.getAttribute('position') as T.BufferAttribute,
         uv = grid.getAttribute('uv')
       const cut = new T.BufferAttribute(new Float32Array(pos.count), 1)
+      const ledge = new T.BufferAttribute(new Float32Array(pos.count), 1)
       const rgb = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
       const tint = new T.Color()
       for (let i = 0; i < pos.count; i++) {
@@ -222,11 +240,17 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
             : s === 'Sand'
               ? 0xffebc7
               : s === 'Moss'
-                ? 0x749454
+                ? 0xacaf87
                 : s === 'Mud'
-                  ? 0x926b53
-                  : 0xc7ac90,
+                  ? 0xb99678
+                  : 0xd6c4ae,
         )
+        const feature = west ? 0 : obstacleHeight(u, d)
+        const climb = !west && climbAt(x, d)
+        if (climb && climb.loose && Math.abs(d - climb.at) < 6)
+          tint.set(0xb9a387)
+        if (feature > 0.07) tint.lerp(new T.Color(0xe1dacf), 0.86)
+        ledge.setX(i, feature)
         rgb.setXYZ(i, tint.r, tint.g, tint.b)
       }
       for (let first = 0; first < pos.count; first += cols) {
@@ -244,11 +268,23 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
           ),
         })
       }
+      // Bake short-range cavity shadows along the lips of ruts and rocks.
+      for (let i = cols + 1; i < pos.count - cols - 1; i++) {
+        if (i % cols === 0 || i % cols === cols - 1) continue
+        const cavity =
+          pos.getY(i - 1) +
+          pos.getY(i + 1) +
+          0.5 * (pos.getY(i - cols) + pos.getY(i + cols)) -
+          3 * pos.getY(i)
+        const ao = 1 - clamp(cavity * 1.25, 0, 0.45)
+        rgb.setXYZ(i, rgb.getX(i) * ao, rgb.getY(i) * ao, rgb.getZ(i) * ao)
+      }
+      grid.setAttribute('ledge', ledge)
       grid.setAttribute('color', rgb)
       grid.setAttribute('groove', cut)
       grid.computeVertexNormals()
       const path = new T.Mesh(grid, soil)
-      path.receiveShadow = true
+      path.castShadow = path.receiveShadow = true
       g.add(path)
       const count = (end - start) * (west ? 7 : 8)
       const stones = new T.InstancedMesh(geom, maps.stone, count)
@@ -256,12 +292,12 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       for (let i = 0; i < count; i++) {
         const d = start + random() * (end - start),
           s = i % 2 ? 1 : -1
-        const side = random() < 0.72,
+        const side = random() < 0.5,
           u =
             s * (side ? half * 0.25 - 0.44 + random() * 0.63 : random() * 1.84),
           x = pathX(d) + u
         if (Math.abs(x - road(d)) < 5.65) continue
-        const r = 0.015 + random() ** 2 * (side ? 0.32 : 0.103)
+        const r = 0.028 + random() ** 2 * (side ? 0.55 : 0.17)
         dummy.position.set(x, trackBed(x, d) + 0.012 + relief(x, d), -d)
         dummy.scale.set(r, r * (0.31 + random() * 0.32), r * 0.87)
         dummy.rotation.set(random() * 0.21, random() * 6, random() * 0.22)

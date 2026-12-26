@@ -5,6 +5,8 @@ import {
   spurs,
   trailX,
   anchors,
+  obstacleHeight,
+  climbs,
   ford,
   island,
   treeDown,
@@ -139,6 +141,29 @@ export function overhead(
         )
       }
     }
+  for (const p of spurs) {
+    for (let i = Math.max(lo, p.start); i < Math.min(hi, p.end); i += 0.5) {
+      for (let u = -2.75; u <= 2.75; u += 0.5) {
+        const y = obstacleHeight(u, i)
+        if (Math.abs(y) < 0.055) continue
+        const x = trailX(i) + u
+        oval(y > 0 ? '#524635' : '#694328', x, -i, 0.47, 0.43)
+        oval(
+          y > 0
+            ? y > 0.26
+              ? '#ded4b6'
+              : '#af9d83'
+            : wet
+              ? '#526f70'
+              : '#473426',
+          x - 0.08,
+          -i - 0.09,
+          0.38,
+          0.36,
+        )
+      }
+    }
+  }
   for (const a of anchors)
     if (Math.abs(a.d - d) < far) oval('#ffbc34', a.x, -a.d, 0.42)
   line(road, 0, '#c9a574', 10.8)
@@ -174,6 +199,9 @@ export function overhead(
     c.fillText(text, 0, -17)
     c.restore()
   }
+  for (const climb of climbs)
+    if (climb.loose && Math.abs(d - climb.at) < far)
+      label('Winch', trailX(climb.at + 13) - 3.7, climb.at + 13)
   if (!drive && t.mode !== 'boat') {
     const m = mooring(t)
     if (Math.abs(d - m.d) < far) label('Boat', m.x, m.d)

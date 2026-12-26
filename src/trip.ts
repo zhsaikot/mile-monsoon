@@ -295,13 +295,80 @@ export function trailX(d: number) {
   const f = smooth(Math.min(run, p.end - d) / 165)
   return road(d) + (87 + bend * f) * f
 }
+// Stations are measured along the valley. Each climb has a short rock face
+// and a longer descent on the far side. The crest trees are reachable from below.
+export const climbs = [
+  { at: 508, rise: 5.6, loose: true },
+  { at: 1870, rise: 2.85, loose: false },
+  { at: 2744, rise: 3.35, loose: false },
+  { at: 3455, rise: 2.7, loose: false },
+  { at: 4734, rise: 6.1, loose: true },
+  { at: 6686, rise: 5.3, loose: true },
+]
+export function climbAt(x: number, d: number) {
+  if (x < road(d) + 20) return
+  return climbs.find(
+    (c) => Math.abs(c.at - d) < 23 && Math.abs(x - trailX(d)) < 5,
+  )
+}
+function ledge(d: number) {
+  const c = climbs.find((c) => d > c.at - 6 && d < c.at + 68)
+  if (!c) return 0
+  const z = d - c.at
+  return c.rise * (smooth((z + 6) / 12) - smooth((z - 14) / 54))
+}
+// Signed height for projecting exposed rock, eroded bowls and their raised lips
+// onto the same surface that supports the tyres.
+export function obstacleHeight(u: number, d: number) {
+  const p = spurAt(d)
+  if (
+    !p ||
+    Math.min(d - p.start, p.end - d) < 48 ||
+    Math.abs(d - p.d) < 19 ||
+    Math.abs(u) > 3.25
+  )
+    return 0
+  const section = Math.floor((d - p.start) / 34)
+  const z = d - p.start - 34 * section
+  const phase = section - 2
+  const side = section % 2 ? 1 : -1
+  // Shift the two wheel lines independently from one outcrop to the next.
+  const drift = Math.sin(phase * 3.81) * 0.38
+  const stagger = Math.sin(phase * 2.61) * 1.72
+  const scale = 0.84 + 0.15 * Math.sin(section * 7.13 + p.d)
+  const face = (x: number, y: number, w: number, l: number) => {
+    const r =
+      ((u - x - drift) / w) ** 2 + ((z - y - stagger * Math.sign(x)) / l) ** 2
+    return r >= 1 ? 0 : 1 - smooth(Math.max(0, (r - 0.15) / 0.85))
+  }
+  const rock =
+    face(0.91 * side, 6, 1.06, 1.64) * 0.5 +
+    face(1.83 * side, 6.9, 0.88, 1.25) * 0.34 +
+    face(-1.16 * side, 10.5, 0.89, 1.31) * 0.37 +
+    face(-2.34 * side, 11, 1.1, 1.66) * 0.68 +
+    face(2.5 * side, 26, 1.26, 1.92) * 0.77
+  const bowl = face(0.75 * side, 19, 1.19, 1.8)
+  const rim = face(0.75 * side, 19, 1.64, 2.24)
+  const wash = face(-0.93 * side, 29, 1.23, 1.66)
+  return (
+    scale *
+    smooth((Math.abs(d - p.d) - 19) / 3) *
+    smooth((Math.min(d - p.start, p.end - d) - 48) / 3) *
+    (rock * (0.96 + 0.072 * Math.sin(8 * u + 4 * d)) +
+      0.13 * rim -
+      0.56 * bowl -
+      0.34 * wash)
+  )
+}
 export function trailHeight(d: number) {
   const p = spurAt(d)
   if (!p) return height(d)
   const span = Math.min(d - p.start, p.end - d)
   const f = smooth((span - 42) / 211)
   return (
-    height(d) + f * (p.rise + 4 * Math.sin(d / 49) + 1.6 * Math.sin(d / 19))
+    height(d) +
+    ledge(d) +
+    f * (p.rise + 4 * Math.sin(d / 49) + 1.6 * Math.sin(d / 19))
   )
 }
 export function trackBed(x: number, d: number) {
@@ -414,7 +481,13 @@ export function relief(x: number, d: number) {
   const r =
     Math.sin(a * 3 + d * 1.7) * Math.cos(d * 0.88 - a) +
     0.33 * Math.sin(a * 7 - d * 3)
-  return edge * (roots + tea + (rock ? 0.074 : 0.031) * r - 0.038 * cut)
+  const feature = p ? obstacleHeight(a, d) : 0
+  return (
+    edge *
+    (feature +
+      (1 - Math.min(0.8, Math.abs(feature) * 2)) *
+        (roots + tea * 0.65 + (rock ? 0.077 : 0.039) * r - 0.048 * cut))
+  )
 }
 export function contact(x: number, d: number, keys: number[]) {
   if (!onTrail(x, d)) return trackBed(x, d)
@@ -431,6 +504,8 @@ export const anchors = [
   const result: { x: number; d: number }[] = []
   for (let d = a + 16; d < b - 7; d += 19) {
     if (spurAt(d)?.kind === 'Silt' && Math.abs(d - 6286) < 14) continue
+    if (!west && climbs.some((c) => c.loose && Math.abs(d - c.at) < 16))
+      continue
     const x = west ? base(d) - 4.34 : trailX(d) - 3.66
     if (Math.abs(x - road(d)) > 7) result.push({ x, d })
   }
@@ -438,7 +513,26 @@ export const anchors = [
 })
 // Add two bank trees beyond the seasonal high water line.
 for (const d of [6270, 6302]) anchors.push({ x: trailX(d) - 3.66, d })
+for (const c of climbs)
+  if (c.loose) {
+    const d = c.at + 13
+    anchors.push({ x: trailX(d) - 3.7, d })
+  }
 export function findAnchor(t: Trip) {
+  const climb = climbAt(t.x, t.d)
+  if (
+    climb?.loose &&
+    t.d < climb.at + 7 &&
+    t.d > climb.at - 9 &&
+    Math.cos(t.a) > 0
+  ) {
+    const index = anchors.findIndex((a) => a.d === climb.at + 13)
+    if (
+      index >= 0 &&
+      Math.hypot(anchors[index].x - t.x, anchors[index].d - t.d) < 24
+    )
+      return index
+  }
   let best = -1,
     score = Infinity
   anchors.forEach(({ x, d }, i) => {
@@ -815,16 +909,24 @@ export function step(
   } else grip *= 1 - (32 - t.psi) * 0.005
   grip *=
     (1 - 0.003 * t.wear) * (depth > 0 ? 1 - Math.min(0.62, depth * 1.35) : 1)
+  const climb = trail ? climbAt(t.x, t.d) : undefined
+  const scree = climb?.loose && Math.abs(t.d - climb.at) < 6
   const pulling = throttle !== 0 && t.fuel > 0 && !brake && t.v * throttle >= 0
   t.slip =
     pulling && !flooded && off
-      ? clamp((0.84 - grip) * (t.crawl ? 0.09 : t.low ? 0.38 : 1.2), 0, 0.85)
+      ? clamp(
+          (0.84 - grip * (scree ? 0.34 : 1)) *
+            (t.crawl ? 0.09 : t.low ? 0.38 : 1.2),
+          0,
+          0.85,
+        )
       : 0
   const limit =
     Math.min(
       t.crawl ? 2.2 : t.low ? 9 : rough ? 13 : 24,
       mud ? (t.low ? 9 : 5) : 26,
       depth > 0.09 ? 6 : 26,
+      climb ? (climb.loose ? 3.4 : 5) : 26,
     ) *
     (0.65 + t.condition * 0.0035)
   const driveForce =
@@ -833,26 +935,42 @@ export function step(
       : !t.fuel || flooded
         ? 0
         : (t.low ? 8 : 5) * grip * power
-  const grade =
-    (trackBed(t.x + sa, t.d + ca) - trackBed(t.x - sa, t.d - ca)) * 0.5 +
-    (trail
-      ? (relief(t.x + sa * 0.8, t.d + ca * 0.8) -
-          relief(t.x - sa * 0.8, t.d - ca * 0.8)) /
-        1.6
-      : 0)
+  // Average both wheel tracks over the wheelbase. A rock under a single
+  // wheel affects the body without acting like a wall across the whole axle.
+  let grade =
+    (trackBed(t.x + sa, t.d + ca) - trackBed(t.x - sa, t.d - ca)) * 0.5
+  if (trail) {
+    for (const side of [-0.84, 0.84]) {
+      const wx = t.x + side * ca,
+        wd = t.d - side * sa
+      grade +=
+        (relief(wx + sa * 1.35, wd + ca * 1.35) -
+          relief(wx - sa * 1.35, wd - ca * 1.35)) /
+        5.4
+    }
+  }
   const anchor = anchors[t.winch]
   if (anchor) {
     const dx = anchor.x - t.x,
       dd = anchor.d - t.d,
       gap = Math.hypot(dx, dd)
+    const crest = climb?.loose && anchor.d === climb.at + 13
     const pull = Math.min(gap - 2.8, h * 1.55)
     if (brake || gap > 25 || pull <= 0) {
       t.winch = -1
       t.v = 0
       return
     }
-    const x = t.x + (pull * dx) / gap,
-      d = t.d + (pull * dd) / gap
+    const d = t.d + (pull * dd) / gap
+    // The front wheels follow the cut in the ledge while the cable is loaded.
+    const x = crest
+      ? trailX(d) + (t.x - trailX(t.d)) * Math.exp(-h * 1.7)
+      : t.x + (pull * dx) / gap
+    if (crest) {
+      t.a = Math.atan(trailX(d + 0.5) - trailX(d - 0.5))
+      t.steer = 0
+      if (d >= climb.at + 8) t.winch = -1
+    }
     if (
       !clear(x, d, 2.05) ||
       (treeDown(t) && Math.abs(d - 770) < 5 && Math.abs(x - base(d)) < 4.5)
@@ -870,7 +988,9 @@ export function step(
   }
   t.v +=
     h *
-    (throttle * driveForce -
+    (throttle *
+      driveForce *
+      (scree && throttle * grade > 0 ? (rain ? 0.27 : 0.38) : 1) -
       grade * 8 -
       t.v * Math.abs(t.v) * (0.006 + depth * 0.05) -
       t.v * depth * 2)
@@ -888,6 +1008,13 @@ export function step(
                 ? 1.4
                 : 0.48),
     )
+  // Hill hold at standstill also lets the driver latch the cable.
+  if (
+    climb &&
+    Math.abs(t.v) < 0.18 &&
+    (brake || !throttle || t.v * throttle <= 0)
+  )
+    t.v = 0
   t.v = clamp(t.v, -7, Math.max(limit, Math.abs(t.v) - h * 5))
   if (t.v > limit) t.v = Math.max(limit, t.v - h * 7)
   t.steer += (turn - t.steer) * h * 6

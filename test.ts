@@ -483,6 +483,10 @@ console.log('Distinct RPM curves, shifts and braking across the fleet passed')
 
 import {
   spurs,
+  climbAt,
+  climbs,
+  obstacleHeight,
+  trailHeight,
   trailX,
   depthAt,
   findAnchor,
@@ -504,13 +508,25 @@ for (const { d, name, start, end } of spurs) {
       a: Math.atan(trailX(start + 1) - trailX(start)),
     })
     let max = 0,
+      pulls = 0,
       deep = 0
     for (let i = 0; i < 36000 && t.d < end; i++) {
       t.time = wet ? 555 : 475
+      const climb = climbAt(t.x, t.d)
+      if (
+        climb?.loose &&
+        Math.abs(climb.at - t.d) < 6 &&
+        t.v < 0.1 &&
+        t.winch < 0
+      ) {
+        t.winch = findAnchor(t)
+        assert.ok(t.winch >= 0)
+        pulls++
+      }
       const heading = Math.atan2(trailX(t.d + 3) - t.x, 3)
       step(
         t,
-        t.v < 4.9 ? 1 : 0,
+        t.winch >= 0 ? 0 : t.v < 4.9 ? 1 : 0,
         Math.max(-1, Math.min(1, (heading - t.a) * 3.8)),
         false,
         1 / 60,
@@ -519,6 +535,10 @@ for (const { d, name, start, end } of spurs) {
       max = Math.max(max, Math.abs(t.x - trailX(t.d)))
       deep = Math.max(deep, depthAt(t.x, t.d, wet))
     }
+    assert.equal(
+      pulls,
+      climbs.some((c) => c.at > start && c.at < end && c.loose) ? 1 : 0,
+    )
     assert.ok(t.d >= end && max < 1.65, name + ' ' + t.d + ' offset ' + max)
     assert.ok(t.wear > 0)
     if (d === 6286) assert.equal(deep > 0, wet)
@@ -533,6 +553,35 @@ for (const { d, name, start, end } of spurs) {
       assert.ok(contact(x, z, saved.ruts) < contact(x, z, []))
     }
   }
+}
+for (const { start } of spurs) {
+  const z = start + 68
+  assert.ok(
+    obstacleHeight(-0.91, z + 6) > 0.29 &&
+      obstacleHeight(-0.75, z + 19) < -0.27,
+  )
+  const left = contact(trailX(z + 6) - 0.84, z + 6, []),
+    right = contact(trailX(z + 6) + 0.84, z + 6, [])
+  assert.ok(left - right > 0.19)
+}
+for (const c of climbs.filter((c) => c.loose)) {
+  const d = c.at
+  assert.ok((trailHeight(d + 1) - trailHeight(d - 1)) * 0.5 > 0.52)
+  const t = Object.assign(fresh(true), {
+    x: trailX(d),
+    d,
+    low: true,
+    locked: true,
+    psi: 24,
+    seed: 80,
+    time: 555,
+    a: Math.atan(trailX(d + 1) - trailX(d)),
+  })
+  for (let k = 0; k < 180; k++) step(t, 1, 0, false, 1 / 60, 1)
+  assert.ok(Math.abs(t.d - d) < 0.1 && t.slip > 0)
+  t.winch = findAnchor(t)
+  step(t, 0, 0, true, 1 / 60, 1)
+  assert.equal(t.winch, -1)
 }
 for (const d of [1406, 6286]) {
   const t = Object.assign(fresh(true), { x: trailX(d), d, time: 555, seed: 80 })
