@@ -1,3 +1,6 @@
+import { buildTrails } from './trails'
+import { contact, spurAt, clamp as limitValue } from './trip'
+let trails: ReturnType<typeof buildTrails>
 import { makeCabin } from './cabin'
 let interior: ReturnType<typeof makeCabin> | undefined,
   reflectionAt = -1
@@ -260,13 +263,7 @@ function landscape() {
     strip(a, b, road, -4.6, 4.6, 0.04, 0x505455)
     for (const s of [-4.2, 4.2]) strip(a, b, road, s, s + 0.1, 0.06, 0xeaddb9)
   }
-  for (const [a, b, c] of [
-    [510, 660, 0x92765b],
-    [660, 896, 0x72452d],
-    [896, 1020, 0x92765b],
-    ...shortcuts.slice(1).map(([a, b]) => [a, b, 0x92765b]),
-  ])
-    strip(a, b, base, -4, 4, 0.025, c)
+  trails = buildTrails(scene, maps)
   for (const d of km.filter((d) => d !== 660))
     strip(d - 14, d + 18, road, -11, 11, 0, 0xc3a379)
   water = rivers(scene, maps.verge, opt.quality === 'Low')
@@ -329,6 +326,7 @@ function landscape() {
     }
     // Weathered roadside fencing and delineators frame the tea estate and the river.
     for (let d = j; d < j + 100; d += 4) {
+      if (spurAt(d)) continue
       if (!(
         (d > 16 && d < 87) ||
         (d > 245 && d < 366) ||
@@ -362,6 +360,7 @@ function landscape() {
       if (d >= routeStart && d <= routeEnd && d % 10 === 0)
         add(cube, 0xffdb83, x, y + 0.075, d, 0.13, 0.02, 3, -a)
       for (const s of [-1, 1]) {
+        if (s < 0 && spurAt(d)) continue
         if (
           d % 14 === 0 &&
           (!fork(d) || s === 1) &&
@@ -369,21 +368,6 @@ function landscape() {
         ) {
           add(cube, cream, x + s * 5.2, y + 0.4, d, 0.17, 1, 0.17)
           add(cube, dark, x + s * 5.2, y + 0.72, d, 0.18, 0.22, 0.18)
-        }
-        if (d > 535 && d < 1000 && Math.abs(x - base(d)) > 10) {
-          add(
-            cube,
-            0x593b29,
-            base(d) + s * 1,
-            y + 0.047,
-            d,
-            0.58,
-            0.02,
-            2.2,
-            base(d) - base(d + 1),
-          )
-          if (rand() < 0.22)
-            add(round, 0x9f9580, base(d) + s * 3, y, d, 0.38, 0.29, 0.52)
         }
         if (rand() < 0.61 && km.every((k) => Math.abs(k - d) > 15)) {
           const xx = x + s * (6.2 + rand() * 4)
@@ -715,6 +699,11 @@ export function render(
   const wet = rainAt(t),
     light = daylight(t.time),
     night = light < 0.45
+  trails(t, focus, wet, seconds, dt)
+  maps.earth.envMapIntensity = wet ? 0.67 : 0.29
+  maps.stone.roughness = wet ? 0.61 : 0.86
+  maps.stone.envMapIntensity = wet ? 0.38 : 0.16
+  maps.stone.color.set(wet ? 0xb4aba0 : 0xeee4d4)
   const mood = q + wet + Math.floor(t.time * 2)
   if (lastWeather !== mood) {
     lastWeather = mood
@@ -781,34 +770,54 @@ export function render(
   car.position.set(t.x, y, -t.d)
   car.rotation.y = -a
   const slope = Math.atan((height(t.d + 1) - height(t.d - 1)) / 2)
-  const bump =
-    Math.abs(t.x - road(t.d)) > 4.6 && !opt.motion
-      ? Math.sin(t.distance * 1.15) * (opt.vehicle === 1 ? 0.011 : 0.017)
-      : 0
-  const spring = snap || opt.motion ? 1 : -Math.expm1(-dt * 10)
-  body.position.y += (bump - body.position.y) * spring
-  body.rotation.x +=
-    (slope * c + (braking && t.v > 1 ? -0.035 : 0) - body.rotation.x) * spring
-  body.rotation.z +=
-    (-s * slope + t.steer * t.v * 0.001 - body.rotation.z) * spring
-  wheels.forEach((g, i) => {
-    const d = t.d - s * g.position.x - c * g.position.z
-    g.position.y =
-      height(d) +
-      (g.userData.radius ?? 0.457) +
-      0.06 -
-      y +
-      bump * (i % 2 ? 1 : -1)
+  // Sample each tyre in world coordinates. Fit the sprung body to the contact plane.
+  let mean = 0,
+    pitchForce = 0,
+    rollForce = 0,
+    lengthSq = 0,
+    widthSq = 0
+  const spring =
+    snap || opt.motion ? 1 : -Math.expm1(-dt * (opt.vehicle === 1 ? 7 : 10))
+  wheels.forEach((g) => {
+    const { x, z } = g.position
+    const d = t.d - s * x - c * z
+    const delta = contact(t.x + c * x - s * z, d, t.ruts) - height(t.d)
+    mean += delta
+    pitchForce -= delta * z
+    rollForce += delta * x
+    lengthSq += z * z
+    widthSq += x * x
+    const radius = g.userData.radius ?? 0.457
+    const target =
+      radius + 0.06 + delta + height(t.d) - y - (32 - t.psi) * 0.0011
+    g.position.y +=
+      (target - g.position.y) * (snap || opt.motion ? 1 : -Math.expm1(-dt * 45))
     g.rotation.order = 'YXZ'
-    g.rotation.y = g.position.z > 0 ? 0 : -t.steer * 0.42
-    g.rotation.x -= (t.v * dt) / (g.userData.radius ?? 0.46)
+    g.rotation.y = z > 0 ? 0 : -t.steer * 0.42
+    g.rotation.x -= ((t.v + (Math.sign(t.v) || 1) * t.slip * 5) * dt) / radius
   })
+  const compression = limitValue(mean / Math.max(1, wheels.length), -0.22, 0.58)
+  body.position.y += (compression - body.position.y) * spring
+  body.rotation.x +=
+    (limitValue(pitchForce / Math.max(0.1, lengthSq), -0.38, 0.38) +
+      (braking && t.v > 1 ? -0.035 : 0) -
+      body.rotation.x) *
+    spring
+  body.rotation.z +=
+    (limitValue(rollForce / Math.max(0.1, widthSq), -0.3, 0.3) +
+      t.steer * t.v * 0.001 -
+      body.rotation.z) *
+    spring
   brakes.forEach((m) =>
     (m.material as T.MeshStandardMaterial).emissive.set(
       braking ? 0xff2800 : 0x9e0800,
     ),
   )
-  lamps.forEach((l) => (l.intensity = t.lights || night ? 180 : 0))
+  lamps.forEach((l) => {
+    l.intensity = t.lights || night ? 188 : wet ? 66 : 0
+    l.angle = wet ? 0.53 : 0.45
+    l.target.position.y = -0.52 + body.rotation.x * 10
+  })
   wipers.forEach(
     (w) => (
       (w.visible = cam !== 1),
@@ -824,10 +833,21 @@ export function render(
         : 0),
     dx = Math.sin(angle),
     dz = -Math.cos(angle)
-  body.visible = !drive || cam === 0 || (cam === 1 && Math.abs(yaw) < 0.65)
+  body.visible =
+    !drive || cam === 0 || cam >= 3 || (cam === 1 && Math.abs(yaw) < 0.65)
   wheels.forEach((w) => (w.visible = body.visible))
   const state = t.mode + (drive ? cam : '')
-  if (!drive || cam === 0) {
+  if (drive && cam >= 3) {
+    const side = cam === 3 ? -1 : 1
+    camera.position
+      .set(side * 1.62, 0.78 + body.position.y, 0.81)
+      .applyQuaternion(car.quaternion)
+      .add(car.position)
+    aim
+      .set(side * 1.08, 0.39 + body.position.y, -1.62)
+      .applyQuaternion(car.quaternion)
+      .add(car.position)
+  } else if (!drive || cam === 0) {
     const seat =
       t.mode === 'sit'
         ? [places[3], places[7], places[8]].find(
@@ -886,7 +906,14 @@ export function render(
       .add(car.position)
     camera.quaternion
       .copy(car.quaternion)
-      .multiply(body.quaternion)
+      .multiply(
+        opt.motion
+          ? new T.Quaternion().setFromAxisAngle(
+              new T.Vector3(1, 0, 0),
+              slope * c,
+            )
+          : body.quaternion,
+      )
       .multiply(eye.quaternion)
     if (snap || state !== lastMode || seconds - reflectionAt > 0.09) {
       reflectionAt = seconds

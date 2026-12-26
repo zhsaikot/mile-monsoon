@@ -2,6 +2,10 @@ import { garage } from './garage'
 import { opt } from './main'
 import {
   villagers,
+  spurs,
+  trailX,
+  anchors,
+  ford,
   island,
   treeDown,
   pools,
@@ -115,6 +119,13 @@ export function overhead(
   }
   line(base, 0, wet ? '#754c32' : '#ad8556', 8, true)
   for (const s of [-1, 1]) line(base, s, '#5a453555', 0.58, true)
+  for (const p of spurs)
+    if (Math.abs(d - p.d) < far + 44) {
+      for (let i = p.d - 44; i <= p.d + 44; i++)
+        oval(ford(i, wet) > 0 ? '#638c89' : '#b68457', trailX(i), -i, 2.6, 0.81)
+    }
+  for (const a of anchors)
+    if (Math.abs(a.d - d) < far) oval('#ffbc34', a.x, -a.d, 0.42)
   line(road, 0, '#c9a574', 10.8)
   line(road, 0, wet ? '#344750' : '#464e4e', 9.2)
   for (const s of [-1, 1]) line(road, s * 4.15, '#ece2b9', 0.14)
@@ -211,6 +222,14 @@ export function overhead(
   if (wet) for (const p of pools) oval('#60858f', road(p) - 2, -p, 1.66, 4.7)
   if (treeDown(t)) rect('#614128', base(770) - 4.5, -770, 9, 0.94)
   oval('#f4edcf', island.x, -island.d, 4)
+  if (anchors[t.winch]) {
+    c.beginPath()
+    c.moveTo(t.x, -t.d)
+    c.lineTo(anchors[t.winch].x, -anchors[t.winch].d)
+    c.strokeStyle = '#ffc860'
+    c.lineWidth = 0.12
+    c.stroke()
+  }
   if (t.camp) oval('#ee8e35', road(t.camp) + 10, -t.camp, 2)
   for (let i = 0; i < 10; i++) {
     const dir = i % 2 ? 1 : -1,

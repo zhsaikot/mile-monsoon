@@ -669,6 +669,55 @@ export async function fleet(
     w.add(ring)
     return ring
   })
+  // Traffic shares the original finishes. Clone only the driver's opaque
+  // materials on first use so the dirt stays attached to the moving vehicle.
+  const dirty = new WeakSet<Rig>(),
+    soil = { value: 0 },
+    ground = { value: 0 },
+    wear = { value: 0 }
+  function coat(model: Rig) {
+    if (dirty.has(model)) return
+    dirty.add(model)
+    const finishes = new Map<T.Material, T.Material>()
+    model.root.traverse((o) => {
+      if (
+        !(o instanceof T.Mesh) ||
+        Array.isArray(o.material) ||
+        !(o.material instanceof T.MeshStandardMaterial) ||
+        o.material.transparent ||
+        model.brakes.includes(o)
+      )
+        return
+      const src = o.material
+      let m = finishes.get(src)
+      if (!m) {
+        m = paints.includes(src) ? src : src.clone()
+        finishes.set(src, m!)
+        m!.onBeforeCompile = (shader) => {
+          Object.assign(shader.uniforms, { soil, ground, wear })
+          shader.vertexShader =
+            'varying vec3 localDirt;varying float fromGround;uniform float ground;\n' +
+            shader.vertexShader.replace(
+              '#include <project_vertex>',
+              `#include <project_vertex>
+       localDirt=position;fromGround=(modelMatrix*vec4(transformed,1.)).y-ground;`,
+            )
+          shader.fragmentShader =
+            'varying vec3 localDirt;varying float fromGround;uniform float soil,wear;\n' +
+            shader.fragmentShader.replace(
+              '#include <roughnessmap_fragment>',
+              `#include <roughnessmap_fragment>
+       float spots=fract(sin(dot(floor(localDirt*64.),vec3(71.7,91.2,15.8)))*1273.3);
+       float mud=soil*(1.-smoothstep(.15,1.05+spots*.48,fromGround))*(.25+.75*spots);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.143,.076,.037),mud);
+       roughnessFactor=mix(roughnessFactor,.97,mud);
+       diffuseColor.rgb+=vec3(.026)*wear*(1.-smoothstep(.2,.48,fromGround));`,
+            )
+        }
+      }
+      o.material = m!
+    })
+  }
   return (
     id: number,
     t: Trip,
@@ -698,6 +747,10 @@ export async function fleet(
       rescue.wheels[0].scale.y = t.job === 4 ? 0.58 : 1
     }
     const active = models[id] || original
+    coat(active)
+    soil.value = t.mudLevel
+    wear.value = t.wear / 100
+    ground.value = height(t.d)
     for (const model of models) model.root.visible = model === active
     for (const l of lights)
       if (l.parent !== active.root) active.root.add(l, l.target)

@@ -480,3 +480,89 @@ for (const [id, tune] of motors.entries()) {
 }
 assert.equal(responses.size, garage.length)
 console.log('Distinct RPM curves, shifts and braking across the fleet passed')
+
+import {
+  spurs,
+  trailX,
+  depthAt,
+  findAnchor,
+  cycleRange,
+  contact,
+  rutKey,
+  wading,
+} from './src/trip.ts'
+for (const { d, name } of spurs) {
+  for (const wet of [false, true]) {
+    const t = Object.assign(fresh(true), {
+      d: d - 44,
+      x: road(d - 44),
+      time: wet ? 555 : 475,
+      seed: 80,
+      low: true,
+      locked: true,
+      psi: 24,
+      a: Math.atan(trailX(d - 43) - trailX(d - 44)),
+    })
+    let max = 0,
+      deep = 0
+    for (let i = 0; i < 2700 && t.d < d + 44; i++) {
+      const heading = Math.atan2(trailX(t.d + 4) - t.x, 4)
+      step(
+        t,
+        t.v < 4.9 ? 1 : 0,
+        Math.max(-1, Math.min(1, (heading - t.a) * 3.8)),
+        false,
+        1 / 60,
+        1,
+      )
+      max = Math.max(max, Math.abs(t.x - trailX(t.d)))
+      deep = Math.max(deep, depthAt(t.x, t.d, wet))
+    }
+    assert.ok(t.d >= d + 44 && max < 1, name)
+    assert.ok(t.wear > 0)
+    if (d === 6286) assert.equal(deep > 0, wet)
+    if (d === 3286) {
+      assert.ok(t.ruts.length > 0 && t.ruts.length <= 500)
+      const saved = restore(JSON.stringify(t))
+      assert.deepEqual(t.ruts, saved.ruts)
+      const key = saved.ruts[44],
+        z = Math.floor(key / 64) / 2,
+        x = trailX(z) + ((key % 64) - 32) / 4
+      assert.equal(rutKey(x, z), key)
+      assert.ok(contact(x, z, saved.ruts) < contact(x, z, []))
+    }
+  }
+}
+for (const d of [1406, 6286]) {
+  const t = Object.assign(fresh(true), { x: trailX(d), d, time: 555, seed: 80 })
+  assert.ok(depthAt(t.x, t.d, true) > wading[3])
+  t.winch = findAnchor(t)
+  assert.ok(t.winch >= 0)
+  step(t, 0, 0, true, 1 / 60, 3)
+  assert.equal(t.winch, -1)
+  t.winch = findAnchor(t)
+  for (let i = 0; i < 900 && t.winch >= 0; i++) step(t, 0, 0, false, 1 / 60, 3)
+  assert.equal(t.winch, -1)
+  assert.ok(depthAt(t.x, t.d, true) < wading[3])
+  step(t, 1, 0, false, 1 / 60, 3)
+  assert.ok(t.v > 0)
+}
+{
+  const t = Object.assign(fresh(), { x: base(700), d: 700 })
+  cycleRange(t)
+  assert.ok(t.low)
+  cycleRange(t)
+  assert.ok(t.crawl)
+  for (let i = 0; i < 180; i++) step(t, 1, 0, false, 1 / 60, 2)
+  assert.ok(t.v > 0 && t.v <= 2.21)
+  cycleRange(t)
+  assert.ok(!t.low && !t.crawl)
+  const legacy: any = fresh()
+  for (const k of ['crawl', 'locked', 'ruts', 'psi', 'wear', 'slip', 'winch'])
+    delete legacy[k]
+  assert.equal(restore(JSON.stringify(legacy)).psi, 32)
+  assert.throws(() => restore(JSON.stringify({ ...legacy, ruts: [null] })))
+}
+console.log(
+  'Six dry and wet trail drives, rut persistence, winching, Crawl and old saves passed',
+)

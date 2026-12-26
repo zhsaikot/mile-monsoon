@@ -1,0 +1,457 @@
+import * as T from 'three'
+import {
+  anchors,
+  clamp,
+  contact,
+  depthAt,
+  ford,
+  grooveMap,
+  height,
+  onTrail,
+  relief,
+  road,
+  rutKey,
+  shortcuts,
+  spurs,
+  surface,
+  trailWidth,
+  trailX,
+  type Trip,
+} from './trip'
+import { foliage, type surfaces } from './valley'
+
+export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
+  const rain = { value: 0 },
+    clock = { value: 0 }
+  const soil = maps.earth
+  soil.bumpMap = soil.map
+  soil.bumpScale = 0.007
+  soil.envMap = maps.env
+  soil.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, {
+      stones: { value: maps.stone.map },
+      meadow: { value: maps.grass.map },
+      rain,
+    })
+    s.vertexShader =
+      'attribute float groove; varying float cut;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ncut=groove;',
+      )
+    s.fragmentShader =
+      'uniform sampler2D stones,meadow;uniform float rain; varying float cut;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+ vec2 p=vMapUv*3.4;
+ vec3 grit=texture2D(stones,vMapUv*2.6).rgb;
+ float patchiness=texture2D(map,vMapUv*.31).r;
+ float track=exp(-pow(abs(abs(p.x)-.84-.06*sin(p.y*.94))/(.12+.11*grit.r),2.));
+ float edge=smoothstep(1.93,2.8,abs(p.x)+patchiness*.39+grit.g*.3);
+ float water=rain*clamp(track*.92+cut*1.72-.35-patchiness*.81+.33*sin(p.y*2.3+p.x)+grit.r*.43,0.,1.)*(1.-edge);
+ vec3 dirt=mix(texture2D(map,vMapUv).rgb,grit,smoothstep(.24,.87,patchiness+grit.g*.5)*.77);
+ diffuseColor.rgb*=mix(dirt,texture2D(meadow,vMapUv*1.6).rgb*vec3(.66,1.31,.48),edge)*(1.-rain*.28-water*.28-cut*.31);
+ `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+ roughnessFactor=mix(.92-.24*rain,.12,smoothstep(.13,.9,water));`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+ normal=normalize(mix(normal,mat3(viewMatrix)*vec3(0.,1.,0.),smoothstep(.5,.98,water))); `,
+        )
+  }
+  const water = new T.MeshStandardMaterial({
+    color: 0x598c85,
+    envMap: maps.env,
+    envMapIntensity: 0.78,
+    transparent: true,
+    opacity: 0.62,
+    roughness: 0.17,
+    metalness: 0.21,
+    bumpMap: maps.stone.map,
+    bumpScale: 0.002,
+    depthWrite: false,
+  })
+  water.onBeforeCompile = (s) => {
+    s.uniforms.flow = clock
+    s.fragmentShader =
+      'uniform float flow;\n' +
+      s.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+ float crest=sin(32.*vBumpMapUv.x+flow*3.+sin(vBumpMapUv.y*16.))+sin(40.*vBumpMapUv.y+flow*2.);
+ normal=normalize(normal+.041*vec3(crest,0.,sin(crest+flow)));
+ diffuseColor.rgb+=.18*smoothstep(1.79,2.,crest);`,
+      )
+  }
+  const groups: { g: T.Group; mid: number; span: number }[] = []
+  const geom = new T.IcosahedronGeometry(1, 1),
+    v = geom.attributes.position
+  for (let i = 0; i < v.count; i++) {
+    const x = v.getX(i),
+      y = v.getY(i),
+      z = v.getZ(i),
+      k = 1 + 0.148 * Math.sin(5 * x + z) * Math.cos(7 * y - x)
+    v.setXYZ(i, x * k, y * k, z * k)
+  }
+  geom.computeVertexNormals()
+  const dummy = new T.Object3D()
+  let seed = 709
+  const random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const cells = new Map<
+    number,
+    {
+      pos: T.BufferAttribute
+      cut: T.BufferAttribute
+      index: number
+      y: number
+    }[]
+  >()
+  const crossings: { mesh: T.Mesh; d: number; row: number }[] = []
+  for (const [a, b] of [
+    ...shortcuts,
+    ...spurs.map((p) => [p.d - 44, p.d + 44]),
+  ]) {
+    for (let start = a; start < b; start += 80) {
+      const end = Math.min(start + 80, b),
+        mid = (start + end) / 2
+      const g = new T.Group()
+      scene.add(g)
+      groups.push({ g, mid, span: (end - start) / 2 })
+      const verge = foliage(maps.understory, false),
+        trees = foliage(maps.canopy, true)
+      for (let d = start; d < end; d += 0.59) {
+        for (const side of [-1, 1]) {
+          const x = trailX(d) + side * (trailWidth(d) - 0.2 + random() * 0.98)
+          if (Math.abs(x - road(d)) < 5.48) continue
+          const scale = 0.45 + 0.92 * random()
+          verge.add(
+            random() > 0.43 ? 0 : 2,
+            x,
+            height(d) - 0.21,
+            d,
+            scale * 1.59,
+            scale,
+            0.9 - random() * 1.8,
+            0.73,
+          )
+          if (Math.abs(d - 4236) < 42 && side < 0) {
+            for (let k = 0; k < 6; k++)
+              verge.add(
+                2,
+                x - 2.55 * k,
+                height(d) - 0.32,
+                d,
+                3.3,
+                1.72,
+                0.55,
+                0.86,
+              )
+          }
+          if (
+            side < 0 &&
+            !spurs.some((p) => Math.abs(d - p.d) < 45) &&
+            random() < 0.21
+          ) {
+            trees.add(
+              0,
+              x - 1.7,
+              height(d) - 0.27,
+              d,
+              9,
+              11 + random() * 5,
+              0.4,
+              1,
+            )
+          }
+        }
+      }
+      for (const a of anchors)
+        if (a.d >= start && a.d < end)
+          for (const angle of [0, 1.54])
+            trees.add(
+              0,
+              a.x,
+              height(a.d) + 2.26,
+              a.d,
+              7.8,
+              8.5,
+              angle,
+              0.93,
+              true,
+            )
+      g.add(verge.mesh(), trees.mesh())
+      const half = spurHalf(mid),
+        cols = half * 2 + 1
+      const grid = new T.PlaneGeometry(
+        half / 2,
+        end - start,
+        cols - 1,
+        (end - start) * 2,
+      )
+      const pos = grid.getAttribute('position') as T.BufferAttribute,
+        uv = grid.getAttribute('uv')
+      const cut = new T.BufferAttribute(new Float32Array(pos.count), 1)
+      const rgb = new T.BufferAttribute(new Float32Array(pos.count * 3), 3)
+      const tint = new T.Color()
+      for (let i = 0; i < pos.count; i++) {
+        const d = end - Math.floor(i / cols) * 0.5,
+          u = ((i % cols) - half) * 0.25,
+          x = trailX(d) + u,
+          edge = Math.abs(x - road(d))
+        const y = height(d) + (edge < 5.35 ? -0.035 : 0.026) + relief(x, d)
+        pos.setXYZ(i, x, y, -d)
+        uv.setXY(i, u / 3.4, d / 3.4)
+        const s = surface(x, d, false)
+        tint.set(
+          s === 'Stone' || s === 'Wet stone'
+            ? 0xe0dfd4
+            : s === 'Sand'
+              ? 0xffebc7
+              : s === 'Moss'
+                ? 0x749454
+                : s === 'Mud'
+                  ? 0x926b53
+                  : 0xc7ac90,
+        )
+        rgb.setXYZ(i, tint.r, tint.g, tint.b)
+        if (edge > 5.4) {
+          const key = rutKey(x, d)
+          if (!cells.has(key)) cells.set(key, [])
+          cells.get(key)!.push({ pos, cut, index: i, y })
+        }
+      }
+      grid.setAttribute('color', rgb)
+      grid.setAttribute('groove', cut)
+      grid.computeVertexNormals()
+      const path = new T.Mesh(grid, soil)
+      path.receiveShadow = true
+      g.add(path)
+      const count = (end - start) * (half === 10 ? 18 : 7)
+      const stones = new T.InstancedMesh(geom, maps.stone, count)
+      stones.count = 0
+      for (let i = 0; i < count; i++) {
+        const d = start + random() * (end - start),
+          s = i % 2 ? 1 : -1
+        const side = random() < 0.72,
+          u =
+            s * (side ? half * 0.25 - 0.44 + random() * 0.63 : random() * 1.84),
+          x = trailX(d) + u
+        if (Math.abs(x - road(d)) < 5.65) continue
+        const r = 0.015 + random() ** 2 * (side ? 0.32 : 0.103)
+        dummy.position.set(x, height(d) + 0.012 + relief(x, d), -d)
+        dummy.scale.set(r, r * (0.31 + random() * 0.32), r * 0.87)
+        dummy.rotation.set(random() * 0.21, random() * 6, random() * 0.22)
+        dummy.updateMatrix()
+        stones.setMatrixAt(stones.count, dummy.matrix)
+        stones.setColorAt(
+          stones.count++,
+          tint
+            .set(
+              Math.abs(d - 2436) < 44
+                ? 0xfffff3
+                : surface(x, d, true) === 'Moss'
+                  ? 0x71944d
+                  : 0xbca891,
+            )
+            .multiplyScalar(0.6 + random() * 0.56),
+        )
+      }
+      stones.receiveShadow = true
+      stones.castShadow = true
+      g.add(stones)
+    }
+  }
+  function spurHalf(d: number) {
+    return trailWidth(d) < 4 ? 10 : 16
+  }
+  for (const p of spurs) {
+    const row = p.kind === 'Silt' ? 14 : 7
+    if (!p.depth && row === 7) continue
+    const geo = new T.PlaneGeometry(5, row * 2, 20, row * 4)
+    const mesh = new T.Mesh(geo, water)
+    mesh.frustumCulled = false
+    scene.add(mesh)
+    crossings.push({ mesh, d: p.d, row })
+  }
+  const bark = new T.MeshStandardMaterial({ map: maps.planks, color: 0x69503b })
+
+  const band = new T.MeshBasicMaterial({ color: 0xf6b441 })
+  const trunk = new T.CylinderGeometry(0.138, 0.224, 4.9, 9),
+    strap = new T.CylinderGeometry(0.223, 0.224, 0.147, 10)
+  for (const { x, d } of anchors) {
+    const g = new T.Group()
+    scene.add(g)
+    groups.push({ g, mid: d, span: 0 })
+    g.position.set(x, height(d), -d)
+    const tree = new T.Mesh(trunk, bark)
+    tree.position.y = 2.24
+    tree.castShadow = true
+    g.add(tree)
+    for (const y of [0.73, 1.04]) {
+      const m = new T.Mesh(strap, band)
+      m.position.y = y
+      g.add(m)
+    }
+  }
+  // The cascade drains across the mossy ledge towards the lower bank.
+  const fall = new T.Group()
+  scene.add(fall)
+  groups.push({ g: fall, mid: 1706, span: 6 })
+  for (let j = -4; j <= 4; j++) {
+    const z = 1706 + j * 0.41,
+      x = trailX(z) - 3.46,
+      y = height(z)
+    for (let k = 0; k < 3; k++) {
+      const b = new T.Mesh(geom, maps.stone)
+      b.scale.set(0.73, 0.53, 0.56)
+      b.position.set(x - k * 0.51, y + 0.21 + k * 0.49, -z)
+      fall.add(b)
+    }
+    if (j % 3 !== 0) {
+      const vein = new T.Mesh(new T.PlaneGeometry(0.49, 2.64), water)
+      vein.position.set(x + 0.11, y + 0.79, -z)
+      vein.rotation.set(-0.82, Math.PI / 2, 0, 'YXZ')
+      fall.add(vein)
+    }
+  }
+  const cable = new T.Mesh(new T.CylinderGeometry(0.021, 0.021, 1, 8), band)
+  scene.add(cable)
+  const drops = new T.InstancedMesh(
+    new T.IcosahedronGeometry(1, 0),
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.78 }),
+    132,
+  )
+  scene.add(drops)
+  drops.frustumCulled = false
+  const particles = Array.from({ length: 132 }, () => ({
+    p: new T.Vector3(),
+    v: new T.Vector3(),
+    age: 0,
+    size: 0,
+    tint: new T.Color(),
+  }))
+  let cursor = 0,
+    budget = 0,
+    wetLast = -1
+  let previous = new Map<number, number>(),
+    lastKeys: number[] | undefined,
+    tail = -1,
+    lastLength = 0
+  function deform(key: number, count: number) {
+    for (const { pos, cut, index, y } of cells.get(key) ?? []) {
+      pos.setY(index, y - 0.012 * count)
+      cut.setX(index, count / 4)
+      pos.needsUpdate = cut.needsUpdate = true
+    }
+  }
+  return (t: Trip, focus: number, wet: boolean, time: number, dt: number) => {
+    clock.value = time
+    rain.value = +wet
+    if (
+      lastKeys !== t.ruts ||
+      lastLength !== t.ruts.length ||
+      tail !== (t.ruts.at(-1) ?? -1)
+    ) {
+      const next = grooveMap(t.ruts)
+      for (const k of previous.keys()) if (!next.has(k)) deform(k, 0)
+      for (const [k, n] of next) if (previous.get(k) !== n) deform(k, n)
+      previous = new Map(next)
+      lastLength = t.ruts.length
+      lastKeys = t.ruts
+      tail = t.ruts.at(-1) ?? -1
+    }
+    groups.forEach(
+      ({ g, mid, span }) => (g.visible = Math.abs(mid - focus) < span + 115),
+    )
+    for (const { mesh, d, row } of crossings) {
+      mesh.visible = Math.abs(focus - d) < 125 && ford(d, wet) > 0
+      if (wetLast === +wet) continue
+      const geo = mesh.geometry,
+        pos = geo.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        const z = d + row - Math.floor(i / 21) * 0.5,
+          x = trailX(z) + ((i % 21) - 10) * 0.25
+        const depth = depthAt(x, z, wet)
+        pos.setXYZ(
+          i,
+          x,
+          height(z) + depth + (depth < 0.008 ? -0.12 : 0.033),
+          -z,
+        )
+      }
+      pos.needsUpdate = true
+      geo.computeVertexNormals()
+    }
+    wetLast = +wet
+    const anchor = anchors[t.winch]
+    cable.visible = !!anchor
+    if (anchor) {
+      const a = new T.Vector3(t.x, contact(t.x, t.d, t.ruts) + 0.58, -t.d),
+        b = new T.Vector3(anchor.x, height(anchor.d) + 0.81, -anchor.d)
+      cable.position.lerpVectors(a, b, 0.5)
+      cable.scale.y = a.distanceTo(b)
+      cable.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        b.sub(a).normalize(),
+      )
+    }
+    const speed = Math.abs(t.v),
+      depth = depthAt(t.x, t.d, wet),
+      mud = surface(t.x, t.d, wet) === 'Mud'
+    const splashing =
+      t.mode === 'drive' &&
+      (depth > 0 || mud || (wet && onTrail(t.x, t.d))) &&
+      (speed > 0.45 || t.slip > 0.2)
+    if (splashing) {
+      budget += dt * Math.min(180, 12 * speed + 80 * t.slip)
+      while (budget >= 1) {
+        budget--
+        const q = particles[cursor++ % particles.length],
+          side = cursor % 2 ? 1 : -1,
+          a = t.a + side * 1.57
+        const force = Math.min(1.7, 0.37 + speed * 0.09 + depth + t.slip)
+        q.p.set(
+          t.x + 0.88 * Math.sin(a),
+          contact(t.x, t.d, t.ruts) + depth + 0.086,
+          -t.d - 0.88 * Math.cos(a),
+        )
+        q.v.set(
+          Math.sin(a) * (1 + random()) - Math.sin(t.a) * t.v * 0.42,
+          force * (1 + random() * 2.2),
+          -Math.cos(a) * (1 + random()) + Math.cos(t.a) * t.v * 0.42,
+        )
+        q.age = 0.54
+        q.size = 0.013 + random() * 0.036
+        q.tint.set(depth > 0.02 ? 0xc2e4e6 : mud ? 0x775336 : 0x94775c)
+      }
+    }
+    drops.count = 0
+    for (const q of particles) {
+      if (q.age <= 0) continue
+      q.age -= dt
+      q.v.y -= 9.81 * dt
+      q.p.addScaledVector(q.v, dt)
+      if (q.age <= 0 || q.p.y < height(-q.p.z)) {
+        q.age = 0
+        continue
+      }
+      dummy.position.copy(q.p)
+      dummy.scale.setScalar(q.size * Math.min(1, q.age * 6))
+      dummy.updateMatrix()
+      drops.setMatrixAt(drops.count, dummy.matrix)
+      drops.setColorAt(drops.count++, q.tint)
+    }
+    if (drops.count) {
+      drops.instanceMatrix.needsUpdate = true
+      drops.instanceColor!.needsUpdate = true
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {
   road,
+  contact,
   base,
   height,
   terrain,
@@ -288,7 +289,7 @@ export function life(scene: T.Scene) {
           const roadDist = Math.abs(x - road(d))
           dummy.position.set(
             x,
-            height(d) +
+            contact(x, d, t.ruts) +
               (roadDist < 4.6 ? 0.055 : roadDist < 5.35 ? 0.024 : 0.036),
             -d,
           )

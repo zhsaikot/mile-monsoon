@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {
   teaZone,
+  spurAt,
   swampTrees,
   channel,
   km,
@@ -59,7 +60,10 @@ export function surfaces() {
       `
  #include <roughnessmap_fragment>
  float damp = texture2D(roughnessMap, vRoughnessMapUv * .19).g;
- roughnessFactor *= mix(.68,1.42,smoothstep(.63,.85,damp));
+ float lane=pow(abs(sin(vRoughnessMapUv.x*6.3)),6.);
+ float patchy=texture2D(roughnessMap,vRoughnessMapUv*.71+vec2(.2,.8)).g;
+ roughnessFactor *= mix(.6,1.34,smoothstep(.6,.87,damp))*(1.-lane*.22);
+ diffuseColor.rgb*=.91+.14*patchy-.055*lane;
  `,
     )
   }
@@ -78,6 +82,9 @@ export function surfaces() {
   const stone = new T.MeshStandardMaterial({
     map: texture('./stone.webp'),
     color: 0xb09b83,
+    envMap: env,
+    bumpMap: texture('./stone.webp', true),
+    bumpScale: 0.012,
   })
   const trees = texture('./trees.webp'),
     plants = texture('./plants.webp')
@@ -136,7 +143,7 @@ const treeUV = [
     [0.69, 0.999],
   ],
 ]
-function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
+export function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
   const pos: number[] = [],
     uv: number[] = [],
     rgb: number[] = [],
@@ -272,6 +279,7 @@ export function grove(
     const y = height(d)
     for (const s of [-1, 1]) {
       const x = road(d)
+      if (s < 0 && spurAt(d)) continue
       if (s < 0 && d >= 3600 && d < 4000) {
         if (Number.isInteger(d)) {
           for (let k = 0; k < 16; k++) {

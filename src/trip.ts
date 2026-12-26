@@ -211,16 +211,169 @@ export function boatPath(origin: number, index: number, seconds: number) {
     ),
   }
 }
-export const surface = (x: number, d: number, rain: boolean) =>
-  Math.abs(x - road(d)) < 4.6
-    ? rain
-      ? 'Wet road'
-      : 'Asphalt'
-    : fork(d) && Math.abs(x - base(d)) < 4
-      ? rain && d > 660 && d < 895
-        ? 'Mud'
-        : 'Gravel'
-      : 'Grass'
+// The side paths leave and rejoin the west verge. Keep the paved route clear.
+export const spurs = [
+  { d: 1406, name: 'Jaflong ford', kind: 'Stone', depth: 0.31 },
+  { d: 1706, name: 'Bichanakandi cascade', kind: 'Moss', depth: 0.11 },
+  { d: 2436, name: 'Dhalai limestone', kind: 'Sand', depth: 0.16 },
+  { d: 3286, name: 'Ratargul roots', kind: 'Mud', depth: 0.09 },
+  { d: 4236, name: 'Lakkatura tea lanes', kind: 'Earth', depth: 0 },
+  { d: 6286, name: 'Hakaluki floodplain', kind: 'Silt', depth: 0 },
+]
+export const spurAt = (d: number) => spurs.find((p) => Math.abs(d - p.d) <= 44)
+export function trailX(d: number) {
+  const p = spurAt(d)
+  if (!p) return base(d)
+  const f = clamp((44 - Math.abs(d - p.d)) / 28, 0, 1)
+  return road(d) - (8.34 + 0.37 * Math.sin(d * 0.19)) * f * f * (3 - 2 * f)
+}
+export const trailWidth = (d: number) => (spurAt(d) ? 2.65 : 4)
+export function onTrail(x: number, d: number) {
+  return (
+    (fork(d) || !!spurAt(d)) &&
+    Math.abs(x - road(d)) >= 4.6 &&
+    Math.abs(x - trailX(d)) < trailWidth(d)
+  )
+}
+export function ford(d: number, wet: boolean) {
+  const p = spurAt(d)
+  if (!p) return 0
+  const reach = p.kind === 'Silt' ? 14 : 7
+  return (
+    (p.kind === 'Silt' ? (wet ? 0.39 : 0) : p.depth * (wet ? 1.38 : 1)) *
+    clamp((reach - Math.abs(d - p.d)) / 3, 0, 1)
+  )
+}
+export function depthAt(x: number, d: number, wet: boolean) {
+  if (wet && poolAt(x, d)) return 0.065
+  if (!onTrail(x, d)) return 0
+  const lateral = Math.abs(x - trailX(d))
+  return (
+    ford(d + 0.48 * Math.sin(3 * x + d), wet) *
+    clamp((2.39 + 0.16 * Math.sin(d * 2.4) - lateral) / 0.64, 0, 1)
+  )
+}
+export function surface(x: number, d: number, rain: boolean) {
+  if (Math.abs(x - road(d)) < 4.6) return rain ? 'Wet road' : 'Asphalt'
+  if (!onTrail(x, d)) return 'Grass'
+  const kind = spurAt(d)?.kind
+  if (kind === 'Silt') return rain ? 'Mud' : 'Silt'
+  if (kind === 'Moss' || kind === 'Stone')
+    return kind === 'Moss' && Math.sin(d * 1.7 + x) > 0.05
+      ? 'Moss'
+      : rain || ford(d, false) > 0
+        ? 'Wet stone'
+        : 'Stone'
+  if (kind === 'Sand') return Math.abs(x - trailX(d)) < 1.22 ? 'Sand' : 'Stone'
+  if (kind === 'Mud' || (rain && d > 660 && d < 895)) return 'Mud'
+  if (kind === 'Earth') return rain ? 'Mud' : 'Earth'
+  return 'Gravel'
+}
+// Centimetre-scale wheel grooves are stored in a bounded, serializable trail grid.
+export function rutKey(x: number, d: number) {
+  return Math.round(d * 2) * 64 + 32 + Math.round((x - trailX(d)) * 4)
+}
+const grooves = new WeakMap<number[], Map<number, number>>()
+export function grooveMap(keys: number[]) {
+  let m = grooves.get(keys)
+  if (!m) {
+    m = new Map()
+    for (const k of keys) m.set(k, (m.get(k) || 0) + 1)
+    grooves.set(keys, m)
+  }
+  return m
+}
+function dig(t: Trip, x: number, d: number) {
+  if (!onTrail(x, d)) return
+  const k = rutKey(x, d),
+    m = grooveMap(t.ruts)
+  if ((m.get(k) || 0) >= 4) return
+  if (t.ruts.length >= 500) {
+    const old = t.ruts.shift()!,
+      count = m.get(old)!
+    if (count === 1) m.delete(old)
+    else m.set(old, count - 1)
+  }
+  t.ruts.push(k)
+  m.set(k, (m.get(k) || 0) + 1)
+}
+export function relief(x: number, d: number) {
+  if (!onTrail(x, d)) return 0
+  const p = spurAt(d),
+    a = x - trailX(d),
+    l = Math.abs(a)
+  const edge =
+    clamp((Math.abs(x - road(d)) - 5.36) * 1.4, 0, 1) *
+    clamp((trailWidth(d) - l) * 2, 0, 1)
+  const cut = Math.exp(-(((l - 0.85) / 0.21) ** 2))
+  const rock = p?.kind === 'Stone' || p?.kind === 'Moss' || p?.kind === 'Sand'
+  const roots =
+    p?.kind === 'Mud' ? 0.081 * Math.max(0, Math.sin(2 * d + 1.4 * a)) ** 8 : 0
+  const tea =
+    p?.kind === 'Earth'
+      ? 0.23 * (1 + Math.sin(d * 0.36)) * (0.6 + 0.34 * Math.sin(a))
+      : 0
+  const r =
+    Math.sin(a * 3 + d * 1.7) * Math.cos(d * 0.88 - a) +
+    0.33 * Math.sin(a * 7 - d * 3)
+  return edge * (roots + tea + (rock ? 0.074 : 0.031) * r - 0.038 * cut)
+}
+export function contact(x: number, d: number, keys: number[]) {
+  if (!onTrail(x, d)) return height(d)
+  return (
+    height(d) + relief(x, d) - 0.012 * (grooveMap(keys).get(rutKey(x, d)) || 0)
+  )
+}
+export const anchors = [
+  ...shortcuts,
+  ...spurs.map((p) => [p.d - 44, p.d + 44]),
+].flatMap(([a, b]) => {
+  const result: { x: number; d: number }[] = []
+  for (let d = a + 16; d < b - 7; d += 19) {
+    if (spurAt(d)?.kind === 'Silt' && Math.abs(d - 6286) < 14) continue
+    const x = trailX(d) - trailWidth(d) - 0.34
+    if (Math.abs(x - road(d)) > 7) result.push({ x, d })
+  }
+  return result
+})
+// Add two bank trees beyond the seasonal high water line.
+for (const d of [6270, 6302]) anchors.push({ x: trailX(d) - 2.94, d })
+export function findAnchor(t: Trip) {
+  let best = -1,
+    score = Infinity
+  anchors.forEach(({ x, d }, i) => {
+    const gap = Math.hypot(x - t.x, d - t.d)
+    const behind = (x - t.x) * Math.sin(t.a) + (d - t.d) * Math.cos(t.a) < 0
+    if (gap > 3 && gap < 24 && gap + (behind ? 12 : 0) < score) {
+      best = i
+      score = gap + (behind ? 12 : 0)
+    }
+  })
+  return best
+}
+export function cycleRange(t: Trip) {
+  if (t.crawl) {
+    t.low = false
+    t.crawl = false
+  } else if (t.low) t.crawl = true
+  else t.low = true
+}
+export function tractionAt(x: number, d: number, wet: boolean) {
+  const s = surface(x, d, wet)
+  return {
+    Asphalt: 1,
+    'Wet road': 0.81,
+    Grass: 0.72,
+    Gravel: 0.72,
+    Mud: 0.48,
+    Moss: wet ? 0.32 : 0.46,
+    Stone: 0.83,
+    'Wet stone': 0.59,
+    Sand: 0.56,
+    Silt: 0.61,
+    Earth: 0.75,
+  }[s]
+}
 const riverDefaults = {
   job: -1,
   stage: 0,
@@ -228,6 +381,13 @@ const riverDefaults = {
   gps: -1,
   camp: 0,
   mudLevel: 0,
+  crawl: false,
+  locked: false,
+  psi: 32,
+  wear: 0,
+  slip: 0,
+  winch: -1,
+  ruts: [] as number[],
   photos: [] as string[],
   surmaDock: 9,
   piyainDock: 1466,
@@ -241,6 +401,7 @@ const riverDefaults = {
 }
 export const fresh = (free = false) => ({
   ...riverDefaults,
+  ruts: [] as number[],
   version: 2,
   free,
   seed: Math.floor(Math.random() * 10000),
@@ -309,7 +470,13 @@ export function restore(raw: string) {
       (typeof v === 'number' && !Number.isFinite(a)) ||
       typeof v !== typeof a ||
       (Array.isArray(v) &&
-        (!Array.isArray(a) || a.some((s: any) => typeof s !== 'string')))
+        (!Array.isArray(a) ||
+          (k === 'ruts'
+            ? a.length > 500 ||
+              a.some(
+                (n: number) => !Number.isSafeInteger(n) || n < 0 || n > 1000000,
+              )
+            : a.some((s: any) => typeof s !== 'string'))))
     )
       throw Error()
   }
@@ -335,6 +502,13 @@ export function restore(raw: string) {
     t.boatSpeed = 0
   }
   if (
+    t.psi < 18 ||
+    t.psi > 36 ||
+    t.wear < 0 ||
+    t.wear > 100 ||
+    t.slip < 0 ||
+    t.slip > 1 ||
+    (t.crawl && !t.low) ||
     t.mudLevel < 0 ||
     t.mudLevel > 1 ||
     !Number.isSafeInteger(t.jobDay) ||
@@ -377,6 +551,9 @@ export function restore(raw: string) {
   // A pre-river save may put the walker in the new channel.
   const bank = channel(t.pd)
   if (t.mode === 'walk' && bank && t.px < bank.near + 1) t.px = road(t.pd) - 6
+  t.winch = -1
+  t.slip = 0
+  t.ruts = [...t.ruts]
   return t as Trip
 }
 export function pay(t: Trip, cost: number, item?: string) {
@@ -442,12 +619,19 @@ export function clear(x: number, d: number, r: number) {
     d <= routeEnd &&
     Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) <= 15 &&
     !(channel(d) && x < road(d) - 11.25 - (r < 1 ? 2 : 0)) &&
+    !anchors.some(
+      (a) =>
+        Math.abs(a.d - d) < 1.1 &&
+        Math.hypot(a.x - x, a.d - d) < (r > 1 ? 1.1 : 0.4),
+    ) &&
     !obstacles.some(
       ([cx, cd, w, l]) => Math.abs(x - cx) < w + r && Math.abs(d - cd) < l + r,
     )
   )
 }
 export function recover(t: Trip) {
+  t.winch = -1
+  t.slip = 0
   if (!t.free && t.fuel > 0) t.money -= Math.min(50, t.money)
   t.fuel = Math.max(t.fuel, 20)
   t.mode = 'drive'
@@ -457,6 +641,7 @@ export function recover(t: Trip) {
   t.x = path(t.d)
   t.a = Math.atan(path(t.d + 1) - t.x)
 }
+export const wading = [0.52, 0.55, 0.58, 0.21, 0.24, 0.22, 0.33, 0.26]
 export function step(
   t: Trip,
   throttle: number,
@@ -482,24 +667,108 @@ export function step(
   if (t.mode !== 'boat' || trafficClear(t.px, t.pd, nextClock))
     t.riverClock = nextClock
   if (t.mode === 'boat') sail(t, throttle, turn, brake, h)
-  if (!drive) return
+  if (!drive) {
+    t.winch = -1
+    t.slip = 0
+    return
+  }
   const s = surface(t.x, t.d, rain),
     mud = s === 'Mud',
-    rough = s === 'Grass' || mud
+    rough = s !== 'Asphalt' && s !== 'Wet road' && s !== 'Gravel'
   const [power, turnRate, traction, stopping, consumption] =
     handling[vehicle] || handling[0]
-  const flooded = rain && poolAt(t.x, t.d)
-  const grip =
-    (flooded ? 0.66 : 1) *
-    (rough || s === 'Gravel' ? traction : 1) *
-    (mud ? 0.48 : s === 'Wet road' ? 0.81 : s === 'Asphalt' ? 1 : 0.72)
+  const depth = depthAt(t.x, t.d, rain),
+    trail = onTrail(t.x, t.d)
+  const fordLimit = wading[vehicle] ?? 0.3
+  const flooded = depth > fordLimit
+  const off = rough || s === 'Gravel'
+  const ca = Math.cos(t.a),
+    sa = Math.sin(t.a)
+  let grip = tractionAt(t.x, t.d, rain)
+  if (off) {
+    let sum = 0
+    for (const z of [-1.32, 1.32]) {
+      const left = tractionAt(
+        t.x + sa * z - 0.83 * ca,
+        t.d + ca * z + 0.83 * sa,
+        rain,
+      )
+      const right = tractionAt(
+        t.x + sa * z + 0.83 * ca,
+        t.d + ca * z - 0.83 * sa,
+        rain,
+      )
+      sum += t.locked
+        ? Math.max(left, right)
+        : 0.65 * Math.min(left, right) + 0.175 * (left + right)
+    }
+    grip =
+      (0.35 * grip + 0.325 * sum) *
+      traction *
+      (t.locked ? 1.09 : 1) *
+      (1 + (32 - t.psi) * (mud || s === 'Sand' ? 0.018 : 0.008))
+  } else grip *= 1 - (32 - t.psi) * 0.005
+  grip *=
+    (1 - 0.003 * t.wear) * (depth > 0 ? 1 - Math.min(0.62, depth * 1.35) : 1)
+  const pulling = throttle !== 0 && t.fuel > 0 && !brake && t.v * throttle >= 0
+  t.slip =
+    pulling && !flooded && off
+      ? clamp((0.84 - grip) * (t.crawl ? 0.09 : t.low ? 0.38 : 1.2), 0, 0.85)
+      : 0
   const limit =
-    Math.min(t.low ? 9 : rough ? 13 : 24, mud ? (t.low ? 9 : 5) : 26) *
+    Math.min(
+      t.crawl ? 2.2 : t.low ? 9 : rough ? 13 : 24,
+      mud ? (t.low ? 9 : 5) : 26,
+      depth > 0.09 ? 6 : 26,
+    ) *
     (0.65 + t.condition * 0.0035)
   const driveForce =
-    throttle * t.v < 0 ? 10 : !t.fuel ? 0 : (t.low ? 8 : 5) * grip * power
-  const grade = (height(t.d + 1) - height(t.d - 1)) * 0.5 * Math.cos(t.a)
-  t.v += h * (throttle * driveForce - grade * 8 - t.v * Math.abs(t.v) * 0.006)
+    throttle * t.v < 0
+      ? 10
+      : !t.fuel || flooded
+        ? 0
+        : (t.low ? 8 : 5) * grip * power
+  const grade =
+    (height(t.d + 1) - height(t.d - 1)) * 0.5 * ca +
+    (trail
+      ? (relief(t.x + sa * 0.8, t.d + ca * 0.8) -
+          relief(t.x - sa * 0.8, t.d - ca * 0.8)) /
+        1.6
+      : 0)
+  const anchor = anchors[t.winch]
+  if (anchor) {
+    const dx = anchor.x - t.x,
+      dd = anchor.d - t.d,
+      gap = Math.hypot(dx, dd)
+    const pull = Math.min(gap - 2.8, h * 1.55)
+    if (brake || gap > 25 || pull <= 0) {
+      t.winch = -1
+      t.v = 0
+      return
+    }
+    const x = t.x + (pull * dx) / gap,
+      d = t.d + (pull * dd) / gap
+    if (
+      !clear(x, d, 2.05) ||
+      (treeDown(t) && Math.abs(d - 770) < 5 && Math.abs(x - base(d)) < 4.5)
+    ) {
+      t.winch = -1
+      return
+    }
+    t.x = x
+    t.d = d
+    t.v = 0
+    t.distance += pull
+    t.slip = 0
+    if (gap <= 2.8 + pull + 0.001) t.winch = -1
+    return
+  }
+  t.v +=
+    h *
+    (throttle * driveForce -
+      grade * 8 -
+      t.v * Math.abs(t.v) * (0.006 + depth * 0.05) -
+      t.v * depth * 2)
   t.v =
     Math.sign(t.v) *
     Math.max(
@@ -507,7 +776,7 @@ export function step(
       Math.abs(t.v) -
         h *
           (brake
-            ? 17 * stopping
+            ? 17 * stopping * (off ? Math.min(1, 0.46 + grip * 0.56) : 1)
             : !throttle && Math.abs(t.v) < 0.5
               ? 2
               : rough
@@ -522,6 +791,7 @@ export function step(
     t.steer *
     grip *
     turnRate *
+    (t.locked ? 0.79 : 1) *
     Math.sign(t.v) *
     Math.min(1.25, Math.abs(t.v) * 0.34)
   const ds = t.v * h,
@@ -548,10 +818,30 @@ export function step(
     t.x = x
     t.d = d
   }
+  if (
+    trail &&
+    (mud || s === 'Sand' || s === 'Silt') &&
+    (Math.floor(t.distance * 3) !==
+      Math.floor((t.distance + Math.abs(ds)) * 3) ||
+      t.slip > 0.32)
+  ) {
+    for (const side of [-1, 1])
+      dig(t, x + ca * 0.84 * side - sa * 1.35, d - sa * 0.84 * side - ca * 1.35)
+  }
+  t.wear = clamp(
+    t.wear +
+      Math.abs(ds) *
+        (off ? 0.007 : 0.00085) *
+        (1 + Math.abs(t.psi - 32) * 0.031) +
+      t.slip * h * 0.24,
+    0,
+    100,
+  )
   t.distance += Math.abs(ds)
   t.mudLevel = clamp(
     t.mudLevel +
-      Math.abs(ds) * (mud ? 0.012 : rough ? 0.002 : rain ? -0.001 : 0),
+      Math.abs(ds) *
+        (mud ? 0.012 : depth > 0.1 ? -0.009 : off ? 0.002 : rain ? -0.001 : 0),
     0,
     1,
   )

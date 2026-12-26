@@ -116,6 +116,7 @@ export function gearLabel(v: number, low: boolean) {
   return motor.display(v, low)
 }
 export interface DriveInput {
+  slip?: number
   vehicle?: number
   cabin?: boolean
   v: number
@@ -139,7 +140,8 @@ export function updateSound(
   if (id !== motor.id || (!drive && (motor.rpm !== 840 || motor.gear !== 0)))
     motor = new Engine(id)
   const { speed, load, rpm, blend, stopping } = motor.update(
-    drive?.v ?? 0,
+    (drive?.v ?? 0) +
+      Math.sign(drive?.v || drive?.pedal || 1) * (drive?.slip ?? 0) * 5,
     drive?.pedal ?? 0,
     drive?.brake ?? false,
     drive?.low ?? false,

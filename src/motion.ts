@@ -6,6 +6,7 @@ import {
   obstacles,
   clamp,
   terrain,
+  relief,
   channel,
   trunkAt,
   height,
@@ -27,7 +28,9 @@ export function samplePose(
 }
 export function floorAt(x: number, d: number) {
   const side = Math.min(Math.abs(x - road(d)), Math.abs(x - base(d)))
-  return terrain(x, d) + (side < 5 ? 0.065 : side < 12 ? 0.02 : -0.09)
+  return (
+    terrain(x, d) + relief(x, d) + (side < 5 ? 0.065 : side < 12 ? 0.02 : -0.09)
+  )
 }
 export function blocked(x: number, d: number, r: number) {
   return obstacles.some(

@@ -2,7 +2,7 @@ import { garage } from './garage'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Trip } from './trip'
+import { type Trip, depthAt, rainAt, wading } from './trip'
 import { engineRPM, gearLabel } from './sound'
 
 // Metres relative to a right-hand driver's eye. Separate depth range keeps
@@ -958,8 +958,11 @@ export function makeCabin(id: number) {
   let previous = ''
   function instruments(t: Trip, route: string) {
     const speed = Math.round(Math.abs(t.v) * 3.6),
-      rpm = t.fuel > 0 ? Math.round(engineRPM() / 50) * 50 : 0,
-      gear = gearLabel(t.v, t.low)
+      rpm =
+        t.fuel > 0 && depthAt(t.x, t.d, rainAt(t)) <= wading[id]
+          ? Math.round(engineRPM() / 50) * 50
+          : 0,
+      gear = t.crawl ? 'CR' : gearLabel(t.v, t.low)
     const key = [
       speed,
       rpm,

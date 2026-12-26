@@ -1,4 +1,15 @@
 import {
+  anchors,
+  findAnchor,
+  depthAt,
+  spurs,
+  spurAt,
+  trailX,
+  cycleRange,
+  wading,
+  onTrail,
+} from './trip'
+import {
   accept,
   jobs,
   offers,
@@ -155,6 +166,31 @@ function bearing(x: number, d: number) {
   return arrow + ' ' + Math.ceil(distance(x, d)) + ' m'
 }
 function objective() {
+  if (t.mode === 'drive') {
+    const a = anchors[t.winch],
+      depth = depthAt(t.x, t.d, rainAt(t)),
+      p = spurAt(t.d)
+    if (a)
+      return (
+        'Winching · ' +
+        Math.ceil(Math.hypot(t.x - a.x, t.d - a.d)) +
+        ' m · Brake to release'
+      )
+    if (depth > wading[opt.vehicle])
+      return 'Engine flooded · X / Explore → Winch'
+    if (depth > 0.07)
+      return 'Ford · ' + Math.round(depth * 100) + ' cm · Slow & steady'
+    if (p && onTrail(t.x, t.d))
+      return p.name + ' · ' + surface(t.x, t.d, rainAt(t))
+    const ahead = spurs.find((q) => {
+      const gap = (q.d - t.d) * Math.sign(Math.cos(t.a))
+      return gap > 22 && gap < 71
+    })
+    if (ahead)
+      return (Math.cos(t.a) > 0 ? 'Left' : 'Right') + ' fork · ' + ahead.name
+    if (t.slip > 0.35) return 'Slipping · Use low range or lock differential'
+  }
+
   if (t.mode === 'boat') {
     if (has('birdHunt') && !has('kingfisher') && Math.abs(t.pd - 3350) < 80)
       return 'Kingfisher ' + bearing(wildlife.x, wildlife.d)
@@ -373,9 +409,9 @@ function controls() {
     hand.onlostpointercapture = () => held.delete('brake')
     if (t.mode === 'drive')
       button(
-        t.low ? '4L' : '4H',
+        t.crawl ? 'Crawl' : t.low ? '4L' : '4H',
         () => {
-          t.low = !t.low
+          cycleRange(t)
           controls()
         },
         '',
@@ -403,7 +439,8 @@ function update() {
       Math.round(deg / 45)
     ]
   const speed = Math.round(Math.abs(t.v) * 3.6),
-    gear = gearLabel(t.v, t.low)
+    gear =
+      (t.crawl ? 'Crawl' : gearLabel(t.v, t.low)) + (t.locked ? ' · Lock' : '')
   hud.querySelector('.nav')!.innerHTML =
     '<small>Day ' +
     t.day +
@@ -586,7 +623,7 @@ function map() {
     t.phone ? 'Route map' : 'Paper map',
     'Sylhet, Bangladesh · Fictional route\n7.6 km · Surma Ghat to Lawachara · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
-      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Tap a stop to navigate.',
+      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Amber side tracks lead to six optional trails. Tap a stop to navigate.',
   )
   const strip = document.createElement('div')
   strip.className = 'sylhet'
@@ -620,6 +657,13 @@ function map() {
     for (let d = a; d <= b; d += 2) g.lineTo(X(base(d)), Y(d))
     g.strokeStyle = '#ad7438'
     g.lineWidth = 5
+    g.stroke()
+  }
+  for (const p of spurs) {
+    g.beginPath()
+    for (let d = p.d - 44; d <= p.d + 44; d += 2) g.lineTo(X(trailX(d)), Y(d))
+    g.strokeStyle = '#ffb02f'
+    g.lineWidth = 4
     g.stroke()
   }
   km.forEach((d, i) => {
@@ -892,6 +936,92 @@ function camp(d: number) {
   })
   button('Return to camp', resume, 'primary')
 }
+function winch() {
+  if (t.winch >= 0) {
+    t.winch = -1
+    toast('Winch released')
+    return
+  }
+  if (Math.abs(t.v) > 0.6) return toast('Stop before attaching')
+  const index = findAnchor(t)
+  if (index < 0) return toast('Move within 24 m of a yellow-banded tree')
+  auto = false
+  t.winch = index
+  toast('Cable attached · Brake to release')
+}
+function wheelView(side: number) {
+  if (lightweight) return toast('Tyre cameras need 3D')
+  cam = cam === side ? 0 : side
+  yaw = pitch = 0
+  toast(
+    cam === 0
+      ? 'Chase camera'
+      : (side === 3 ? 'Left' : 'Right') + ' tyre · C to return',
+  )
+}
+function trailPanel() {
+  const a = findAnchor(t)
+  panel(
+    'Trail controls',
+    vehicleName() +
+      ' · ' +
+      surface(t.x, t.d, rainAt(t)) +
+      ' · ' +
+      Math.round(depthAt(t.x, t.d, rainAt(t)) * 100) +
+      ' cm water / ' +
+      Math.round(wading[opt.vehicle] * 100) +
+      ' cm limit\n' +
+      t.psi +
+      ' PSI · ' +
+      Math.round(t.wear) +
+      '% tyre wear · ' +
+      Math.round(t.mudLevel * 100) +
+      '% dirt\nLow pressure helps on soft ground. Lock improves uneven traction and widens turns. Use a yellow-banded tree for recovery.',
+    resume,
+    'Off road',
+  )
+  button('Range · ' + (t.crawl ? 'Crawl' : t.low ? '4L' : '4H'), () => {
+    cycleRange(t)
+    trailPanel()
+  })
+  button('Differential · ' + (t.locked ? 'Locked' : 'Open'), () => {
+    t.locked = !t.locked
+    trailPanel()
+  })
+  button('Pressure · ' + t.psi + ' PSI', () => {
+    if (Math.abs(t.v) > 0.6) return toast('Park before changing pressure')
+    t.psi = t.psi === 32 ? 24 : t.psi === 24 ? 18 : 32
+    trailPanel()
+  })
+  button(
+    t.winch >= 0
+      ? 'Release winch'
+      : a < 0
+        ? 'Winch · No tree nearby'
+        : 'Winch · Pull to tree ' +
+          Math.ceil(Math.hypot(anchors[a].x - t.x, anchors[a].d - t.d)) +
+          ' m',
+    () => {
+      resume()
+      winch()
+    },
+  )
+  if (!lightweight)
+    for (const side of [3, 4])
+      button(side === 3 ? 'Left tyre view' : 'Right tyre view', () => {
+        resume()
+        wheelView(side)
+      })
+  if (t.wear > 0)
+    button('Replace tyres · ' + (t.free ? 'Free' : '180'), () => {
+      if (Math.abs(t.v) > 0.6) return toast('Park to replace tyres')
+      if (!pay(t, t.free ? 0 : 180)) return toast('Not enough credits')
+      t.wear = 0
+      t.psi = 32
+      trailPanel()
+    })
+  button('Back to driving', resume, 'primary')
+}
 function glove() {
   panel(
     'Glovebox',
@@ -906,6 +1036,7 @@ function glove() {
       (t.charging ? 'USB connected' : 'USB idle'),
     explore,
   )
+  button('Trail controls', trailPanel)
   button('GPS & stops', map)
   button(t.charging ? 'Disconnect phone' : 'Plug phone into car', () => {
     t.charging = !t.charging
@@ -924,8 +1055,8 @@ function glove() {
       } else toast('Not enough credits')
     })
   if (t.mudLevel > 0)
-    button('Wash vehicle · 30', () => {
-      if (pay(t, 30)) {
+    button('Wash vehicle · ' + (t.free ? 'Free' : '30'), () => {
+      if (pay(t, t.free ? 0 : 30)) {
         t.mudLevel = 0
         glove()
       } else toast('Not enough credits')
@@ -959,7 +1090,10 @@ function explore() {
     jobsPanel,
     'primary',
   )
-  if (t.mode === 'drive') button('Glovebox & fuel', glove)
+  if (t.mode === 'drive') {
+    button('Trail controls', trailPanel)
+    button('Glovebox & fuel', glove)
+  }
   if (here) {
     const info = document.createElement('p')
     info.textContent =
@@ -1483,6 +1617,8 @@ function interact() {
       t.pd = d
       t.pa = t.a
       t.mode = 'walk'
+      t.winch = -1
+      t.slip = 0
       door(opt.fx)
       t.v = 0
       yaw = pitch = 0
@@ -1514,7 +1650,7 @@ function inSeat() {
   return !lightweight && t.mode === 'drive' && cam === 2
 }
 function camera() {
-  cam = (cam + 1) % 3
+  cam = cam >= 3 ? 0 : (cam + 1) % 3
   if (inSeat()) toast('Drag to look · V or double tap to centre')
   yaw = pitch = 0
   update()
@@ -1540,6 +1676,17 @@ function bind() {
       return
     }
     if (paused || e.repeat) return
+    if (t.mode === 'drive' && !key(e)) {
+      if (e.key === '[' || e.key === ']')
+        return wheelView(e.key === '[' ? 3 : 4)
+      if (e.key.toLowerCase() === 'x') return winch()
+      if (e.key.toLowerCase() === 't') return trailPanel()
+      if (e.key.toLowerCase() === 'b') {
+        t.locked = !t.locked
+        toast(t.locked ? 'Differential locked' : 'Differential open')
+        return
+      }
+    }
     if (inSeat() && e.key.toLowerCase() === 'v') {
       yaw = pitch = 0
       return
@@ -1565,8 +1712,15 @@ function bind() {
     if (k === 'interact') interact()
     if (k === 'camera') t.mode === 'drive' ? camera() : photo()
     if (k === 'map') map()
-    if (k === 'low' && t.mode !== 'boat') {
-      t.low = !t.low
+    if (k === 'low' && t.mode === 'drive') {
+      cycleRange(t)
+      toast(
+        t.crawl
+          ? 'Crawl · 8 km/h'
+          : t.low
+            ? '4L · Low range'
+            : '4H · Road range',
+      )
       controls()
     }
     if (k === 'lights' && t.mode !== 'boat') {
@@ -1685,17 +1839,19 @@ function loop(now: number) {
     t.mode === 'drive'
       ? {
           v: t.v,
+          slip: t.slip,
           pedal: throttle,
           brake,
           vehicle: opt.vehicle,
           cabin: inSeat(),
           low: t.low,
-          fuel: t.fuel > 0,
+          fuel:
+            t.fuel > 0 && depthAt(t.x, t.d, rainAt(t)) <= wading[opt.vehicle],
         }
       : undefined,
     dt,
     rainAt(t),
-    ['Mud', 'Grass', 'Gravel'].includes(surface(t.x, t.d, rainAt(t))),
+    !['Asphalt', 'Wet road'].includes(surface(t.x, t.d, rainAt(t))),
     t.mode === 'boat'
       ? 1
       : shore
