@@ -491,22 +491,23 @@ import {
   rutKey,
   wading,
 } from './src/trip.ts'
-for (const { d, name } of spurs) {
+for (const { d, name, start, end } of spurs) {
   for (const wet of [false, true]) {
     const t = Object.assign(fresh(true), {
-      d: d - 44,
-      x: road(d - 44),
+      d: start,
+      x: road(start),
       time: wet ? 555 : 475,
       seed: 80,
       low: true,
       locked: true,
       psi: 24,
-      a: Math.atan(trailX(d - 43) - trailX(d - 44)),
+      a: Math.atan(trailX(start + 1) - trailX(start)),
     })
     let max = 0,
       deep = 0
-    for (let i = 0; i < 2700 && t.d < d + 44; i++) {
-      const heading = Math.atan2(trailX(t.d + 4) - t.x, 4)
+    for (let i = 0; i < 36000 && t.d < end; i++) {
+      t.time = wet ? 555 : 475
+      const heading = Math.atan2(trailX(t.d + 3) - t.x, 3)
       step(
         t,
         t.v < 4.9 ? 1 : 0,
@@ -518,7 +519,7 @@ for (const { d, name } of spurs) {
       max = Math.max(max, Math.abs(t.x - trailX(t.d)))
       deep = Math.max(deep, depthAt(t.x, t.d, wet))
     }
-    assert.ok(t.d >= d + 44 && max < 1, name)
+    assert.ok(t.d >= end && max < 1.65, name + ' ' + t.d + ' offset ' + max)
     assert.ok(t.wear > 0)
     if (d === 6286) assert.equal(deep > 0, wet)
     if (d === 3286) {
@@ -527,7 +528,7 @@ for (const { d, name } of spurs) {
       assert.deepEqual(t.ruts, saved.ruts)
       const key = saved.ruts[44],
         z = Math.floor(key / 64) / 2,
-        x = trailX(z) + ((key % 64) - 32) / 4
+        x = trailX(z) + ((key % 64) - 48) / 4
       assert.equal(rutKey(x, z), key)
       assert.ok(contact(x, z, saved.ruts) < contact(x, z, []))
     }

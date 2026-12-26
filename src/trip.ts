@@ -172,6 +172,18 @@ export function terrain(x: number, d: number) {
         clamp((155 - Math.abs(d - 6350)) / 50, 0, 1) *
           clamp((lateral - 18) / 25, 0, 1) *
           0.94)
+  if (lateral < -12 && spurAt(d)) {
+    const dist = Math.abs(x - trailX(d))
+    const shoulder = smooth((dist - 6) / 22)
+    const shelf =
+      trailHeight(d) + shoulder * (8 + 7 * Math.sin(d / 32 + x / 26))
+    return (
+      normal +
+      (shelf - normal) *
+        smooth((-lateral - 12) / 5) *
+        (1 - smooth((dist - 31) / 26))
+    )
+  }
   const r = channel(d)
   if (!r || lateral <= 11.25) return normal
   // A sloping beach meets a submerged bed, then rises into the far hills.
@@ -211,29 +223,110 @@ export function boatPath(origin: number, index: number, seconds: number) {
     ),
   }
 }
-// The side paths leave and rejoin the west verge. Keep the paved route clear.
+// East ridge routes. The western banks and shortcut roads stay independent.
 export const spurs = [
-  { d: 1406, name: 'Jaflong ford', kind: 'Stone', depth: 0.31 },
-  { d: 1706, name: 'Bichanakandi cascade', kind: 'Moss', depth: 0.11 },
-  { d: 2436, name: 'Dhalai limestone', kind: 'Sand', depth: 0.16 },
-  { d: 3286, name: 'Ratargul roots', kind: 'Mud', depth: 0.09 },
-  { d: 4236, name: 'Lakkatura tea lanes', kind: 'Earth', depth: 0 },
-  { d: 6286, name: 'Hakaluki floodplain', kind: 'Silt', depth: 0 },
+  {
+    start: 146,
+    end: 1506,
+    rise: 38,
+    d: 1406,
+    name: 'Jaflong ford',
+    kind: 'Stone',
+    depth: 0.31,
+  },
+  {
+    start: 1540,
+    end: 2220,
+    rise: 42,
+    d: 1706,
+    name: 'Bichanakandi cascade',
+    kind: 'Moss',
+    depth: 0.11,
+  },
+  {
+    start: 2260,
+    end: 3090,
+    rise: 33,
+    d: 2436,
+    name: 'Dhalai limestone',
+    kind: 'Sand',
+    depth: 0.16,
+  },
+  {
+    start: 3130,
+    end: 3880,
+    rise: 24,
+    d: 3286,
+    name: 'Ratargul roots',
+    kind: 'Mud',
+    depth: 0.09,
+  },
+  {
+    start: 3920,
+    end: 5490,
+    rise: 47,
+    d: 4236,
+    name: 'Lakkatura tea lanes',
+    kind: 'Earth',
+    depth: 0,
+  },
+  {
+    start: 5940,
+    end: 7490,
+    rise: 30,
+    d: 6286,
+    name: 'Hakaluki floodplain',
+    kind: 'Silt',
+    depth: 0,
+  },
 ]
-export const spurAt = (d: number) => spurs.find((p) => Math.abs(d - p.d) <= 44)
+export const spurAt = (d: number) =>
+  spurs.find((p) => d >= p.start && d <= p.end)
+const smooth = (v: number) => {
+  const u = clamp(v, 0, 1)
+  return u * u * (3 - 2 * u)
+}
 export function trailX(d: number) {
   const p = spurAt(d)
-  if (!p) return base(d)
-  const f = clamp((44 - Math.abs(d - p.d)) / 28, 0, 1)
-  return road(d) - (8.34 + 0.37 * Math.sin(d * 0.19)) * f * f * (3 - 2 * f)
+  if (!p) return road(d)
+  const run = d - p.start
+  const bend =
+    17 * Math.sin(run / 32) + 8 * Math.sin(d / 15) + 4 * Math.sin(d / 9)
+  const f = smooth(Math.min(run, p.end - d) / 165)
+  return road(d) + (87 + bend * f) * f
 }
-export const trailWidth = (d: number) => (spurAt(d) ? 2.65 : 4)
-export function onTrail(x: number, d: number) {
+export function trailHeight(d: number) {
+  const p = spurAt(d)
+  if (!p) return height(d)
+  const span = Math.min(d - p.start, p.end - d)
+  const f = smooth((span - 42) / 211)
   return (
-    (fork(d) || !!spurAt(d)) &&
-    Math.abs(x - road(d)) >= 4.6 &&
-    Math.abs(x - trailX(d)) < trailWidth(d)
+    height(d) + f * (p.rise + 4 * Math.sin(d / 49) + 1.6 * Math.sin(d / 19))
   )
+}
+export function trackBed(x: number, d: number) {
+  if (x <= road(d) + 12) return height(d)
+  return terrain(x, d)
+}
+export function trailLength(p: (typeof spurs)[number]) {
+  let length = 0
+  for (let d = p.start; d < p.end; d++)
+    length += Math.hypot(
+      1,
+      trailX(d + 1) - trailX(d),
+      trailHeight(d + 1) - trailHeight(d),
+    )
+  return Math.round(length)
+}
+export const atMouth = (d: number) => {
+  const p = spurAt(d)
+  return !!p && Math.min(d - p.start, p.end - d) < 55
+}
+export function onTrail(x: number, d: number) {
+  const delta = x - road(d)
+  return delta >= 4.6
+    ? !!spurAt(d) && Math.abs(x - trailX(d)) < 3.25
+    : delta <= -4.6 && fork(d) && Math.abs(x - base(d)) < 4
 }
 export function ford(d: number, wet: boolean) {
   const p = spurAt(d)
@@ -256,7 +349,7 @@ export function depthAt(x: number, d: number, wet: boolean) {
 export function surface(x: number, d: number, rain: boolean) {
   if (Math.abs(x - road(d)) < 4.6) return rain ? 'Wet road' : 'Asphalt'
   if (!onTrail(x, d)) return 'Grass'
-  const kind = spurAt(d)?.kind
+  const kind = x > road(d) ? spurAt(d)?.kind : undefined
   if (kind === 'Silt') return rain ? 'Mud' : 'Silt'
   if (kind === 'Moss' || kind === 'Stone')
     return kind === 'Moss' && Math.sin(d * 1.7 + x) > 0.05
@@ -271,7 +364,12 @@ export function surface(x: number, d: number, rain: boolean) {
 }
 // Centimetre-scale wheel grooves are stored in a bounded, serializable trail grid.
 export function rutKey(x: number, d: number) {
-  return Math.round(d * 2) * 64 + 32 + Math.round((x - trailX(d)) * 4)
+  const east = x > road(d)
+  return (
+    Math.round(d * 2) * 64 +
+    (east ? 48 : 16) +
+    Math.round((x - (east ? trailX(d) : base(d))) * 4)
+  )
 }
 const grooves = new WeakMap<number[], Map<number, number>>()
 export function grooveMap(keys: number[]) {
@@ -299,12 +397,12 @@ function dig(t: Trip, x: number, d: number) {
 }
 export function relief(x: number, d: number) {
   if (!onTrail(x, d)) return 0
-  const p = spurAt(d),
-    a = x - trailX(d),
+  const p = x > road(d) ? spurAt(d) : undefined,
+    a = x - (p ? trailX(d) : base(d)),
     l = Math.abs(a)
   const edge =
     clamp((Math.abs(x - road(d)) - 5.36) * 1.4, 0, 1) *
-    clamp((trailWidth(d) - l) * 2, 0, 1)
+    clamp(((p ? 3.25 : 4) - l) * 2, 0, 1)
   const cut = Math.exp(-(((l - 0.85) / 0.21) ** 2))
   const rock = p?.kind === 'Stone' || p?.kind === 'Moss' || p?.kind === 'Sand'
   const roots =
@@ -319,25 +417,27 @@ export function relief(x: number, d: number) {
   return edge * (roots + tea + (rock ? 0.074 : 0.031) * r - 0.038 * cut)
 }
 export function contact(x: number, d: number, keys: number[]) {
-  if (!onTrail(x, d)) return height(d)
+  if (!onTrail(x, d)) return trackBed(x, d)
   return (
-    height(d) + relief(x, d) - 0.012 * (grooveMap(keys).get(rutKey(x, d)) || 0)
+    trackBed(x, d) +
+    relief(x, d) -
+    0.012 * (grooveMap(keys).get(rutKey(x, d)) || 0)
   )
 }
 export const anchors = [
   ...shortcuts,
-  ...spurs.map((p) => [p.d - 44, p.d + 44]),
-].flatMap(([a, b]) => {
+  ...spurs.map((p) => [p.start, p.end, 0]),
+].flatMap(([a, b, west]) => {
   const result: { x: number; d: number }[] = []
   for (let d = a + 16; d < b - 7; d += 19) {
     if (spurAt(d)?.kind === 'Silt' && Math.abs(d - 6286) < 14) continue
-    const x = trailX(d) - trailWidth(d) - 0.34
+    const x = west ? base(d) - 4.34 : trailX(d) - 3.66
     if (Math.abs(x - road(d)) > 7) result.push({ x, d })
   }
   return result
 })
 // Add two bank trees beyond the seasonal high water line.
-for (const d of [6270, 6302]) anchors.push({ x: trailX(d) - 2.94, d })
+for (const d of [6270, 6302]) anchors.push({ x: trailX(d) - 3.66, d })
 export function findAnchor(t: Trip) {
   let best = -1,
     score = Infinity
@@ -461,7 +561,7 @@ export function restore(raw: string) {
     Math.abs(t.v) > 25 ||
     t.pd < -20 ||
     t.pd > routeEnd ||
-    Math.abs(t.px) > 160
+    (Math.abs(t.px) > 160 && Math.abs(t.px - trailX(t.pd)) > 36)
   )
     throw Error()
   for (const [k, v] of Object.entries(fresh())) {
@@ -617,7 +717,8 @@ export function clear(x: number, d: number, r: number) {
   return (
     d >= routeStart &&
     d <= routeEnd &&
-    Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) <= 15 &&
+    (Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) <= 15 ||
+      (!!spurAt(d) && Math.abs(x - trailX(d)) <= 4.85)) &&
     !(channel(d) && x < road(d) - 11.25 - (r < 1 ? 2 : 0)) &&
     !anchors.some(
       (a) =>
@@ -637,7 +738,11 @@ export function recover(t: Trip) {
   t.mode = 'drive'
   t.v = t.steer = 0
   const path =
-    Math.abs(t.x - road(t.d)) < Math.abs(t.x - base(t.d)) ? road : base
+    spurAt(t.d) && Math.abs(t.x - trailX(t.d)) < 6
+      ? trailX
+      : Math.abs(t.x - road(t.d)) < Math.abs(t.x - base(t.d))
+        ? road
+        : base
   t.x = path(t.d)
   t.a = Math.atan(path(t.d + 1) - t.x)
 }
@@ -729,7 +834,7 @@ export function step(
         ? 0
         : (t.low ? 8 : 5) * grip * power
   const grade =
-    (height(t.d + 1) - height(t.d - 1)) * 0.5 * ca +
+    (trackBed(t.x + sa, t.d + ca) - trackBed(t.x - sa, t.d - ca)) * 0.5 +
     (trail
       ? (relief(t.x + sa * 0.8, t.d + ca * 0.8) -
           relief(t.x - sa * 0.8, t.d - ca * 0.8)) /

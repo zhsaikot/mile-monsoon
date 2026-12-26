@@ -1,5 +1,7 @@
 import {
   base,
+  trailX,
+  trackBed,
   routeStart,
   routeEnd,
   road,
@@ -9,7 +11,7 @@ import {
   relief,
   channel,
   trunkAt,
-  height,
+  onTrail,
   type Trip,
 } from './trip'
 export function previousPose(t: Trip) {
@@ -29,7 +31,9 @@ export function samplePose(
 export function floorAt(x: number, d: number) {
   const side = Math.min(Math.abs(x - road(d)), Math.abs(x - base(d)))
   return (
-    terrain(x, d) + relief(x, d) + (side < 5 ? 0.065 : side < 12 ? 0.02 : -0.09)
+    terrain(x, d) +
+    relief(x, d) +
+    (side < 5 ? 0.065 : side < 12 || onTrail(x, d) ? 0.02 : -0.09)
   )
 }
 export function blocked(x: number, d: number, r: number) {
@@ -58,7 +62,11 @@ export function walk(t: Trip, right: number, forward: number, run: boolean) {
     if (
       d < routeStart ||
       d > routeEnd ||
-      Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) > 36
+      Math.min(
+        Math.abs(x - road(d)),
+        Math.abs(x - base(d)),
+        Math.abs(x - trailX(d)),
+      ) > 36
     )
       return false
     if (x < (channel(d)?.near ?? -Infinity) + 1) return false
@@ -100,6 +108,8 @@ export class Follow {
     this.tilt += (pitch - this.tilt) * damping
     const dx = Math.sin(this.heading),
       dz = -Math.cos(this.heading)
+    const ridge = drive && x > road(d) + 6
+    const floor = floorAt(x, d)
     let limit = r
     const start = drive ? 2.9 : t.mode === 'sit' ? 1.55 : 0.48
     for (let dist = start; dist < r; dist += 0.13) {
@@ -109,7 +119,8 @@ export class Follow {
         (t.mode === 'boat' && trunkAt(xx, dd, 1.45)) ||
         blocked(xx, dd, 0.19) ||
         (!drive && inCar(t, xx, dd, 0.14)) ||
-        (t.mode !== 'boat' && terrain(xx, dd) > floorAt(x, d) + 1.25)
+        (t.mode !== 'boat' &&
+          terrain(xx, dd) > floor + 1.25 + (ridge ? dist * 0.44 : 0))
       ) {
         limit = Math.max(start, dist - 0.19)
         break
@@ -124,16 +135,19 @@ export class Follow {
       t.mode === 'boat'
         ? channel(d)!.level
         : drive
-          ? height(d) + 0.07
+          ? trackBed(x, d) + 0.07
           : floorAt(x, d)
     const aimY = y + (drive ? 1.3 : t.mode === 'sit' ? 1.04 : 1.22)
-    const lift = (drive ? 0.25 : t.mode === 'boat' ? 0.38 : 0.29) - this.tilt
+    const lift =
+      (ridge ? 0.36 : drive ? 0.25 : t.mode === 'boat' ? 0.38 : 0.29) -
+      this.tilt
     return {
       x: x - dx * this.radius,
       d: d + dz * this.radius,
       y: Math.max(
         aimY + this.radius * lift,
-        floorAt(x - dx * this.radius, d + dz * this.radius) + 0.35,
+        floorAt(x - dx * this.radius, d + dz * this.radius) +
+          (ridge ? 2.3 : 0.35),
       ),
       aimY,
     }

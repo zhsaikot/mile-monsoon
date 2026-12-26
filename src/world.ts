@@ -1,5 +1,5 @@
 import { buildTrails } from './trails'
-import { contact, spurAt, clamp as limitValue } from './trip'
+import { contact, spurs, atMouth, trackBed, clamp as limitValue } from './trip'
 let trails: ReturnType<typeof buildTrails>
 import { makeCabin } from './cabin'
 let interior: ReturnType<typeof makeCabin> | undefined,
@@ -197,7 +197,7 @@ function strip(
   const n = ground
     ? watersides.some((d) => d >= from - 122 && d <= to + 122)
       ? 320
-      : 70
+      : 160
     : roadbed
       ? 20
       : 1
@@ -326,7 +326,6 @@ function landscape() {
     }
     // Weathered roadside fencing and delineators frame the tea estate and the river.
     for (let d = j; d < j + 100; d += 4) {
-      if (spurAt(d)) continue
       if (!(
         (d > 16 && d < 87) ||
         (d > 245 && d < 366) ||
@@ -360,7 +359,7 @@ function landscape() {
       if (d >= routeStart && d <= routeEnd && d % 10 === 0)
         add(cube, 0xffdb83, x, y + 0.075, d, 0.13, 0.02, 3, -a)
       for (const s of [-1, 1]) {
-        if (s < 0 && spurAt(d)) continue
+        if (s > 0 && atMouth(d)) continue
         if (
           d % 14 === 0 &&
           (!fork(d) || s === 1) &&
@@ -387,6 +386,25 @@ function landscape() {
     }
     chunks.push({ start: j, end: j + 100, parts: scene.children.slice(start) })
   }
+  for (const [i, p] of spurs.entries()) {
+    for (const [d, dir] of [
+      [p.start, 1],
+      [p.end, -1],
+    ]) {
+      const z = d + dir * 10,
+        x = road(z) + 6.7
+      box(scene, wood, x, height(z) + 1.06, -z, 0.15, 2.5, 0.15)
+      sign(
+        scene,
+        'T' + (i + 1) + '   ' + p.name,
+        x,
+        height(z) + 2.1,
+        -z,
+        4,
+        0.84,
+      ).rotation.y = dir === 1 ? 0 : Math.PI
+    }
+  }
   const hill = new T.SphereGeometry(1, 22, 15)
   for (let i = 0; i < (routeEnd + 200) / 33; i++) {
     const x = (i % 2 ? 1 : -1) * (125 + rand() * 75)
@@ -395,7 +413,7 @@ function landscape() {
       scene,
       hill,
       0x396e62,
-      Math.sign(x) * (Math.abs(x) + 50),
+      Math.sign(x) * (Math.abs(x) + (x > 0 ? 143 : 50)),
       -58,
       -i * 33,
       75,
@@ -745,7 +763,7 @@ export function render(
   kit.visible = t.tent
   sun.target.position.set(
     t.mode === 'drive' ? t.x : t.px,
-    height(focus),
+    trackBed(t.mode === 'drive' ? t.x : t.px, focus),
     -focus,
   )
   sun.position
@@ -760,7 +778,7 @@ export function render(
   const a = t.a,
     s = Math.sin(a),
     c = Math.cos(a),
-    y = height(t.d) + 0.07
+    y = trackBed(t.x, t.d) + 0.07
   const {
     root: car,
     body,
@@ -769,7 +787,7 @@ export function render(
   } = selectCar(opt.vehicle, t, focus, seconds, opt.quality === 'Low', opt)
   car.position.set(t.x, y, -t.d)
   car.rotation.y = -a
-  const slope = Math.atan((height(t.d + 1) - height(t.d - 1)) / 2)
+  const slope = Math.atan((trackBed(t.x, t.d + 1) - trackBed(t.x, t.d - 1)) / 2)
   // Sample each tyre in world coordinates. Fit the sprung body to the contact plane.
   let mean = 0,
     pitchForce = 0,
@@ -781,7 +799,7 @@ export function render(
   wheels.forEach((g) => {
     const { x, z } = g.position
     const d = t.d - s * x - c * z
-    const delta = contact(t.x + c * x - s * z, d, t.ruts) - height(t.d)
+    const delta = contact(t.x + c * x - s * z, d, t.ruts) - trackBed(t.x, t.d)
     mean += delta
     pitchForce -= delta * z
     rollForce += delta * x
@@ -789,7 +807,7 @@ export function render(
     widthSq += x * x
     const radius = g.userData.radius ?? 0.457
     const target =
-      radius + 0.06 + delta + height(t.d) - y - (32 - t.psi) * 0.0011
+      radius + 0.06 + delta + trackBed(t.x, t.d) - y - (32 - t.psi) * 0.0011
     g.position.y +=
       (target - g.position.y) * (snap || opt.motion ? 1 : -Math.expm1(-dt * 45))
     g.rotation.order = 'YXZ'

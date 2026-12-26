@@ -2,6 +2,7 @@ import * as T from 'three'
 import {
   road,
   contact,
+  trackBed,
   base,
   height,
   terrain,
@@ -294,7 +295,7 @@ export function life(scene: T.Scene) {
             -d,
           )
           dummy.rotation.set(
-            Math.atan(height(d + 0.5) - height(d - 0.5)),
+            Math.atan(trackBed(x, d + 0.5) - trackBed(x, d - 0.5)),
             -t.a,
             0,
           )

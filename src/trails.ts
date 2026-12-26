@@ -6,7 +6,9 @@ import {
   depthAt,
   ford,
   grooveMap,
-  height,
+  trackBed,
+  base,
+  terrain,
   onTrail,
   relief,
   road,
@@ -14,7 +16,6 @@ import {
   shortcuts,
   spurs,
   surface,
-  trailWidth,
   trailX,
   type Trip,
 } from './trip'
@@ -105,20 +106,22 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
   let seed = 709
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  const cells = new Map<
-    number,
-    {
-      pos: T.BufferAttribute
-      cut: T.BufferAttribute
-      index: number
-      y: number
-    }[]
-  >()
+  // Index rows instead of allocating an object per vertex along eight kilometres.
+  type Row = {
+    pos: T.BufferAttribute
+    cut: T.BufferAttribute
+    first: number
+    half: number
+    original: Float32Array
+  }
+  const rows = new Map<number, Row[]>()
   const crossings: { mesh: T.Mesh; d: number; row: number }[] = []
-  for (const [a, b] of [
+  for (const [a, b, west] of [
     ...shortcuts,
-    ...spurs.map((p) => [p.d - 44, p.d + 44]),
+    ...spurs.map((p) => [p.start, p.end, 0]),
   ]) {
+    const pathX = west ? base : trailX
+    const width = west ? 4 : 3.25
     for (let start = a; start < b; start += 80) {
       const end = Math.min(start + 80, b),
         mid = (start + end) / 2
@@ -129,13 +132,13 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
         trees = foliage(maps.canopy, true)
       for (let d = start; d < end; d += 0.59) {
         for (const side of [-1, 1]) {
-          const x = trailX(d) + side * (trailWidth(d) - 0.2 + random() * 0.98)
+          const x = pathX(d) + side * (width - 0.2 + random() * 0.98)
           if (Math.abs(x - road(d)) < 5.48) continue
           const scale = 0.45 + 0.92 * random()
           verge.add(
             random() > 0.43 ? 0 : 2,
             x,
-            height(d) - 0.21,
+            trackBed(x, d) - 0.21,
             d,
             scale * 1.59,
             scale,
@@ -147,7 +150,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
               verge.add(
                 2,
                 x - 2.55 * k,
-                height(d) - 0.32,
+                terrain(x - 2.55 * k, d) - 0.32,
                 d,
                 3.3,
                 1.72,
@@ -156,30 +159,33 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
               )
           }
           if (
-            side < 0 &&
-            !spurs.some((p) => Math.abs(d - p.d) < 45) &&
-            random() < 0.21
+            (west ? side < 0 : side < 0 || Math.sin(d / 57) < 0.73) &&
+            random() < 0.19
           ) {
-            trees.add(
-              0,
-              x - 1.7,
-              height(d) - 0.27,
-              d,
-              9,
-              11 + random() * 5,
-              0.4,
-              1,
-            )
+            const tx = x + side * (2.4 + random() * 4)
+            if (Math.abs(tx - road(d)) > 8) {
+              const h = 11 + random() * 11
+              trees.add(
+                random() < 0.6 ? 0 : 2,
+                tx,
+                terrain(tx, d) - 0.42,
+                d,
+                h * 0.79,
+                h,
+                -side * 0.56,
+                0.74 + random() * 0.25,
+              )
+            }
           }
         }
       }
       for (const a of anchors)
-        if (a.d >= start && a.d < end)
+        if (a.d >= start && a.d < end && a.x < road(a.d) === !!west)
           for (const angle of [0, 1.54])
             trees.add(
               0,
               a.x,
-              height(a.d) + 2.26,
+              trackBed(a.x, a.d) + 2.26,
               a.d,
               7.8,
               8.5,
@@ -188,7 +194,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
               true,
             )
       g.add(verge.mesh(), trees.mesh())
-      const half = spurHalf(mid),
+      const half = west ? 16 : 13,
         cols = half * 2 + 1
       const grid = new T.PlaneGeometry(
         half / 2,
@@ -204,9 +210,9 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       for (let i = 0; i < pos.count; i++) {
         const d = end - Math.floor(i / cols) * 0.5,
           u = ((i % cols) - half) * 0.25,
-          x = trailX(d) + u,
+          x = pathX(d) + u,
           edge = Math.abs(x - road(d))
-        const y = height(d) + (edge < 5.35 ? -0.035 : 0.026) + relief(x, d)
+        const y = trackBed(x, d) + (edge < 5.35 ? -0.035 : 0.026) + relief(x, d)
         pos.setXYZ(i, x, y, -d)
         uv.setXY(i, u / 3.4, d / 3.4)
         const s = surface(x, d, false)
@@ -222,11 +228,21 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
                   : 0xc7ac90,
         )
         rgb.setXYZ(i, tint.r, tint.g, tint.b)
-        if (edge > 5.4) {
-          const key = rutKey(x, d)
-          if (!cells.has(key)) cells.set(key, [])
-          cells.get(key)!.push({ pos, cut, index: i, y })
-        }
+      }
+      for (let first = 0; first < pos.count; first += cols) {
+        const key = Math.floor(
+          rutKey(pos.getX(first + half), -pos.getZ(first + half)) / 32,
+        )
+        if (!rows.has(key)) rows.set(key, [])
+        rows.get(key)!.push({
+          pos,
+          cut,
+          first,
+          half,
+          original: Float32Array.from({ length: cols }, (_, i) =>
+            pos.getY(first + i),
+          ),
+        })
       }
       grid.setAttribute('color', rgb)
       grid.setAttribute('groove', cut)
@@ -234,7 +250,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       const path = new T.Mesh(grid, soil)
       path.receiveShadow = true
       g.add(path)
-      const count = (end - start) * (half === 10 ? 18 : 7)
+      const count = (end - start) * (west ? 7 : 8)
       const stones = new T.InstancedMesh(geom, maps.stone, count)
       stones.count = 0
       for (let i = 0; i < count; i++) {
@@ -243,10 +259,10 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
         const side = random() < 0.72,
           u =
             s * (side ? half * 0.25 - 0.44 + random() * 0.63 : random() * 1.84),
-          x = trailX(d) + u
+          x = pathX(d) + u
         if (Math.abs(x - road(d)) < 5.65) continue
         const r = 0.015 + random() ** 2 * (side ? 0.32 : 0.103)
-        dummy.position.set(x, height(d) + 0.012 + relief(x, d), -d)
+        dummy.position.set(x, trackBed(x, d) + 0.012 + relief(x, d), -d)
         dummy.scale.set(r, r * (0.31 + random() * 0.32), r * 0.87)
         dummy.rotation.set(random() * 0.21, random() * 6, random() * 0.22)
         dummy.updateMatrix()
@@ -269,9 +285,6 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       g.add(stones)
     }
   }
-  function spurHalf(d: number) {
-    return trailWidth(d) < 4 ? 10 : 16
-  }
   for (const p of spurs) {
     const row = p.kind === 'Silt' ? 14 : 7
     if (!p.depth && row === 7) continue
@@ -290,7 +303,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
     const g = new T.Group()
     scene.add(g)
     groups.push({ g, mid: d, span: 0 })
-    g.position.set(x, height(d), -d)
+    g.position.set(x, trackBed(x, d), -d)
     const tree = new T.Mesh(trunk, bark)
     tree.position.y = 2.24
     tree.castShadow = true
@@ -308,7 +321,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
   for (let j = -4; j <= 4; j++) {
     const z = 1706 + j * 0.41,
       x = trailX(z) - 3.46,
-      y = height(z)
+      y = trackBed(x, z)
     for (let k = 0; k < 3; k++) {
       const b = new T.Mesh(geom, maps.stone)
       b.scale.set(0.73, 0.53, 0.56)
@@ -346,7 +359,13 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
     tail = -1,
     lastLength = 0
   function deform(key: number, count: number) {
-    for (const { pos, cut, index, y } of cells.get(key) ?? []) {
+    for (const { pos, cut, first, half, original } of rows.get(
+      Math.floor(key / 32),
+    ) ?? []) {
+      const col = (key % 32) - 16 + half
+      if (col < 0 || col >= original.length) continue
+      const index = first + col,
+        y = original[col]
       pos.setY(index, y - 0.012 * count)
       cut.setX(index, count / 4)
       pos.needsUpdate = cut.needsUpdate = true
@@ -383,7 +402,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
         pos.setXYZ(
           i,
           x,
-          height(z) + depth + (depth < 0.008 ? -0.12 : 0.033),
+          trackBed(x, z) + depth + (depth < 0.008 ? -0.12 : 0.033),
           -z,
         )
       }
@@ -395,7 +414,11 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
     cable.visible = !!anchor
     if (anchor) {
       const a = new T.Vector3(t.x, contact(t.x, t.d, t.ruts) + 0.58, -t.d),
-        b = new T.Vector3(anchor.x, height(anchor.d) + 0.81, -anchor.d)
+        b = new T.Vector3(
+          anchor.x,
+          trackBed(anchor.x, anchor.d) + 0.81,
+          -anchor.d,
+        )
       cable.position.lerpVectors(a, b, 0.5)
       cable.scale.y = a.distanceTo(b)
       cable.quaternion.setFromUnitVectors(
@@ -439,7 +462,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       q.age -= dt
       q.v.y -= 9.81 * dt
       q.p.addScaledVector(q.v, dt)
-      if (q.age <= 0 || q.p.y < height(-q.p.z)) {
+      if (q.age <= 0 || q.p.y < trackBed(q.p.x, -q.p.z)) {
         q.age = 0
         continue
       }

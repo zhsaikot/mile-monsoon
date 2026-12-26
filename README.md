@@ -18,7 +18,7 @@ Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Se
 
 ## Driving the trails
 
-Heading north, watch the left shoulder for six optional paths. Each rejoins the road after 88 m. Try the Jaflong ford, mossy Bichanakandi cascade, Dhalai sand and limestone, Ratargul roots, Lakkatura tea lanes or Hakaluki floodplain. The main road stays open. Rain deepens the crossings and floods the silt at Hakaluki.
+Heading north, turn right at T1–T6. The six forest routes total about 8 km and rejoin the highway at their far ends. Press M and select an amber trail or its name for GPS guidance to the nearer entrance. Try the Jaflong ford, mossy Bichanakandi cascade, Dhalai sand and limestone, Ratargul roots, Lakkatura tea lanes or Hakaluki floodplain. The main road stays open. Rain deepens the crossings and floods the silt at Hakaluki.
 
 - Open **Trail controls** with T or from the glovebox. Stop before adjusting tyre pressure. Try 24 PSI for mud and return to 32 PSI for pavement. Check tyre wear and the current vehicle's water limit here.
 - Press B to lock the differential for uneven ground. Unlock for tight turns. Use the square bracket keys for left and right wheel views in 3D and C to return.

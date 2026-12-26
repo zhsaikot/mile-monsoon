@@ -120,9 +120,24 @@ export function overhead(
   line(base, 0, wet ? '#754c32' : '#ad8556', 8, true)
   for (const s of [-1, 1]) line(base, s, '#5a453555', 0.58, true)
   for (const p of spurs)
-    if (Math.abs(d - p.d) < far + 44) {
-      for (let i = p.d - 44; i <= p.d + 44; i++)
-        oval(ford(i, wet) > 0 ? '#638c89' : '#b68457', trailX(i), -i, 2.6, 0.81)
+    if (lo <= p.end && hi >= p.start) {
+      for (let i = Math.max(p.start, lo); i <= Math.min(hi, p.end); i++) {
+        if (i % 2 === 0 && trailX(i) > road(i) + 28) {
+          for (const side of [-1, 1])
+            for (let k = 0; k < 4; k++) {
+              const u = trailX(i) + side * (6 + 4 * k + Math.sin(i + k))
+              oval('#23472e', u, -i, 2.6)
+              oval(k % 2 ? '#437446' : '#396639', u - 0.3, -i - 0.4, 2.25)
+            }
+        }
+        oval(
+          ford(i, wet) > 0 ? '#638c89' : '#b68457',
+          trailX(i),
+          -i,
+          3.25,
+          1.05,
+        )
+      }
     }
   for (const a of anchors)
     if (Math.abs(a.d - d) < far) oval('#ffbc34', a.x, -a.d, 0.42)
@@ -135,6 +150,7 @@ export function overhead(
       f = n - Math.floor(n)
     for (const side of [-1, 1]) {
       const xx = (side < 0 ? base(i) : road(i)) + side * (6 + f * 12)
+      if (Math.abs(xx - trailX(i)) < 3.7) continue
       if (xx < (channel(i)?.near ?? -Infinity) + 2) continue
       if (places.some((p) => Math.abs(p.d - i) < 6 && Math.abs(p.x - xx) < 9))
         continue

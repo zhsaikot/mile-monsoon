@@ -5,6 +5,8 @@ import {
   spurs,
   spurAt,
   trailX,
+  trailLength,
+  trailHeight,
   cycleRange,
   wading,
   onTrail,
@@ -180,14 +182,20 @@ function objective() {
       return 'Engine flooded · X / Explore → Winch'
     if (depth > 0.07)
       return 'Ford · ' + Math.round(depth * 100) + ' cm · Slow & steady'
-    if (p && onTrail(t.x, t.d))
-      return p.name + ' · ' + surface(t.x, t.d, rainAt(t))
+    if (p && t.x > road(t.d) && onTrail(t.x, t.d))
+      return (
+        p.name +
+        ' · ' +
+        Math.round(trailHeight(t.d)) +
+        ' m elev. · ' +
+        surface(t.x, t.d, rainAt(t))
+      )
     const ahead = spurs.find((q) => {
-      const gap = (q.d - t.d) * Math.sign(Math.cos(t.a))
-      return gap > 22 && gap < 71
+      const gap = Math.cos(t.a) > 0 ? q.start - t.d : t.d - q.end
+      return gap > -28 && gap < 45 && Math.abs(t.x - road(t.d)) < 13
     })
     if (ahead)
-      return (Math.cos(t.a) > 0 ? 'Left' : 'Right') + ' fork · ' + ahead.name
+      return (Math.cos(t.a) > 0 ? 'Right' : 'Left') + ' fork · ' + ahead.name
     if (t.slip > 0.35) return 'Slipping · Use low range or lock differential'
   }
 
@@ -623,7 +631,7 @@ function map() {
     t.phone ? 'Route map' : 'Paper map',
     'Sylhet, Bangladesh · Fictional route\n7.6 km · Surma Ghat to Lawachara · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
-      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Amber side tracks lead to six optional trails. Tap a stop to navigate.',
+      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Amber lines show the six forest trails. Tap a trail or its name below to route to the closer entrance.',
   )
   const strip = document.createElement('div')
   strip.className = 'sylhet'
@@ -635,7 +643,7 @@ function map() {
   c.height = 820
   $('choices').append(c)
   const g = c.getContext('2d')!
-  const X = (x: number) => 133 + x * 1.45,
+  const X = (x: number) => 109 + x * 0.72,
     Y = (d: number) => 778 - d * (740 / routeEnd)
   for (const path of [base, road]) {
     g.beginPath()
@@ -659,12 +667,36 @@ function map() {
     g.lineWidth = 5
     g.stroke()
   }
-  for (const p of spurs) {
+  function entrance(p: (typeof spurs)[number]) {
+    return Math.abs(focusD() - p.start) <= Math.abs(focusD() - p.end)
+      ? p.start
+      : p.end
+  }
+  for (const [i, p] of spurs.entries()) {
     g.beginPath()
-    for (let d = p.d - 44; d <= p.d + 44; d += 2) g.lineTo(X(trailX(d)), Y(d))
-    g.strokeStyle = '#ffb02f'
-    g.lineWidth = 4
+    for (let d = p.start; d <= p.end; d += 2) g.lineTo(X(trailX(d)), Y(d))
+    g.lineJoin = 'round'
+    const active = t.gps === p.start || t.gps === p.end
+    g.strokeStyle = active ? '#953622' : '#794719'
+    g.lineWidth = 9
     g.stroke()
+    g.strokeStyle = active ? '#ff7131' : '#ffbf52'
+    g.lineWidth = 5
+    g.stroke()
+    const mid = (p.start + p.end) / 2
+    g.fillStyle = active ? '#953622' : '#603714'
+    g.beginPath()
+    g.moveTo(X(trailX(mid)), Y(mid))
+    g.lineTo(294, Y(mid))
+    g.lineWidth = 1.5
+    g.strokeStyle = g.fillStyle
+    g.stroke()
+    g.beginPath()
+    g.arc(294, Y(mid), 17, 0, 7)
+    g.fill()
+    g.fillStyle = '#fff6de'
+    g.font = 'bold 19px sans-serif'
+    g.fillText('T' + (i + 1), 282, Y(mid) + 7)
   }
   km.forEach((d, i) => {
     g.fillStyle = '#203c34'
@@ -674,7 +706,7 @@ function map() {
     g.font = 'bold 22px sans-serif'
     g.fillText(
       (has('visit' + i) ? '✓ ' : '') + stops[i] + '   ' + d + ' m',
-      318,
+      326,
       Y(d) + 7,
       423,
     )
@@ -720,7 +752,38 @@ function map() {
         ((e.clientY - c.getBoundingClientRect().top) * 820) / c.clientHeight) *
         routeEnd) /
       740
+    const x =
+      ((e.clientX - c.getBoundingClientRect().left) * 760) / c.clientWidth
+    if (x < 322) {
+      const badge = spurs.find(
+        (p) => Math.hypot(x - 294, Y((p.start + p.end) / 2) - Y(d)) < 25,
+      )
+      if (badge) return pin(entrance(badge))
+      for (const p of spurs) {
+        for (let z = p.start; z <= p.end; z += 2)
+          if (
+            Math.hypot(X(trailX(z)) - x, Y(z) - Y(d)) < 21 &&
+            x > X(road(d)) + 16
+          )
+            return pin(entrance(p))
+      }
+    }
     pin(km.reduce((a, b) => (Math.abs(a - d) < Math.abs(b - d) ? a : b)))
+  }
+  for (const [i, p] of spurs.entries()) {
+    const d = entrance(p)
+    button(
+      'T' +
+        (i + 1) +
+        ' · ' +
+        p.name +
+        ' · ' +
+        (trailLength(p) / 1000).toFixed(2) +
+        ' km · GPS ' +
+        d +
+        ' m',
+      () => pin(d),
+    )
   }
   button('F · Nearest fuel · ' + fuel + ' m', () => pin(fuel))
   button('C · Nearest camp · ' + site + ' m', () => pin(site))
@@ -742,7 +805,9 @@ function navigation() {
       : (gap > 0 ? 'N ↑ ' : 'S ↓ ') +
         Math.round(Math.abs(gap)) +
         ' m · ' +
-        (stops[km.indexOf(t.gps)] || 'Waypoint')
+        (stops[km.indexOf(t.gps)] ||
+          spurs.find((p) => p.start === t.gps || p.end === t.gps)?.name ||
+          'Waypoint')
 }
 function jobsPanel() {
   panel(
@@ -1623,7 +1688,7 @@ function interact() {
       t.v = 0
       yaw = pitch = 0
       const k = zone()
-      if (Math.abs(t.d - km[k]) < 22) {
+      if (Math.hypot(t.d - km[k], t.x - road(km[k])) < 22) {
         mark('visit' + k)
         if (k === 3) mark('ridge')
       }

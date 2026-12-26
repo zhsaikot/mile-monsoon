@@ -3,7 +3,15 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { road, base, height, clamp, routeEnd, type Trip } from './trip'
+import {
+  trackBed,
+  road,
+  base,
+  height,
+  clamp,
+  routeEnd,
+  type Trip,
+} from './trip'
 
 function rig() {
   const root = new T.Group(),
@@ -750,7 +758,7 @@ export async function fleet(
     coat(active)
     soil.value = t.mudLevel
     wear.value = t.wear / 100
-    ground.value = height(t.d)
+    ground.value = trackBed(t.x, t.d)
     for (const model of models) model.root.visible = model === active
     for (const l of lights)
       if (l.parent !== active.root) active.root.add(l, l.target)

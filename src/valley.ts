@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {
   teaZone,
-  spurAt,
+  atMouth,
+  trailX,
   swampTrees,
   channel,
   km,
@@ -205,6 +206,7 @@ export function grove(
   const trees = foliage(m.canopy, true),
     plants = foliage(m.understory, false)
   function tree(x: number, d: number, h: number, type: number) {
+    if (Math.abs(x - trailX(d)) < 6) return
     const bank = channel(d)
     if (d >= 3600 && d < 4000 && x < road(d) && x > road(d) - 47) return
     if (Math.abs(d - 6350) < 95 && bank && x < bank.far - 10) return
@@ -279,7 +281,7 @@ export function grove(
     const y = height(d)
     for (const s of [-1, 1]) {
       const x = road(d)
-      if (s < 0 && spurAt(d)) continue
+      if (s > 0 && atMouth(d)) continue
       if (s < 0 && d >= 3600 && d < 4000) {
         if (Number.isInteger(d)) {
           for (let k = 0; k < 16; k++) {
