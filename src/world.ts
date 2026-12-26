@@ -606,7 +606,7 @@ export async function setup() {
   })
   document.querySelector('#world')!.append(renderer.domElement)
   await document.fonts.load('700 20px Sylhet', 'সিলেট').catch(() => {})
-  maps = surfaces()
+  maps = surfaces(scene)
   optics = atmosphere(scene, camera)
   dawn = texture('./dawn.webp')
   renderer.shadowMap.type = T.PCFShadowMap
@@ -679,6 +679,9 @@ export function scaleResolution(scale: number) {
   adaptive = scale
   previous = ''
 }
+function forestRange() {
+  return opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
+}
 export function render(
   t: Trip,
   cam: number,
@@ -697,8 +700,7 @@ export function render(
   studies(focus)
   updateLife(t, focus, seconds)
   local(focus, t.time, seconds, t)
-  const range =
-    opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
+  const range = forestRange()
   for (const { start, end, parts } of chunks)
     for (const m of parts) {
       const limit =
@@ -975,12 +977,21 @@ export function render(
       rear.aspect = mirror.width / mirror.height
       rear.updateProjectionMatrix()
       sky.position.copy(rear.position)
+      sightline.value.w = 0
+      maps.forest.update(
+        rear,
+        focus,
+        Math.min(145, range),
+        sightline.value,
+        sun,
+      )
       renderer.setRenderTarget(mirror)
       renderer.render(scene, rear)
       renderer.setRenderTarget(null)
     }
   } else camera.lookAt(aim)
   sightline.value.set(t.x, y + 1.42, -t.d, drive && cam === 0 ? 1 : 0)
+  maps.forest.update(camera, focus, range, sightline.value, sun)
   lastMode = state
   sky.position.copy(camera.position)
   rain.position.copy(camera.position)
@@ -1034,6 +1045,7 @@ export function compose(t: Trip, e: Exposure, verify = false) {
     })
     hidden.forEach((o) => (o.visible = false))
     sightline.value.w = 0
+    maps.forest.update(lens, t.pd, forestRange(), sightline.value, sun)
   }
   const hits: Visible[] = []
   try {
@@ -1143,5 +1155,6 @@ export function raiseCamera(t: Trip, raise: number) {
     actor.position.y + y + 0.1 * raise,
     actor.position.z,
   )
+  maps.forest.update(eye, t.pd, forestRange(), sightline.value, sun)
   renderer.render(scene, eye)
 }

@@ -616,3 +616,39 @@ for (const d of [1406, 6286]) {
 console.log(
   'Six dry and wet trail drives, rut persistence, winching, Crawl and old saves passed',
 )
+
+import * as THREE from 'three'
+import { createForest } from './src/forest.ts'
+{
+  const scene = new THREE.Scene()
+  const forest = createForest(scene, new THREE.Texture())
+  const eye = new THREE.PerspectiveCamera(65, 1, 0.1, 500)
+  const sun = new THREE.DirectionalLight()
+  const target = new THREE.Vector4(0, 2, -16, 0)
+  const batches = scene.children as THREE.InstancedMesh[]
+  function trees() {
+    forest.update(eye, 0, 260, target, sun)
+    return batches.filter((m) => m.visible)
+  }
+  eye.position.set(0, 2, 0)
+  forest.add(0, 0, 0, 9, 9, 13, 0, 1)
+  forest.add(2, 0, 0, -60, 11, 15, 1, 1)
+  assert.equal(trees().length, 1)
+  const nearTree = trees()[0]
+  target.w = 1
+  assert.equal(trees().length, 0, 'hide the obstructing tree as a unit')
+  target.w = 0
+  eye.rotation.y = Math.PI
+  assert.ok(trees().some((m) => m !== nearTree), 'rear-facing view')
+  eye.rotation.y = 0
+  eye.position.z = 160
+  const distant = trees()
+  assert.equal(distant.length, 2)
+  assert.ok(distant[0].geometry.index!.count < nearTree.geometry.index!.count)
+  for (const m of batches) {
+    m.geometry.computeBoundingBox()
+    const size = m.geometry.boundingBox!.getSize(new THREE.Vector3())
+    assert.ok(Math.min(size.x, size.z) > 0.45, '3D crown at every detail level')
+  }
+  console.log('3D crown depth, camera clearance, rear view and forest LOD passed')
+}

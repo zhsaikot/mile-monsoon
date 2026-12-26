@@ -145,8 +145,8 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       const g = new T.Group()
       scene.add(g)
       groups.push({ g, mid, span: (end - start) / 2 })
-      const verge = foliage(maps.understory, false),
-        trees = foliage(maps.canopy, true)
+      const verge = foliage(maps.understory),
+        trees = maps.forest
       for (let d = start; d < end; d += 0.59) {
         for (const side of [-1, 1]) {
           const x = pathX(d) + side * (width - 0.2 + random() * 0.98)
@@ -196,21 +196,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
           }
         }
       }
-      for (const a of anchors)
-        if (a.d >= start && a.d < end && a.x < road(a.d) === !!west)
-          for (const angle of [0, 1.54])
-            trees.add(
-              0,
-              a.x,
-              trackBed(a.x, a.d) + 2.26,
-              a.d,
-              7.8,
-              8.5,
-              angle,
-              0.93,
-              true,
-            )
-      g.add(verge.mesh(), trees.mesh())
+      g.add(verge.mesh())
       const half = west ? 16 : 13,
         cols = half * 2 + 1
       const grid = new T.PlaneGeometry(
@@ -330,26 +316,8 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
     scene.add(mesh)
     crossings.push({ mesh, d: p.d, row })
   }
-  const bark = new T.MeshStandardMaterial({ map: maps.planks, color: 0x69503b })
-
-  const band = new T.MeshBasicMaterial({ color: 0xf6b441 })
-  const trunk = new T.CylinderGeometry(0.138, 0.224, 4.9, 9),
-    strap = new T.CylinderGeometry(0.223, 0.224, 0.147, 10)
-  for (const { x, d } of anchors) {
-    const g = new T.Group()
-    scene.add(g)
-    groups.push({ g, mid: d, span: 0 })
-    g.position.set(x, trackBed(x, d), -d)
-    const tree = new T.Mesh(trunk, bark)
-    tree.position.y = 2.24
-    tree.castShadow = true
-    g.add(tree)
-    for (const y of [0.73, 1.04]) {
-      const m = new T.Mesh(strap, band)
-      m.position.y = y
-      g.add(m)
-    }
-  }
+  for (const { x, d } of anchors)
+    maps.forest.add(4, x, trackBed(x, d), d, 7.8, 12, 0, 0.93)
   // The cascade drains across the mossy ledge towards the lower bank.
   const fall = new T.Group()
   scene.add(fall)
@@ -371,6 +339,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
       fall.add(vein)
     }
   }
+  const band = new T.MeshBasicMaterial({ color: 0xf6b441 })
   const cable = new T.Mesh(new T.CylinderGeometry(0.021, 0.021, 1, 8), band)
   scene.add(cable)
   const drops = new T.InstancedMesh(

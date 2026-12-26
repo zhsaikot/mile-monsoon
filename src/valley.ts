@@ -1,3 +1,4 @@
+import { createForest } from './forest'
 import { chapters } from './assignments'
 import * as T from 'three'
 import {
@@ -65,7 +66,7 @@ export function texture(url: string, data = false) {
   tex.anisotropy = 4
   return tex
 }
-export function surfaces() {
+export function surfaces(scene: T.Scene) {
   const env = texture('./reflection.webp')
   env.mapping = T.EquirectangularReflectionMapping
   const bitumen = texture('./tarmac.webp'),
@@ -138,6 +139,7 @@ export function surfaces() {
   const trees = texture('./trees.webp'),
     plants = texture('./plants.webp')
   trees.anisotropy = plants.anisotropy = 1
+  const forest = createForest(scene, trees)
   const leaf = (map: T.Texture) => {
     const material = new T.MeshBasicMaterial({
       map,
@@ -211,36 +213,13 @@ export function surfaces() {
     earth,
     stripe,
     stone,
-    canopy: leaf(trees),
+    canopy: forest.mat,
+    forest,
     understory: leaf(plants),
   }
 }
 type Surfaces = ReturnType<typeof surfaces>
-// Atlas UVs follow the silhouette of the palm so adjacent crowns do not bleed through.
-const treeUV = [
-  [
-    [0.01, 0.35],
-    [0.01, 0.35],
-    [0.01, 0.35],
-    [0.01, 0.354],
-    [0.01, 0.354],
-  ],
-  [
-    [0.379, 0.625],
-    [0.38, 0.626],
-    [0.382, 0.66],
-    [0.354, 0.686],
-    [0.35, 0.686],
-  ],
-  [
-    [0.64, 0.999],
-    [0.64, 0.999],
-    [0.66, 0.999],
-    [0.69, 0.999],
-    [0.69, 0.999],
-  ],
-]
-export function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
+export function foliage(mat: T.MeshBasicMaterial) {
   const pos: number[] = [],
     bases: number[] = [],
     extents: number[] = [],
@@ -256,49 +235,21 @@ export function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
     h: number,
     angle: number,
     tint: number,
-    crownOnly = false,
   ) {
-    // Keep wide tree cards along the bends instead of spanning the track
-    // ahead of the car. Preserve roots and leave raised crowns overhead.
-    if (trees && !crownOnly && Math.abs(x - trailX(d)) < w + 4) {
-      const side = Math.sign(x - trailX(d))
-      const radius = w / 2
-      const tangent = Math.atan2(
-        2 * radius,
-        trailX(d + radius) - trailX(d - radius),
-      )
-      const turn = Math.atan(Math.tan(tangent - angle))
-      const start = angle
-      for (let i = 0; i < 5; i++) {
-        const dx = radius * Math.cos(angle)
-        const dd = radius * Math.sin(angle)
-        if (
-          side * (x - dx - trailX(d - dd)) >= 3.9 &&
-          side * (x + dx - trailX(d + dd)) >= 3.9
-        )
-          break
-        angle = start + (turn * (i + 1)) / 5
-      }
-    }
-    const rows = trees ? 4 : 1,
+    const rows = 1,
       index = pos.length / 3
     for (let k = 0; k <= rows; k++) {
       const f = k / rows
-      const shade = tint * (trees ? 0.22 + 0.67 * f : 0.07 + 0.66 * f)
+      const shade = tint * (0.07 + 0.66 * f)
       for (let b = 0; b <= 1; b++) {
         bases.push(x, y, -d)
         extents.push(w * 0.5 * Math.cos(angle), -w * 0.5 * Math.sin(angle), h)
         const l = w * (b - 0.5)
         pos.push(x + l * Math.cos(angle), y + f * h, -d - l * Math.sin(angle))
-        if (trees) {
-          // Use only the foliage above the modeled roots in the flooded forest.
-          const crop = crownOnly ? (type === 0 ? 0.236 : 0.078) : 0
-          uv.push(treeUV[type][k][b], 0.005 + 0.993 * (crop + (1 - crop) * f))
-        } else
-          uv.push(
-            (type % 2) * 0.5 + 0.006 + b * 0.488,
-            (type < 2 ? 0.515 : 0.012) + f * 0.48,
-          )
+        uv.push(
+          (type % 2) * 0.5 + 0.006 + b * 0.488,
+          (type < 2 ? 0.515 : 0.012) + f * 0.48,
+        )
         rgb.push(shade, shade * 0.994, shade * 0.93)
       }
       if (k > 0) {
@@ -316,7 +267,7 @@ export function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
     geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
     geo.setIndex(indices)
     const obj = new T.Mesh(geo, mat)
-    obj.castShadow = trees
+
     return obj
   }
   return { add, mesh }
@@ -327,8 +278,8 @@ export function grove(
   m: Surfaces,
   rand: () => number,
 ) {
-  const trees = foliage(m.canopy, true),
-    plants = foliage(m.understory, false)
+  const trees = m.forest,
+    plants = foliage(m.understory)
   // Leave gaps in the roadside scrub for observations from the trail.
   const nearby = chapters.flat().filter((s) => s.d >= j - 6 && s.d < j + 106)
   function tree(x: number, d: number, h: number, type: number) {
@@ -349,30 +300,7 @@ export function grove(
   for (const [i, { x, d, h }] of swampTrees.entries()) {
     if (d < j || d >= j + 100) continue
     const water = channel(d)!.level
-    for (let k = 0; k < 3; k++) {
-      const angle = i + (k * Math.PI) / 3
-      trees.add(
-        k === 1 ? 0 : 2,
-        x,
-        water + 4.1 + 0.42 * Math.sin(i),
-        d,
-        h * 1.52,
-        h * 0.76,
-        angle,
-        1.06 + 0.19 * Math.sin(i),
-        true,
-      )
-      plants.add(
-        2,
-        x + Math.cos(angle) * 1.5,
-        water + 4.16 + 0.44 * Math.sin(i + k),
-        d + Math.sin(angle) * 1.5,
-        7,
-        4.3,
-        angle,
-        0.8,
-      )
-    }
+    trees.add(3, x, water + 3.25, d, h * 1.38, h * 0.83, i, 1.04)
   }
   for (let i = 0; i < (j < 1900 ? 360 : 185); i++) {
     const d = j + rand() * 100,
@@ -507,7 +435,7 @@ export function grove(
       }
     }
   }
-  scene.add(trees.mesh(), plants.mesh())
+  scene.add(plants.mesh())
 }
 
 // Screen-space optical falloff. Project the sun with the same angles as the sky dome.
