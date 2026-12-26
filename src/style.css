@@ -810,3 +810,9 @@ h1 span {
     bottom: 40vh;
   }
 }
+.inside.seat3d #cockpit:after {
+  display: none;
+}
+.inside.seat3d .prompt {
+  bottom: 2vh;
+}

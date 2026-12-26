@@ -1,3 +1,6 @@
+import { makeCabin } from './g63'
+let interior: ReturnType<typeof makeCabin> | undefined,
+  reflectionAt = -1
 import { life } from './life'
 let updateLife: ReturnType<typeof life>
 import { mist, shortcuts } from './trip'
@@ -55,7 +58,7 @@ export const places = [
 }))
 places.push(...sights)
 const chunks: { start: number; end: number; parts: T.Object3D[] }[] = []
-const rear = new T.PerspectiveCamera(33, 2, 0.08, 290)
+const rear = new T.PerspectiveCamera(33, 2, 0.08, 570)
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(61, 1, 0.06, 570)
 const sun = new T.DirectionalLight(0xffe0a0, 2.25),
@@ -661,6 +664,7 @@ export function render(
   snap = false,
   dt = 1 / 60,
   binocular = false,
+  route = '',
 ) {
   if (lightweight) return overhead(t, places, cam, yaw, braking, binocular)
   seconds += dt
@@ -694,7 +698,16 @@ export function render(
     renderer.setSize(innerWidth, innerHeight)
     renderer.shadowMap.enabled = q !== 'Low'
   }
-  const fov = binocular ? 23 : camera.aspect < 1 ? 62 : 54
+  const seated = t.mode === 'drive' && cam === 2 && opt.vehicle === 1
+  const fov = seated
+    ? camera.aspect < 1
+      ? 90
+      : 72
+    : binocular
+      ? 23
+      : camera.aspect < 1
+        ? 62
+        : 54
   if (camera.fov !== fov) {
     camera.fov = fov
     camera.updateProjectionMatrix()
@@ -853,14 +866,44 @@ export function render(
     )
     aim.copy(camera.position).add(v.set(dx, pitch - 0.06 + slope * c, dz))
   }
+  if (seated) {
+    const { eye, mirror } = (interior ??= makeCabin())
+    eye.fov = fov
+    eye.aspect = camera.aspect
+    eye.updateProjectionMatrix()
+    eye.rotation.set(pitch - 0.19, -yaw, 0, 'YXZ')
+    const turn = (1 - Math.cos(yaw)) * 0.5
+    eye.position.set(-0.29 * turn, 0, -0.065 * turn)
+    camera.position
+      .set(0.41, 1.61 + body.position.y, -0.14)
+      .add(eye.position)
+      .applyQuaternion(car.quaternion)
+      .add(car.position)
+    camera.quaternion
+      .copy(car.quaternion)
+      .multiply(body.quaternion)
+      .multiply(eye.quaternion)
+    if (snap || state !== lastMode || seconds - reflectionAt > 0.09) {
+      reflectionAt = seconds
+      rear.position.copy(car.position)
+      rear.position.y += 1.58
+      rear.rotation.set(0, Math.PI - t.a, 0)
+      rear.aspect = mirror.width / mirror.height
+      rear.updateProjectionMatrix()
+      sky.position.copy(rear.position)
+      renderer.setRenderTarget(mirror)
+      renderer.render(scene, rear)
+      renderer.setRenderTarget(null)
+    }
+  } else camera.lookAt(aim)
   lastMode = state
-  camera.lookAt(aim)
   sky.position.copy(camera.position)
   rain.position.copy(camera.position)
   rain.position.y -= (frame++ * 0.36) % 12
   optics(wet, night)
   renderer.render(scene, camera)
-  if (drive && cam === 2) {
+  if (seated) interior!.draw(renderer, t, light, wet, seconds, opt.paint, route)
+  else if (drive && cam === 2) {
     rear.position.copy(camera.position)
     rear.rotation.set(0, Math.PI - t.a, 0)
     const W = innerWidth,

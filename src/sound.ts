@@ -1,5 +1,7 @@
 import { Engine } from './powertrain'
-// Only play the recorded clips. Gain ramps avoid clicks across surfaces and gear changes.
+import { exhaustV8 } from './v8'
+let v8: ReturnType<typeof exhaustV8> | undefined,
+  master: DynamicsCompressorNode | undefined
 const clips = [
   './0.mp3',
   './1.mp3',
@@ -54,6 +56,7 @@ export function enableSound(on: boolean) {
     bus.threshold.value = -8
     bus.knee.value = 6
     bus.ratio.value = 12
+    master = bus
     bus.connect(ac.destination)
     clips.forEach(async (url, i) => {
       if (!url) return
@@ -111,6 +114,8 @@ export function gearLabel(v: number, low: boolean) {
   return motor.display(v, low)
 }
 export interface DriveInput {
+  v8?: boolean
+  cabin?: boolean
   v: number
   pedal: number
   brake: boolean
@@ -127,7 +132,9 @@ export function updateSound(
   rough = false,
   river = 0,
 ) {
-  if (!drive && (motor.rpm !== 840 || motor.gear !== 0)) motor = new Engine()
+  const sport = !!drive?.v8
+  if (sport !== motor.v8 || (!drive && (motor.rpm !== 840 || motor.gear !== 0)))
+    motor = new Engine(sport)
   const { speed, load, rpm, blend, stopping } = motor.update(
     drive?.v ?? 0,
     drive?.pedal ?? 0,
@@ -136,7 +143,13 @@ export function updateSound(
     !!drive?.fuel,
     dt,
   )
-  const gain = drive?.fuel ? engine / 45 : 0
+  const level = drive?.fuel ? engine / 45 : 0
+  if (enabled && ctx && master) {
+    if (sport && !v8) v8 = exhaustV8(ctx, master)
+    v8?.(rpm, load, sport ? level : 0, !!drive?.cabin)
+  }
+  // Keep a quieter layer of recorded mechanics under the V8 exhaust.
+  const gain = level * (sport ? (drive?.cabin ? 0.21 : 0.31) : 1)
   // Rolling noise follows wheel speed even with the engine off. Increase
   // contact noise only under braking, never trigger a periodic skid sample.
   const roll = Math.min(1, speed / 14) ** 0.76 * (stopping ? 1.52 : 1)
@@ -175,3 +188,4 @@ export function updateSound(
   ]
   if (enabled) channels.forEach((_, i) => apply(i))
 }
+export const engineRPM = () => motor.rpm

@@ -422,3 +422,33 @@ for (let i = 0; i < 200; i++) {
     .slice(1)
     .forEach((p, j) => assert.ok(Math.abs(p.d - shoppers[j].d) > 0.9))
 }
+
+import { bankSignal } from './src/v8.ts'
+{
+  const e = new Engine(true)
+  assert.equal(e.rpm, 700)
+  let shifts = 0
+  for (let i = 0; i < 300; i++) {
+    const gear = e.gear,
+      prev = e.rpm
+    const state = e.update(i * 0.08, 1, false, false, true, 1 / 60)
+    if (gear !== e.gear) {
+      shifts++
+      assert.ok(state.load < 0.6 && state.rpm < prev)
+    }
+  }
+  assert.equal(shifts, 3)
+  for (let i = 240; i >= -60; i--) {
+    const prev = e.rpm
+    e.update(Math.max(0, i / 10), 0, true, false, true, 1 / 60)
+    assert.ok(e.rpm <= prev)
+  }
+  assert.ok(Math.abs(e.rpm - 700) < 0.01)
+  const a = bankSignal(0),
+    b = bankSignal(1)
+  assert.equal(a.length, 192000)
+  assert.ok(a.every((x) => Math.abs(x) <= 1))
+  assert.ok(Math.abs(a[0] - a.at(-1)!) < 0.1)
+  assert.ok(a.some((x, i) => Math.abs(x - b[i]) > 0.3))
+  console.log('G 63 idle, throttle cuts, braking and stereo exhaust passed')
+}

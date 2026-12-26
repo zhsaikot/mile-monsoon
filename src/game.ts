@@ -477,7 +477,8 @@ function update() {
   $('cockpit').classList.toggle('wet', rainAt(t))
   const inside = drive && cam === 2 && !lightweight
   hud.classList.toggle('inside', inside)
-  if (inside) {
+  hud.classList.toggle('seat3d', inSeat())
+  if (inside && !inSeat()) {
     cabin($('cockpit'), t, opt.vehicle, gear, navigation())
     return
   }
@@ -1518,8 +1519,12 @@ function interact() {
   } else if (n >= 0) meet(n)
   else toast('Walk closer to interact')
 }
+function inSeat() {
+  return !lightweight && t.mode === 'drive' && cam === 2 && opt.vehicle === 1
+}
 function camera() {
   cam = (cam + 1) % 3
+  if (inSeat()) toast('Drag to look · V or double tap to centre')
   yaw = pitch = 0
   update()
 }
@@ -1544,6 +1549,10 @@ function bind() {
       return
     }
     if (paused || e.repeat) return
+    if (inSeat() && e.key.toLowerCase() === 'v') {
+      yaw = pitch = 0
+      return
+    }
     if (e.key.toLowerCase() === 'j') return explore()
     if (e.key.toLowerCase() === 'g' && t.mode === 'drive') return glove()
     if (e.key === 'Shift') {
@@ -1584,7 +1593,20 @@ function bind() {
   const c = canvas()
   let lastX = 0,
     lastY = 0
+  let tapped = -500,
+    tapX = 0,
+    tapY = 0
   c.onpointerdown = (e) => {
+    if (
+      !paused &&
+      inSeat() &&
+      e.timeStamp - tapped < 320 &&
+      Math.hypot(e.clientX - tapX, e.clientY - tapY) < 24
+    )
+      yaw = pitch = 0
+    tapped = e.timeStamp
+    tapX = e.clientX
+    tapY = e.clientY
     lastX = e.clientX
     lastY = e.clientY
     if (!paused) c.setPointerCapture(e.pointerId)
@@ -1594,11 +1616,14 @@ function bind() {
     const dx = (e.clientX - lastX) * 0.000065 * opt.sensitivity
     if (t.mode === 'drive' || t.mode === 'boat') yaw += dx
     else t.pa += dx
-    pitch = clamp(pitch - (e.clientY - lastY) * 0.003, -0.52, 0.48)
+    pitch = inSeat()
+      ? clamp(pitch - (e.clientY - lastY) * 0.005, -1.32, 1.7)
+      : clamp(pitch - (e.clientY - lastY) * 0.003, -0.52, 0.48)
     lastX = e.clientX
     lastY = e.clientY
   }
   c.onlostpointercapture = () => {
+    if (inSeat()) return
     if (t.mode === 'drive' || t.mode === 'boat') yaw = pitch = 0
   }
   c.addEventListener(
@@ -1662,11 +1687,20 @@ function loop(now: number) {
     false,
     dt,
     binocular,
+    inSeat() ? navigation() : '',
   )
   const shore = channel(focusD())
   mix(
     t.mode === 'drive'
-      ? { v: t.v, pedal: throttle, brake, low: t.low, fuel: t.fuel > 0 }
+      ? {
+          v: t.v,
+          pedal: throttle,
+          brake,
+          v8: opt.vehicle === 1,
+          cabin: inSeat(),
+          low: t.low,
+          fuel: t.fuel > 0,
+        }
       : undefined,
     dt,
     rainAt(t),
