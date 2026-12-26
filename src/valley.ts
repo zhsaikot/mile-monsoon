@@ -146,27 +146,50 @@ export function surfaces() {
       vertexColors: true,
       forceSinglePass: true,
     })
-    // Clear only foliage between the chase camera and the vehicle. Keep
-    // tree silhouettes at the edges, and keep their full shadow casters.
+    // Fade a whole plant, never cut a tunnel through its texture. All corners
+    // share the same vertical rectangle, even on multi-row tree cards.
     material.onBeforeCompile = (shader) => {
       shader.uniforms.sightline = sightline
       shader.vertexShader =
-        'varying vec3 leafWorld;\n' +
+        `uniform vec4 sightline;
+        attribute vec3 leafBase;
+        attribute vec3 leafExtent;
+        varying float coverage;
+        float plantCoverage() {
+          if (sightline.w == 0.) return 1.;
+          vec3 beam = sightline.xyz - cameraPosition;
+          vec3 origin = cameraPosition - leafBase;
+          vec2 axis = leafExtent.xy;
+          float span2 = dot(axis, axis);
+          // Most of the batch lies well beyond the camera boom.
+          if (length(origin.xz) > length(beam.xz) + sqrt(span2) + 3.) return 1.;
+          float nearest = 9.;
+          for (int i = 0; i <= 6; ++i) {
+            vec3 p = origin + beam * (float(i) / 6.);
+            p.xz -= axis * clamp(dot(p.xz, axis) / max(span2, .0001), -1., 1.);
+            p.y -= clamp(p.y, 0., leafExtent.z);
+            nearest = min(nearest, dot(p, p));
+          }
+          float distanceToView = sqrt(nearest);
+          return leafExtent.z < 3. ? smoothstep(.45, .95, distanceToView)
+                                   : smoothstep(1.45, 2.35, distanceToView);
+        }
+        ` +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nleafWorld=position;',
+          '#include <begin_vertex>\ncoverage = plantCoverage();',
         )
+      // Dither only the transition so overlapping trees still depth-test
+      // normally without sorting transparent meshes or changing shadows.
       shader.fragmentShader =
-        'uniform vec4 sightline; varying vec3 leafWorld;\n' +
+        'varying float coverage;\n' +
         shader.fragmentShader.replace(
           '#include <alphatest_fragment>',
           `#include <alphatest_fragment>
-      if(sightline.w>0.){
-        vec3 beam=sightline.xyz-cameraPosition;
-        float u=clamp(dot(leafWorld-cameraPosition,beam)/max(.01,dot(beam,beam)),0.,1.);
-        float dist=length(leafWorld-cameraPosition-beam*u);
-        if(dist<1.7+u*1.4)discard;
-      }`,
+          if (coverage < 1.) {
+            float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+            if (noise >= coverage) discard;
+          }`,
         )
     }
     return material
@@ -219,6 +242,8 @@ const treeUV = [
 ]
 export function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
   const pos: number[] = [],
+    bases: number[] = [],
+    extents: number[] = [],
     uv: number[] = [],
     rgb: number[] = [],
     indices: number[] = []
@@ -233,12 +258,36 @@ export function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
     tint: number,
     crownOnly = false,
   ) {
+    // Keep wide tree cards along the bends instead of spanning the track
+    // ahead of the car. Preserve roots and leave raised crowns overhead.
+    if (trees && !crownOnly && Math.abs(x - trailX(d)) < w + 4) {
+      const side = Math.sign(x - trailX(d))
+      const radius = w / 2
+      const tangent = Math.atan2(
+        2 * radius,
+        trailX(d + radius) - trailX(d - radius),
+      )
+      const turn = Math.atan(Math.tan(tangent - angle))
+      const start = angle
+      for (let i = 0; i < 5; i++) {
+        const dx = radius * Math.cos(angle)
+        const dd = radius * Math.sin(angle)
+        if (
+          side * (x - dx - trailX(d - dd)) >= 3.9 &&
+          side * (x + dx - trailX(d + dd)) >= 3.9
+        )
+          break
+        angle = start + (turn * (i + 1)) / 5
+      }
+    }
     const rows = trees ? 4 : 1,
       index = pos.length / 3
     for (let k = 0; k <= rows; k++) {
       const f = k / rows
       const shade = tint * (trees ? 0.22 + 0.67 * f : 0.07 + 0.66 * f)
       for (let b = 0; b <= 1; b++) {
+        bases.push(x, y, -d)
+        extents.push(w * 0.5 * Math.cos(angle), -w * 0.5 * Math.sin(angle), h)
         const l = w * (b - 0.5)
         pos.push(x + l * Math.cos(angle), y + f * h, -d - l * Math.sin(angle))
         if (trees) {
@@ -261,6 +310,8 @@ export function foliage(mat: T.MeshBasicMaterial, trees: boolean) {
   function mesh() {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('leafBase', new T.Float32BufferAttribute(bases, 3))
+    geo.setAttribute('leafExtent', new T.Float32BufferAttribute(extents, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
     geo.setIndex(indices)
