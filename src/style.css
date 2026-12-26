@@ -1012,3 +1012,87 @@ h1 span {
     bottom: 65px;
   }
 }
+.profileForm,
+.profileForm label:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.profileForm input {
+  width: 100%;
+  max-width: 100%;
+  user-select: text;
+  accent-color: #ffad50;
+}
+.profileForm button {
+  width: 100%;
+}
+.profileForm .crop {
+  position: relative;
+  margin: auto;
+  width: min(185px, 45vw);
+  aspect-ratio: 1;
+  background-size: cover;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.crop canvas {
+  width: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.crop.aiming:after {
+  content: '';
+  position: absolute;
+  inset: 5% 22% 6%;
+  border: 1px dashed #fff9;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: 0 0 0 100px #00151066;
+}
+.profileForm output {
+  color: #ffbd75;
+}
+#finder.firing #proof {
+  animation: curtain 0.16s ease-out;
+}
+@keyframes curtain {
+  0% {
+    opacity: 0.05;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.profileForm label[hidden] {
+  display: none;
+}
+.profileForm label {
+  justify-content: stretch;
+}
+.profileForm input:not([type='range']) {
+  border: 1px solid #fff4;
+  border-radius: 8px;
+  background: #081d19;
+  padding: 10px;
+  min-width: 0;
+}
+.profileForm input::file-selector-button {
+  background: #ffd69c;
+  color: #102420;
+  border: 0;
+  border-radius: 5px;
+  padding: 6px 9px;
+  margin-right: 9px;
+}
+#cameraAudio svg {
+  width: 17px;
+  height: 17px;
+}
+#finder header span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

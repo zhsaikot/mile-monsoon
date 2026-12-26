@@ -209,3 +209,36 @@ export function updateSound(
   if (enabled) channels.forEach((_, i) => apply(i))
 }
 export const engineRPM = () => motor.rpm
+
+// Short mechanical impacts: opening curtain, closing curtain and latch.
+export function shutter(level: number) {
+  if (!enabled || !ctx || !master || level <= 0) return
+  const rate = ctx.sampleRate,
+    b = ctx.createBuffer(1, Math.ceil(0.19 * rate), rate)
+  const samples = b.getChannelData(0)
+  let seed = 82
+  for (const [start, strength, freq, decay] of [
+    [0, 0.63, 780, 0.01],
+    [0.009, 0.34, 2200, 0.004],
+    [0.062, 0.79, 465, 0.017],
+    [0.078, 0.49, 1250, 0.008],
+    [0.116, 0.16, 965, 0.01],
+  ]) {
+    for (let i = Math.round(start * rate); i < samples.length; i++) {
+      const t = i / rate - start
+      seed = (seed * 16807) % 2147483647
+      samples[i] +=
+        strength *
+        Math.exp(-t / decay) *
+        (0.43 * Math.sin(2 * Math.PI * freq * t) +
+          0.22 * Math.sin(2 * Math.PI * freq * 1.46 * t) +
+          (seed / 2147483647 - 0.5) * 1.6)
+    }
+  }
+  const src = ctx.createBufferSource(),
+    gain = ctx.createGain()
+  src.buffer = b
+  gain.gain.value = level / 120
+  src.connect(gain).connect(master)
+  src.start()
+}

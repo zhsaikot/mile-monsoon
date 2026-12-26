@@ -1120,3 +1120,28 @@ export function compose(t: Trip, e: Exposure, verify = false) {
     hidden.forEach((o) => (o.visible = true))
   }
 }
+
+// Render a brief external shot before switching to the optical view.
+// The character and kit are hidden by compose() in the final photograph.
+const portraitLens = new T.PerspectiveCamera(37, 1, 0.03, 570)
+export function raiseCamera(t: Trip, raise: number) {
+  if (lightweight) return
+  const actor = animate(t, 0, seconds, raise)
+  const eye = portraitLens
+  eye.aspect = canvas().width / canvas().height
+  eye.updateProjectionMatrix()
+  const scale = Math.max(1, 0.79 / eye.aspect)
+  const y = t.mode === 'walk' ? 1.15 + 0.21 * raise : 1.04 + 0.08 * raise
+  const offset = new T.Vector3(
+    -0.84 * scale,
+    y + 0.18,
+    (1.96 - raise * 1.01) * scale,
+  ).applyQuaternion(actor.quaternion)
+  eye.position.copy(actor.position).add(offset)
+  eye.lookAt(
+    actor.position.x,
+    actor.position.y + y + 0.1 * raise,
+    actor.position.z,
+  )
+  renderer.render(scene, eye)
+}

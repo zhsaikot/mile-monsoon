@@ -135,14 +135,13 @@ export function dialog(
   menu.querySelector('.shade')?.remove()
   menu.insertAdjacentHTML(
     'beforeend',
-    '<div class="shade"><section class="panel" id="choices"><div class="row"><small>' +
-      tag +
-      '</small><button id="close" aria-label="Close" class="round">' +
+    '<div class="shade"><section class="panel" id="choices"><div class="row"><small></small><button id="close" aria-label="Close" class="round">' +
       icon('X') +
       '</button></div><h2>' +
       title +
       '</h2></section></div>',
   )
+  $('choices').querySelector('small')!.textContent = tag
   $('close').onclick = back
   if (desc) {
     const p = document.createElement('p')

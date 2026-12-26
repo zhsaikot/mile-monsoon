@@ -82,7 +82,10 @@ This slice uses eight selectable vehicle models, texture-mapped roads, layered f
 
 The waterways use sloping terrain, moving water normals, planar reflections and boat wakes. The 3D view uses a beveled 4×4 body, treaded tires, metallic paint, tinted glass and warm sunrise lighting. The asphalt material combines normal and roughness maps with variable wetness. Foliage uses layered alpha-tested textures and distance culling to contain the drawing cost. Switch to Low under Settings to reduce resolution and disable shadow maps. Use [3D mode](https://zhsaikot.github.io/mile-monsoon/?3d) to request 3D even on a software renderer with WebGL 2. Software rendering may be slow. Use [Lite mode](https://zhsaikot.github.io/mile-monsoon/?lite) for the overhead view.
 
-Ziaul Hasan Saikot has two outfits in the pause menu. The cast uses a single continuous head surface per model. Each row in `src/profiles.json` gives the portrait Y, center X and radius in thousandths of an atlas cell, then 41 front depths in millimetres. These profiles were fitted offline to the illustrated portrait atlas using [MediaPipe Face Mesh](https://github.com/google-ai-edge/mediapipe) and smoothed into the scalp, temples and jaw. No face tracking, camera permission or external model download is needed during play.
+Pause → Edit photographer lets you change the default name (Ziaul Hasan Saikot) and portrait in either mode. Choose a front-facing photo, drag and zoom to fit the oval, then save. The cropped portrait is mapped to the existing head in both outfits. This browser keeps one profile for both modes, separately from trip exports. Reset name and portrait restores the defaults after saving.
+
+On foot, press C or tap the camera to lift it. Reduced motion skips the close-up. The speaker button in the viewfinder controls game sound and the shutter follows the SFX level.
+ The cast uses a single continuous head surface per model. Each row in `src/profiles.json` gives the portrait Y, center X and radius in thousandths of an atlas cell, then 41 front depths in millimetres. These profiles were fitted offline to the illustrated portrait atlas using [MediaPipe Face Mesh](https://github.com/google-ai-edge/mediapipe) and smoothed into the scalp, temples and jaw. No face tracking, camera permission or external model download is needed during play.
 
 ## Asset sources
 

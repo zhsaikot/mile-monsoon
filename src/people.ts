@@ -1,3 +1,5 @@
+import { cameraKit } from './cameraKit'
+import { photographer } from './profile'
 import { road } from './trip'
 import faces from './profiles.json'
 import * as T from 'three'
@@ -201,6 +203,25 @@ function head(p: T.Object3D, id: number, sheet: T.Texture, skin: number) {
       )
   }
   mesh(g, geo, mat, 0, 0, 0)
+  if (id >= 6) {
+    let current = '',
+      custom: T.Texture | undefined
+    // Re-map this atlas tile onto the oval shown during portrait cropping.
+    g.userData.refreshFace = () => {
+      const url = photographer.image
+      if (url === current) return
+      current = url
+      custom?.dispose()
+      mat.map = sheet
+      if (!url) return
+      const next = (custom = new T.TextureLoader().load(url, (loaded) => {
+        if (loaded === custom && current === url) mat.map = loaded
+      }))
+      next.colorSpace = T.SRGBColorSpace
+      next.repeat.set(5.2, 2.48)
+      next.offset.set(0.5 - 1.3 * ((id % 4) + 0.512), 0.5 - 1.24 * (1 - 0.39))
+    }
+  }
   for (const side of [-1, 1]) {
     oval(g, skin, 0.096 * side, 0.001, 0.001, 0.015, 0.03, 0.018)
     oval(g, skin, 0.096 * side, -0.019, 0.003, 0.012, 0.016, 0.013)
@@ -491,6 +512,8 @@ function person(id: number, atlas: T.Texture) {
         [0.079, 0.001, 0.001],
       ])
     const elbow = joint(shoulder, 0, -0.29, 0)
+    if (id >= 6)
+      oval(elbow, id === 6 ? skin : shirt, 0, 0, 0, 0.058, 0.061, 0.062)
     section(elbow, id === 6 ? skin : shirt, [
       [-0.28, 0.032, 0.037],
       [-0.248, 0.036, 0.039],
@@ -586,6 +609,7 @@ function person(id: number, atlas: T.Texture) {
       [0.066, -0.16, 0.171],
     )
   }
+  const kit = id >= 6 ? cameraKit(torso, arms) : null
   root.scale.setScalar(female ? 0.94 : 1)
   if (id === 5) root.scale.x = 1.13
   return {
@@ -596,6 +620,7 @@ function person(id: number, atlas: T.Texture) {
       sitting: boolean,
       look: number,
       bend = 0,
+      raise = 0,
     ) {
       hips.position.y = sitting
         ? 0.685
@@ -612,12 +637,20 @@ function person(id: number, atlas: T.Texture) {
         shin.rotation.x = sitting
           ? 1.54
           : Math.max(0, Math.cos(phase + i * Math.PI)) * stride * 0.65
+        if (kit) {
+          arms[i].shoulder.rotation.set(0, 0, (i ? 1 : -1) * 0.116)
+          arms[i].elbow.rotation.set(0, 0, 0)
+        }
         arms[i].shoulder.rotation.x = sitting
           ? -0.58
           : swing * 0.45 + 0.052 - bend * 1.55
         arms[i].elbow.rotation.z = (i ? 1 : -1) * (-0.11 + 0.045 * stride)
         arms[i].elbow.rotation.x = sitting ? -0.81 : -0.18 - 0.35 * stride
       })
+      if (kit) {
+        skull.userData.refreshFace()
+        kit(raise, stride, phase, sitting)
+      }
     },
   }
 }
@@ -672,7 +705,7 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
     x = 0,
     d = 0,
     visible = false
-  return (t: Trip, dt: number, seconds: number) => {
+  return (t: Trip, dt: number, seconds: number, raise = 0) => {
     extras.forEach((p) => (p.root.visible = false))
     const focus = t.mode === 'drive' ? t.d : t.pd
     villagers(t, focus).forEach(({ x, d, phase, role, facing }, i) => {
@@ -752,7 +785,7 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
         const boat = craftPose(t, riverOrigin(d), 2, seconds)
         h.root.position.set(x, boat.y + 0.014, -d)
         h.root.rotation.y = boat.angle
-        h.pose(0, 0, true, 0)
+        h.pose(0, 0, true, 0, 0, raise)
         return
       }
       h.root.position.set(x, floorAt(x, d), -d)
@@ -763,7 +796,7 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
         if (seat) h.root.position.set(seat.x, height(seat.d), -seat.d)
       }
       h.root.rotation.y = Math.PI - (sit ? -Math.PI / 2 : dir)
-      h.pose(phase, amount, sit, 0)
+      h.pose(phase, amount * (1 - raise), sit, 0, 0, raise)
     })
     npcs.forEach((n, i) => {
       if (!n) return
@@ -779,5 +812,6 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
         Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 6))
       n.pose(0, 0, false, 0.11 * Math.sin(t.time * 0.38 + i))
     })
+    return heroes[Number(t.flags.includes('blazer'))].root
   }
 }

@@ -1,3 +1,5 @@
+import { shutter } from './sound'
+import { opt, commit, icon } from './main'
 import {
   assess,
   chapters,
@@ -33,7 +35,7 @@ export function viewfinder(
   }
   host.id = 'finder'
   host.innerHTML = `<canvas id="proof"></canvas><div class="thirds"></div><div class="level"></div>
- <header><button aria-label="Close camera">×</button><span>${stops[z]} · ${t.free ? 'Free Drive' : earned(t, z).length + '/3'}</span><button>Grid</button><button>Level</button><button>Adjust</button></header>
+ <header><button aria-label="Close camera">×</button><span>${stops[z]} · ${t.free ? 'Free Drive' : earned(t, z).length + '/3'}</span><button>Grid</button><button>Level</button><button>Adjust</button><button id="cameraAudio"></button></header>
  <aside hidden></aside>
  <footer><select aria-label="Lens"><option>Wide</option><option selected>Standard</option><option>Tele</option></select><label>Zoom<input type="range" aria-label="Zoom" min="1" max="4" value="1" step=".1"></label><button id="shutter" aria-label="Shutter"></button><button id="auto">Auto</button><select aria-label="Filter"><option>Natural</option><option>Amber</option><option>Rain</option><option>Silver</option></select></footer>
  <output>Drag to frame · Space to shoot</output>`
@@ -151,6 +153,9 @@ export function viewfinder(
   async function shoot() {
     if (busy) return
     busy = true
+    shutter(opt.fx)
+    host.classList.add('firing')
+    const curtain = new Promise((resolve) => setTimeout(resolve, 145))
     cancelAnimationFrame(raf)
     raf = 0
     const count = earned(t, z).length
@@ -213,10 +218,12 @@ export function viewfinder(
         },
       })
       Object.assign(t, next)
+      await curtain
       finish(complete, message)
     } catch (err) {
       console.error(err)
       busy = false
+      host.classList.remove('firing')
       status.textContent = 'Could not save photo · Check local storage'
     }
   }
@@ -245,6 +252,18 @@ export function viewfinder(
   const [exit, grid, level, adj] = host.querySelectorAll(
     'header button',
   ) as NodeListOf<HTMLButtonElement>
+  const audio = host.querySelector<HTMLButtonElement>('#cameraAudio')!
+  function audioState() {
+    audio.innerHTML = icon(opt.sound ? 'Volume2' : 'VolumeX')
+    audio.title = opt.sound ? 'Mute game sound' : 'Enable game sound'
+    audio.setAttribute('aria-label', audio.title)
+  }
+  audioState()
+  audio.onclick = () => {
+    opt.sound = !opt.sound
+    commit()
+    audioState()
+  }
   exit.onclick = () => {
     if (!busy) finish()
   }

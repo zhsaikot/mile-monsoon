@@ -1,3 +1,4 @@
+import { photographer, editProfile } from './profile'
 import { viewfinder } from './viewfinder'
 import { chapters, earned, frontier, boundary, type Frame } from './assignments'
 import { picture } from './save'
@@ -37,6 +38,7 @@ import { walk, previousPose, samplePose } from './motion'
 import {
   lightweight,
   scaleResolution,
+  raiseCamera,
   setup,
   render,
   canvas,
@@ -333,11 +335,14 @@ function objective() {
         : 'Park & explore')
   )
 }
-function portrait(id: number) {
+function portrait(id: number, custom = true) {
   const pic = document.createElement('div')
   pic.className = 'portrait'
   pic.style.backgroundPosition =
     ((id % 4) * 100) / 3 + '% ' + Math.floor(id / 4) * 100 + '%'
+  if (custom && id >= 6 && photographer.image) {
+    pic.style.background = 'center / cover url(' + photographer.image + ')'
+  }
   return pic
 }
 function controls() {
@@ -650,7 +655,8 @@ function panel(
 function pause() {
   panel(
     'Paused',
-    'Ziaul Hasan Saikot · ' +
+    photographer.name +
+      ' · ' +
       stops[zone()] +
       ' · Day ' +
       t.day +
@@ -671,6 +677,15 @@ function pause() {
     '',
     row,
   )
+  button('Edit photographer', () => {
+    panel(
+      'Photographer profile',
+      'Name and portrait apply to both modes on this browser. Choose a front-facing photo and fit your head inside the oval. Nothing is uploaded.',
+      pause,
+      'Personalise',
+    )
+    editProfile($('choices'), portrait(has('blazer') ? 7 : 6, false), pause)
+  })
   button('Resume', resume, 'primary')
   button('Explore & local requests', explore)
   button('Map & route', map)
@@ -1398,7 +1413,7 @@ function diary() {
       km.length +
       ' stamps',
     resume,
-    'Ziaul Hasan Saikot',
+    photographer.name,
   )
   button(
     has('sylhet-photographer')
@@ -1570,7 +1585,7 @@ function gallery() {
     done ? 'Sylhet Travel Photography Portfolio' : 'Field gallery',
     t.roll.length + ' captures · Stored on this device',
     diary,
-    done ? '★ Sylhet Photographer' : 'Ziaul Hasan Saikot',
+    done ? '★ Sylhet Photographer' : photographer.name,
   )
   if (done) button('Play journey recap', recap, 'primary')
   if (!t.free)
@@ -1597,7 +1612,7 @@ function gallery() {
 function recap() {
   panel(
     'Sylhet Travel Photography Portfolio',
-    '13 destinations · 39 assignments · Ziaul Hasan Saikot',
+    '13 destinations · 39 assignments · ' + photographer.name,
     resume,
     '★ Sylhet Photographer',
   )
@@ -1654,7 +1669,8 @@ function hints() {
   panel(
     stops[z],
     (z === 0
-      ? 'Ziaul Hasan Saikot is travelling through Sylhet to make a photographic journal. Find a wild subject, a landmark and a detail of daily life at each stop.\n\n'
+      ? photographer.name +
+        ' is travelling through Sylhet to make a photographic journal. Find a wild subject, a landmark and a detail of daily life at each stop.\n\n'
       : '') +
       chapters[z]
         .map(
@@ -1680,12 +1696,23 @@ function photo() {
   menu.innerHTML = ''
   hud.hidden = true
   $('toast').textContent = ''
-  viewfinder(t, (z, done, message) => {
-    hud.hidden = false
-    resume()
-    if (done) complete(z)
-    else if (message) toast(message)
-  })
+  const open = () =>
+    viewfinder(t, (z, done, message) => {
+      hud.hidden = false
+      resume()
+      if (done) complete(z)
+      else if (message) toast(message)
+    })
+  if (lightweight || opt.motion) return open()
+  let start = 0
+  function lift(now: number) {
+    if (!start) start = now
+    const u = Math.min(1, (now - start) / 465)
+    raiseCamera(t, u * u * (3 - 2 * u))
+    if (u < 1) requestAnimationFrame(lift)
+    else window.setTimeout(open, 170)
+  }
+  requestAnimationFrame(lift)
 }
 function bag() {
   panel(
