@@ -1,3 +1,4 @@
+import type { Frame } from './assignments'
 export const clamp = (v: number, a: number, b: number) =>
   Math.min(b, Math.max(a, v))
 // Compressed sightseeing itinerary. Distances are along the game map.
@@ -583,6 +584,7 @@ const riverDefaults = {
   winch: -1,
   ruts: [] as number[],
   photos: [] as string[],
+  roll: [] as Frame[],
   surmaDock: 9,
   piyainDock: 1466,
   dhalaiDock: 2506,
@@ -595,6 +597,7 @@ const riverDefaults = {
 }
 export const fresh = (free = false) => ({
   ...riverDefaults,
+  roll: [] as Frame[],
   ruts: [] as number[],
   version: 2,
   free,
@@ -627,6 +630,35 @@ export const fresh = (free = false) => ({
   tent: false,
 })
 export type Trip = ReturnType<typeof fresh>
+function validFrame(f: Frame) {
+  return (
+    !!f &&
+    /^[a-z0-9-]{8,64}$/.test(f.id) &&
+    typeof f.hash === 'string' &&
+    Number.isInteger(f.zone) &&
+    f.zone >= 0 &&
+    f.zone < km.length &&
+    Number.isInteger(f.task) &&
+    f.task >= -1 &&
+    f.task <= 2 &&
+    [f.x, f.d, f.day, f.time].every(Number.isFinite) &&
+    !!f.settings &&
+    ['lens', 'filter'].every(
+      (k) => typeof (f.settings as any)[k] === 'string',
+    ) &&
+    [
+      f.settings.zoom,
+      f.settings.focus,
+      f.settings.aperture,
+      f.settings.speed,
+      f.settings.iso,
+      f.settings.ev,
+      f.settings.balance,
+      f.settings.heading,
+      f.settings.tilt,
+    ].every(Number.isFinite)
+  )
+}
 export function restore(raw: string) {
   const data = { ...riverDefaults, ...JSON.parse(raw) }
   if (![1, 2].includes(data?.version)) throw Error()
@@ -665,14 +697,36 @@ export function restore(raw: string) {
       typeof v !== typeof a ||
       (Array.isArray(v) &&
         (!Array.isArray(a) ||
-          (k === 'ruts'
-            ? a.length > 500 ||
-              a.some(
-                (n: number) => !Number.isSafeInteger(n) || n < 0 || n > 1000000,
-              )
-            : a.some((s: any) => typeof s !== 'string'))))
+          (k === 'roll'
+            ? a.some((f: Frame) => !validFrame(f))
+            : k === 'ruts'
+              ? a.length > 500 ||
+                a.some(
+                  (n: number) =>
+                    !Number.isSafeInteger(n) || n < 0 || n > 1000000,
+                )
+              : a.some((s: any) => typeof s !== 'string'))))
     )
       throw Error()
+  }
+  const ids = new Set<string>(),
+    assignments = new Set<string>(),
+    hashes = new Set<string>()
+  for (const f of t.roll) {
+    if (ids.has(f.id)) throw Error()
+    ids.add(f.id)
+    if (f.task < 0) continue
+    const key = f.zone + ':' + f.task,
+      hash = f.zone + ':' + f.hash
+    if (
+      t.free ||
+      assignments.has(key) ||
+      hashes.has(hash) ||
+      f.zone !== Math.floor(assignments.size / 3)
+    )
+      throw Error()
+    assignments.add(key)
+    hashes.add(hash)
   }
   if (
     t.mode === 'boat' &&

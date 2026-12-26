@@ -1,3 +1,4 @@
+import { chapters } from './assignments'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
@@ -191,6 +192,9 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     for (let z = -4; z <= 4; z += 2)
       box(metal, center + z, 8.49, -22, 0.24, 0.2, 5.32)
   }
+  flush()
+  group.name = 'study-0-1'
+  start(0)
   // Ali Amjad's clock, with hands driven by game time.
   const tx = -10.4,
     tz = -17
@@ -314,6 +318,8 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     flush()
     for (let i = 0; i < 3; i++) {
       start(d)
+      if (i === 2 && chapters[km.indexOf(d)]?.[2].kind === 'boat')
+        group.name = 'study-' + km.indexOf(d) + '-2'
       boats.push(group)
       // Tapered wooden hull, raised ends and painted gunwales.
       const hullColor = [metal, green, 0x23567b][i]
@@ -733,6 +739,11 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
             z + 0.16 * Math.cos(j),
           )
       }
+    }
+    if (d === 660 || d === 1120) {
+      flush()
+      start(d)
+      group.name = 'study-' + km.indexOf(d) + '-1'
     }
     if (d === 660) {
       // A weathered, corbelled brick gateway inspired by the Jaintia ruins.

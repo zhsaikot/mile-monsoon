@@ -628,6 +628,7 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
     if (id < 0) return
     const npc = person(id, sheet),
       p = places[i]
+    npc.root.userData.privatePortrait = true
     scene.add(npc.root)
     npc.root.position.set(p.x, height(p.d) + 0.04, -p.d)
     return npc
@@ -655,12 +656,16 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
         0.04,
       )
       bag.name = 'bag'
+      actor.root.userData.privatePortrait = true
       scene.add(actor.root)
       extras[i] = actor
     }
     return extras[i]
   }
-  heroes.forEach((h) => scene.add(h.root))
+  heroes.forEach((h) => {
+    h.root.userData.privatePortrait = true
+    scene.add(h.root)
+  })
   let phase = 0,
     dir = 0,
     amount = 0,

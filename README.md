@@ -2,17 +2,23 @@
 
 [Play on GitHub Pages](https://zhsaikot.github.io/mile-monsoon/) · [Lightweight mode](https://zhsaikot.github.io/mile-monsoon/?lite)
 
-A browser prototype of Chapter 1, River to Ridge. Play in a WebGL 2 browser. Sound is off until enabled. No server-side game logic, accounts, analytics, premium services or runtime asset providers are required.
+A road trip through Sylhet with Ziaul Hasan Saikot, a travel and wildlife photographer. Play in a WebGL 2 browser. Sound is off until enabled. No server-side game logic, accounts, analytics, premium services or runtime asset providers are required.
+
+## The Photographer’s Journey
+
+Park and press E to step out. Tap the checklist for hints and the optional map search area. Take three different photographs at each of 13 stops to open the next road. Keep your distance from birds. The assignments avoid portraits. Revisit earlier stops at any time. Free Drive opens every road immediately.
+
+Press C or tap the camera. Drag or use arrows to compose. Lite uses an overhead camera with vertical panning. Choose Wide, Standard or Tele, then press Space or tap the shutter. Adjust offers manual exposure and focus simulation. Even a missed shot goes to the gallery. The diary keeps the original JPEG and developed print on this device. Complete Lawachara to replay your trip as a portfolio.
 
 ## Play
 
-Choose **New Journey** or **Free Drive**. Both share one local save slot. Use Settings → Save management to export before starting another trip. Progress is saved at interactions, on pause, periodically and overnight. Local data is specific to your browser and site address.
+Choose **New Journey** or **Free Drive**. Each mode has an independent save, backup and gallery. Settings → Save management exports a journey with its photographs. Legacy saves go into the corresponding mode. An old story beyond the first locked crossing resumes at Surma with belongings, notes and previous memories intact. Progress is saved at interactions, on pause, periodically and overnight. Local data is specific to your browser and site address.
 
 - Open **Settings → Vehicle** at the title screen or on pause. The arrows and selector change the preview and save your choice on this browser. Resume without losing your current position, fuel or load. Choose the Tamar 4×4, Mercedes-AMG G 63 adaptation, custom Jeep Wrangler, Sport Sedan, Executive Sedan, 1990s Sedan, Kei Canopy Truck or Sylhet CNG. The CNG is free in Free Drive or costs 1,200 credits in Journey. Driving profiles vary acceleration, steering, grip, braking and fuel use. Each vehicle has a distinct synthesized engine profile. Passing traffic in 3D is ambient, with lane avoidance and no collision damage. Lite uses simplified overhead vehicle icons.
 - W/S and the up/down arrows accelerate, brake and reverse. A/D or left/right steer. Hold Space for a full stop. L cycles 4H, 4L and Crawl. H toggles lights.
 - Press E at rest to exit. Walk with WASD relative to the camera, hold Shift to run, drag to orbit, press V to reverse the view, and press E near a person, bench or the vehicle. Interact again while seated to drink or stand up.
 - Find a boat on the Surma, the Piyain at Jaflong, the Dhalai at Sada Pathor, in Ratargul, at Lalakhal or on Hakaluki Haor. Follow the Blue boat arrow to the timber landing. Press E or tap Board boat. W/S move forward and reverse, A/D turn, and Space or Stop brakes. Follow Road bank to a safe stretch on the road side and stop for Go ashore. Press E or tap to land. Each river has a separate boat that stays where you leave it. The six boating areas are separate and the vehicle stays parked.
-- C cycles driving views or downloads a picture on foot. M opens the map. Esc pauses. The backpack contains provisions, the vehicle charger and lighting. Pause lets you switch between a mint T-shirt and a pinstripe blazer. It also has recovery and save controls.
+- C cycles driving views or opens the viewfinder on foot. M opens the map. Esc pauses. The backpack contains provisions, the vehicle charger and lighting. Pause lets you switch between a mint T-shirt and a pinstripe blazer. It also has recovery and save controls.
 - On touchscreens hold the direction buttons with separate fingers. P brakes. On foot use the joystick, Run and ↻. Tap the context prompt to interact. Enable auto throttle in Settings to expose its toggle.
 - At Surma Ghat, Pial is left of the vehicle. Nazma Parvin is on the right. At the tea estate buy a drink, then walk north to the bench. Najmush Sakib on the opposite side offers a parcel. Keep straight at the ridge for the muddy shortcut or follow the pavement right. Rana Shanto takes deliveries on the left at Jaintapur Bazar. Stop by Jaflong and continue north to Bichanakandi Camp. Set up the tent, then interact again to sleep. Optional favors can be skipped.
 
@@ -118,3 +124,5 @@ git push origin "$release:refs/heads/gh-pages"
 The game uses signed speed and the same accelerator, reverse and brake inputs as vehicle physics. A four-speed automatic model estimates RPM and uses separate upshift and downshift thresholds. RPM controls pitch. Engine load changes the gain of the exhaust recording. Tire noise follows wheel speed, surface and braking. The engine clips are steady recordings with overlapping loop endpoints. The 840 RPM idle, ratios and load curves are gameplay tuning choices.
 
 References include the [MathWorks generic engine model](https://www.mathworks.com/help/sdl/ref/genericengine.html) for throttle and speed and [MDN AudioParam smoothing](https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime) for gain and pitch ramps.
+
+For photography QA, start Vite on port 5182 and run `node photography.mjs`. This stages the walker at each stop and uses the in-game shutter.

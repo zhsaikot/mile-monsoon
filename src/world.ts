@@ -1,5 +1,14 @@
+import { fieldStudies } from './field'
+import {
+  chapters,
+  locate,
+  zoneAt,
+  type Visible,
+  type Exposure,
+} from './assignments'
+let studies: ReturnType<typeof fieldStudies>
 import { contactPose, sightline } from './valley'
-import { trailX } from './trip'
+import { channel, trailX } from './trip'
 import { buildTrails } from './trails'
 import { contact, spurs, atMouth, trackBed, clamp as limitValue } from './trip'
 let trails: ReturnType<typeof buildTrails>
@@ -659,6 +668,7 @@ export async function setup() {
   updateLife = life(scene)
   animate = people(scene, places)
   local = scenery(scene, maps.stone.map)
+  studies = fieldStudies(scene)
   await Promise.all([vehicle(), texturesReady()])
 }
 const solarTint = new T.Color()
@@ -684,6 +694,7 @@ export function render(
   seconds += dt
   animate(t, dt, seconds)
   const focus = t.mode === 'drive' ? t.d : t.pd
+  studies(focus)
   updateLife(t, focus, seconds)
   local(focus, t.time, seconds, t)
   const range =
@@ -979,3 +990,133 @@ export function render(
   if (seated) interior!.draw(renderer, t, light, wet, seconds, opt.paint, route)
 }
 export const canvas = () => (lightweight ? lite : renderer.domElement)
+
+// A separate eye-level camera leaves the vehicle rigs and mirror untouched.
+// Compare the frozen frame with each candidate removed. Occluded subjects
+// produce no changed pixels, even when their coordinates are inside the frustum.
+const lens = new T.PerspectiveCamera(55, 1, 0.055, 570)
+export function compose(t: Trip, e: Exposure, verify = false) {
+  const source = canvas(),
+    aspect = source.width / source.height
+  const fov =
+    (2 *
+      Math.atan(
+        Math.tan(
+          ((e.lens === 'Wide' ? 76 : e.lens === 'Tele' ? 24 : 52) * Math.PI) /
+            360,
+        ) / e.zoom,
+      ) *
+      180) /
+    Math.PI
+  const view = { fov, heading: e.heading, tilt: e.tilt }
+  const hidden: T.Object3D[] = []
+  const draw = (omit?: string) => {
+    if (lightweight)
+      return overhead(t, places, 0, 0, false, false, { ...view, omit })
+    const o = omit ? scene.getObjectByName('study-' + omit) : null
+    if (o) o.visible = false
+    renderer.render(scene, lens)
+    if (o) o.visible = true
+  }
+  if (!lightweight) {
+    lens.aspect = aspect
+    lens.fov = fov
+    lens.updateProjectionMatrix()
+    const y =
+      t.mode === 'boat'
+        ? channel(t.pd)!.level + 1.56
+        : terrain(t.px, t.pd) + (t.mode === 'sit' ? 1.22 : 1.63)
+    lens.position.set(t.px, y, -t.pd)
+    lens.rotation.set(e.tilt, -e.heading, 0, 'YXZ')
+    lens.updateMatrixWorld()
+    scene.traverseVisible((o) => {
+      if (o.userData.privatePortrait) hidden.push(o)
+    })
+    hidden.forEach((o) => (o.visible = false))
+    sightline.value.w = 0
+  }
+  const hits: Visible[] = []
+  try {
+    draw()
+
+    const cmp = document.createElement('canvas')
+    cmp.width = 420
+    cmp.height = Math.round(420 / aspect)
+    const ct = cmp.getContext('2d', { willReadFrequently: true })!
+    function pixels() {
+      ct.drawImage(source, 0, 0, cmp.width, cmp.height)
+      return ct.getImageData(0, 0, cmp.width, cmp.height).data
+    }
+    const original = verify ? pixels() : null
+    for (const [index, item] of (chapters[zoneAt(t.pd)] ?? []).entries()) {
+      const s = locate(item, t)
+      if (s.kind === 'boat' && t.mode === 'boat') continue
+      const dx = s.x - t.px,
+        dd = s.d - t.pd,
+        dist = Math.hypot(dx, dd)
+      if (dist > s.max + 6) continue
+      let x, y, size
+      if (lightweight) {
+        const z =
+          (55 / fov) * Math.min(source.width / 32, source.height / 29) * 1.32
+        x =
+          (2 * z * (dx * Math.cos(e.heading) - dd * Math.sin(e.heading))) /
+          source.width
+        y =
+          (2 *
+            z *
+            (9 +
+              e.tilt * 12 -
+              dx * Math.sin(e.heading) -
+              dd * Math.cos(e.heading))) /
+          source.height
+        size = (s.radius * z) / source.height
+      } else {
+        const o = scene.getObjectByName('study-' + s.key)
+        if (!o?.visible) continue
+        const point = new T.Vector3(s.x, s.y, -s.d).project(lens)
+        if (point.z > 1 || point.z < 0) continue
+        x = point.x
+        y = -point.y
+        size =
+          s.radius / Math.max(dist, 1) / (2 * Math.tan((fov * Math.PI) / 360))
+      }
+      const center = Math.max(Math.abs(x), Math.abs(y))
+      if (center > 0.75) continue
+      if (!original) {
+        hits.push({ index, dist, center, size, pixels: 0 })
+        continue
+      }
+      draw(s.key)
+      const other = pixels()
+      let changed = 0
+      const cx = ((x + 1) * cmp.width) / 2,
+        cy = ((y + 1) * cmp.height) / 2,
+        r = Math.max(8, size * cmp.height * 1.55)
+      for (
+        let j = Math.max(0, Math.floor(cy - r));
+        j < Math.min(cmp.height, cy + r);
+        j++
+      )
+        for (
+          let i = Math.max(0, Math.floor(cx - r));
+          i < Math.min(cmp.width, cx + r);
+          i++
+        ) {
+          const k = (i + j * cmp.width) * 4
+          if (
+            Math.abs(original[k] - other[k]) +
+              Math.abs(original[k + 1] - other[k + 1]) +
+              Math.abs(original[k + 2] - other[k + 2]) >
+            40
+          )
+            changed++
+        }
+      hits.push({ index, dist, center, size, pixels: changed })
+    }
+    if (verify) draw()
+    return hits
+  } finally {
+    hidden.forEach((o) => (o.visible = true))
+  }
+}

@@ -10,6 +10,7 @@ try {
     viewport: { width: 640, height: 380 },
     hasTouch: true,
   })
+  let slot = 'current'
   const errors = []
   p.on('request', (r) => {
     if (r.url().endsWith('/5.mp3'))
@@ -100,40 +101,78 @@ try {
   await p.keyboard.press('Escape')
   await click('Save & return to title')
   await p.waitForSelector('text=Continue')
-  let trip = fresh()
+  // Test legacy side quests on a completed route. photography.mjs earns the real photos.
+  function unlocked() {
+    const t = fresh()
+    t.roll = Array.from({ length: 39 }, (_, i) => ({
+      id: 'fixture-' + i,
+      zone: Math.floor(i / 3),
+      task: i % 3,
+      day: 1,
+      time: 400,
+      x: 0,
+      d: 0,
+      hash: String(i),
+      lite: true,
+      settings: {
+        auto: true,
+        lens: 'Standard',
+        zoom: 1,
+        focus: 9,
+        aperture: 5.6,
+        speed: 250,
+        iso: 200,
+        ev: 0,
+        balance: 5400,
+        filter: 'Natural',
+        heading: 0,
+        tilt: 0,
+      },
+    }))
+    return t
+  }
+  let trip = unlocked()
   async function current() {
     return p.evaluate(
-      () =>
+      (key) =>
         new Promise((resolve) => {
           const r = indexedDB.open('mile-monsoon')
           r.onsuccess = () => {
             const g = r.result
               .transaction('trips')
               .objectStore('trips')
-              .get('current')
+              .get(key)
             g.onsuccess = () => resolve(JSON.parse(g.result))
           }
         }),
+      slot,
     )
   }
   async function resumeAt(state) {
+    slot = state.free ? 'ride' : 'current'
     await p.evaluate(
       async (t) =>
         new Promise((resolve) => {
           const r = indexedDB.open('mile-monsoon')
           r.onsuccess = () => {
             const tx = r.result.transaction('trips', 'readwrite')
-            tx.objectStore('trips').put(JSON.stringify(t), 'current')
+            tx.objectStore('trips').put(
+              JSON.stringify(t),
+              t.free ? 'ride' : 'current',
+            )
             tx.oncomplete = () => resolve(1)
           }
         }),
       state,
     )
     await p.reload()
-    await click('Continue')
+    if (state.free) {
+      await click('Free Drive')
+      await click('Resume Free Drive')
+    } else await click('Continue')
     await p.waitForSelector('#prompt')
   }
-  const journalTest = fresh()
+  const journalTest = unlocked()
   const explore = () => p.getByTitle('Explore').click()
   const visit = async (d, mode = 'walk', dx = -2, time = 470) => {
     await resumeAt({
@@ -190,7 +229,9 @@ try {
   assert.equal(campState.money, 2130)
   await explore()
   await click('Photograph sunrise')
-  assert.equal((await current()).photos.length, 1)
+  await p.locator('#shutter').tap()
+  await p.waitForSelector('#finder', { state: 'detached' })
+  assert.equal((await current()).roll.length, 40)
   await explore()
   await click('Raise binoculars')
   await explore()

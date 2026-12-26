@@ -1,3 +1,5 @@
+import { chapters } from './assignments'
+import { fieldLite } from './field'
 import { garage } from './garage'
 import { opt } from './main'
 import {
@@ -17,6 +19,7 @@ import {
   routeStart,
   routeEnd,
   craftPose,
+  km,
   mooring,
   base,
   road,
@@ -34,6 +37,7 @@ export function overhead(
   yaw: number,
   brake: boolean,
   binocular = false,
+  view?: { heading: number; tilt: number; fov: number; omit?: string },
 ) {
   const w = innerWidth,
     h = innerHeight
@@ -46,11 +50,11 @@ export function overhead(
     x = drive ? t.x : t.px,
     d = drive ? t.d : t.pd
   const z =
-      (binocular ? 1.65 : 1) *
+      (view ? 55 / view.fov : binocular ? 1.65 : 1) *
       Math.min(w / 32, h / 29) *
       (drive ? [1, 1.38, 0.7][cam] : 1.32),
-    a = (drive ? t.a : t.pa) + yaw
-  const far = Math.ceil(Math.hypot(w, h) / z) + 8
+    a = view?.heading ?? (drive ? t.a : t.pa) + yaw
+  const far = Math.ceil(Math.hypot(w, h) / z) + (view ? 30 : 8)
   const wet = rainAt(t)
   function rect(col: string, x: number, y: number, w: number, h: number) {
     c.fillStyle = col
@@ -64,7 +68,7 @@ export function overhead(
   }
   rect('#6e9149', 0, 0, w, h)
   c.save()
-  c.translate(w / 2, h * 0.56)
+  c.translate(w / 2, view ? h / 2 + (9 + view.tilt * 12) * z : h * 0.56)
   c.scale(z, z)
   c.rotate(-a)
   c.translate(-x, d)
@@ -86,6 +90,12 @@ export function overhead(
         oval('#53371f', tree.x, -tree.d, 0.72)
       }
     for (let i = 0; i < 3; i++) {
+      if (
+        i === 2 &&
+        chapters[km.indexOf(bank)]?.[2].kind === 'boat' &&
+        view?.omit === km.indexOf(bank) + '-2'
+      )
+        continue
       const pose = craftPose(t, bank, i, performance.now() / 1000)
       c.save()
       c.translate(pose.x, -pose.d)
@@ -187,6 +197,7 @@ export function overhead(
     }
   }
   function label(text: string, xx: number, dd: number) {
+    if (view) return
     c.save()
     c.translate(xx, -dd)
     c.rotate(a)
@@ -259,7 +270,7 @@ export function overhead(
     label(p.label.split(' · ')[0], p.x, p.d)
   })
   c.save()
-  for (const p of villagers(t, d)) {
+  for (const p of view ? [] : villagers(t, d)) {
     oval(p.role === 'pick' ? '#dd7146' : '#ffd466', p.x, -p.d, 0.41)
     oval('#492c19', p.x, -p.d, 0.18)
   }
@@ -286,6 +297,7 @@ export function overhead(
     rect(garage[(i + 1) % garage.length][2], lane - 0.81, -at - l / 2, 1.62, l)
     rect('#172623', lane - 0.737, -at - dir * l * 0.32, 1.474, 0.44)
   }
+  fieldLite(c, d, view?.omit)
   c.translate(t.x, -t.d)
   c.rotate(t.a)
   rect('#222727', -1.12, -2.22, 2.24, 4.44)
@@ -310,7 +322,7 @@ export function overhead(
     oval('#20201e', 0, 2, 0.57, 0.3)
   }
   c.restore()
-  if (!drive) {
+  if (!drive && !view) {
     c.save()
     c.translate(x, -d)
     c.rotate(-a)
@@ -327,7 +339,7 @@ export function overhead(
       rect(
         '#cee2ed99',
         (i * 179) % w,
-        (performance.now() * 0.43 + i * 301) % h,
+        ((view ? 0 : performance.now()) * 0.43 + i * 301) % h,
         1,
         8,
       )

@@ -785,3 +785,230 @@ h1 span {
     max-width: 41vw;
   }
 }
+.assignment {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  width: max-content;
+  max-width: 46vw;
+  justify-content: start;
+  display: grid;
+  text-align: left;
+  font-size: 12px;
+  gap: 2px;
+  padding: 9px 13px;
+  background: #071d19d9;
+  line-height: 1.32;
+  border-left: 3px solid #ffba5c;
+  min-height: 0;
+}
+.assignment small,
+.assignment strong {
+  color: #ffd18d;
+}
+.assignment span {
+  font-weight: 500;
+}
+#finder {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #061512;
+  touch-action: none;
+  color: #fff4d6;
+}
+#proof,
+.thirds {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#proof {
+  cursor: grab;
+}
+#finder header,
+#finder footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(#071913bd, transparent);
+  font-size: 13px;
+}
+#finder header {
+  top: 0;
+}
+#finder header span {
+  margin-right: auto;
+}
+#finder footer {
+  bottom: 0;
+  background: linear-gradient(transparent, #071913da);
+}
+#finder button,
+#finder select {
+  background: #0c211edb;
+  border: 1px solid #fff6;
+  border-radius: 30px;
+  width: auto;
+  padding: 7px 12px;
+  min-height: 34px;
+  font-size: 13px;
+}
+#finder .lit,
+#finder #shutter {
+  background: #fff9e9;
+  color: #142926;
+}
+#finder #shutter {
+  width: 58px;
+  height: 58px;
+  border: 4px solid #16362d;
+  outline: 3px solid ivory;
+  flex-shrink: 0;
+  margin: 0 9px;
+}
+#finder output {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-shadow: 0 1px 3px black;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#finder aside {
+  position: absolute;
+  right: 10px;
+  top: 58px;
+  max-height: calc(100% - 144px);
+  overflow: auto;
+  touch-action: pan-y;
+  background: #061915ef;
+  border-radius: 16px;
+  width: min(232px, 80vw);
+  padding: 13px;
+}
+#finder label {
+  display: block;
+  font-size: 12px;
+}
+#finder input {
+  display: block;
+  accent-color: #ffc074;
+  width: 100%;
+  height: 22px;
+  padding: 0;
+}
+#finder footer input {
+  width: min(16vw, 120px);
+}
+.thirds,
+.level {
+  pointer-events: none;
+}
+.gridOn .thirds {
+  background:
+    linear-gradient(to right, transparent calc(100% - 1px), #fff7 0),
+    linear-gradient(transparent calc(100% - 1px), #fff7 0);
+  background-size: 33.333% 33.333%;
+}
+.levelOn .level {
+  position: absolute;
+  top: var(--horizon);
+  left: 33%;
+  right: 33%;
+  height: 2px;
+  background: #fcbb60;
+  box-shadow: 0 1px 3px #222;
+}
+.prints {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.prints .print {
+  font-size: 11px;
+  min-width: 0;
+  display: block;
+  padding: 5px;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+}
+.print img,
+.photoFull {
+  width: 100%;
+  border-radius: 5px;
+}
+.print img {
+  aspect-ratio: 1.12;
+  object-fit: cover;
+  display: block;
+  margin-bottom: 6px;
+}
+.recap {
+  overflow: hidden;
+  position: relative;
+  border-radius: 10px;
+}
+.recap img {
+  width: 100%;
+  display: block;
+  animation: travel 3.2s ease-out forwards;
+}
+.recap span {
+  position: absolute;
+  bottom: 0;
+  padding: 12px;
+  left: 0;
+  right: 0;
+  background: linear-gradient(transparent, #071b18ef);
+}
+@keyframes travel {
+  from {
+    opacity: 0.3;
+    transform: scale(1.12);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-height: 480px), (max-width: 620px) {
+  .assignment {
+    font-size: 10px;
+
+    padding: 6px 9px;
+  }
+  .assignment small {
+    font-size: 9px;
+  }
+  #finder button,
+  #finder select {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  #finder header span {
+    font-size: 11px;
+  }
+  #finder #shutter {
+    width: 45px;
+    height: 45px;
+    margin: 0 4px;
+  }
+  #finder footer {
+    gap: 4px;
+    padding: 8px 2px;
+  }
+  #finder output {
+    bottom: 65px;
+  }
+}

@@ -1,3 +1,6 @@
+import { viewfinder } from './viewfinder'
+import { chapters, earned, frontier, boundary, type Frame } from './assignments'
+import { picture } from './save'
 import {
   anchors,
   climbs,
@@ -170,7 +173,19 @@ function bearing(x: number, d: number) {
   return arrow + ' ' + Math.ceil(distance(x, d)) + ' m'
 }
 function objective() {
+  if (boundary(t) - focusD() < 42)
+    return (
+      'Road locked · Finish ' + stops[frontier(t)] + ' photos · Tap checklist'
+    )
+
   if (t.mode === 'drive') {
+    if (
+      !t.free &&
+      zone() === frontier(t) &&
+      Math.abs(focusD() - km[zone()]) < 52 &&
+      t.gps < 0
+    )
+      return 'Park & explore · Tap the photo checklist'
     const a = anchors[t.winch],
       depth = depthAt(t.x, t.d, rainAt(t)),
       p = spurAt(t.d)
@@ -327,7 +342,7 @@ function portrait(id: number) {
 }
 function controls() {
   hud.innerHTML =
-    '<div class="nav"></div><div class="cluster" id="buttons"></div><div class="meters"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
+    '<div class="nav"><div id="routeInfo"></div></div><div class="cluster" id="buttons"></div><div class="meters"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
   if (t.mode !== 'drive')
     hud.querySelector('.meters')!.before(portrait(has('blazer') ? 7 : 6))
   const add = (
@@ -340,12 +355,22 @@ function controls() {
     b.setAttribute('aria-label', label)
   }
   add('Compass', 'Explore', explore)
-  add('Map', 'Map', map)
+  add('Map', 'Map', () => map())
   add('BookOpen', 'Diary', diary)
   add('Backpack', 'Inventory', bag)
   if (t.mode === 'drive') add('Camera', 'Camera', camera)
   else add('Camera', 'Take photo', photo)
   add('Pause', 'Pause', pause)
+  if (!t.free && frontier(t) < chapters.length) {
+    const book = button(
+      '',
+      hints,
+      'assignment',
+      hud.querySelector<HTMLElement>('.nav')!,
+    )
+    book.id = 'brief'
+    book.title = 'Photo hints'
+  }
   const prompt = button('', interact, 'prompt', hud)
   prompt.id = 'prompt'
   if (t.mode === 'walk') {
@@ -455,6 +480,33 @@ function controls() {
   update()
 }
 function update() {
+  const brief = $('brief')
+  if (brief) {
+    const z = Math.min(zone(), frontier(t)),
+      list = earned(t, z)
+    const key = z + '-' + list.length
+    if (brief.dataset.key !== key) {
+      brief.dataset.key = key
+      brief.innerHTML =
+        '<small>' +
+        stops[z] +
+        ' · ?</small><strong>Photography · ' +
+        list.length +
+        '/3</strong>' +
+        chapters[z]
+          .map(
+            (v, i) =>
+              '<span>' +
+              (list.some((f) => f.task === i) ? '✓ ' : '○ ') +
+              v.title +
+              '</span>',
+          )
+          .join('') +
+        (list.length === 3
+          ? '<small>Next · ' + stops[frontier(t)] + '</small>'
+          : '')
+    }
+  }
   const drive = t.mode === 'drive',
     deg = Math.round(
       ((((drive ? t.a : t.pa) + yaw) * 180) / Math.PI + 3600) % 360,
@@ -465,7 +517,7 @@ function update() {
   const speed = Math.round(Math.abs(t.v) * 3.6),
     gear =
       (t.crawl ? 'Crawl' : gearLabel(t.v, t.low)) + (t.locked ? ' · Lock' : '')
-  hud.querySelector('.nav')!.innerHTML =
+  $('routeInfo').innerHTML =
     '<small>Day ' +
     t.day +
     ' · ' +
@@ -642,13 +694,23 @@ function pause() {
     home()
   })
 }
-function map() {
+function map(search = false) {
   panel(
     t.phone ? 'Route map' : 'Paper map',
     'Sylhet, Bangladesh · Fictional route\n7.6 km · Surma Ghat to Lawachara · Estimated range ' +
       (t.fuel / 26).toFixed(1) +
       ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Amber lines show forest trails. W marks steep winch climbs. Tap a trail or its name below to route to the closer entrance.',
   )
+  if (!t.free && frontier(t) < km.length - 1) {
+    const desc = document.createElement('strong')
+    desc.textContent =
+      'Complete all three ' +
+      stops[frontier(t)] +
+      ' photos to open ' +
+      stops[frontier(t) + 1] +
+      '.'
+    $('choices').append(desc)
+  }
   const strip = document.createElement('div')
   strip.className = 'sylhet'
   strip.textContent = bengali.join('  •  ')
@@ -725,18 +787,33 @@ function map() {
     g.fillText('T' + (i + 1), 282, Y(mid) + 7)
   }
   km.forEach((d, i) => {
-    g.fillStyle = '#203c34'
+    const locked = !t.free && i > frontier(t)
+    g.fillStyle = locked ? '#826f61' : '#203c34'
     g.beginPath()
     g.arc(X(road(d)), Y(d), 10, 0, 7)
     g.fill()
     g.font = 'bold 22px sans-serif'
     g.fillText(
-      (has('visit' + i) ? '✓ ' : '') + stops[i] + '   ' + d + ' m',
+      (locked ? 'LOCK · ' : has('visit' + i) ? '✓ ' : '') +
+        stops[i] +
+        '   ' +
+        d +
+        ' m',
       326,
       Y(d) + 7,
       423,
     )
   })
+  if (search === true && !t.free && frontier(t) < km.length) {
+    const d = km[frontier(t)]
+    g.fillStyle = '#00958244'
+    g.strokeStyle = '#007261'
+    g.lineWidth = 3
+    g.beginPath()
+    g.ellipse(X(road(d)), Y(d), 38, 24, 0, 0, Math.PI * 2)
+    g.fill()
+    g.stroke()
+  }
   g.fillStyle = '#e45111'
   g.beginPath()
   g.arc(X(t.mode === 'drive' ? t.x : t.px), Y(focusD()), 14, 0, 7)
@@ -818,6 +895,10 @@ function map() {
   button('Back to the valley', resume, 'primary')
 }
 function pin(d: number) {
+  if (d > boundary(t))
+    return toast(
+      'Locked · Complete the three ' + stops[frontier(t)] + ' photos first',
+    )
   t.gps = d
   resume()
   toast(d < 0 ? 'GPS off' : 'Route set · ' + d + ' m')
@@ -1299,7 +1380,7 @@ function explore() {
     for (const at of [570, 2210, 3870, 7040])
       if (distance(road(at) + 12, at) < 5)
         collect('lookout' + at, 'Discover viewpoint · ' + at + ' m')
-  button('Map & GPS', map)
+  button('Map & GPS', () => map())
   button('Travel journal', diary)
   button('Hide HUD · tap or press a key to restore', relax)
   button('Back to the valley', resume)
@@ -1319,15 +1400,28 @@ function diary() {
     resume,
     'Ziaul Hasan Saikot',
   )
+  button(
+    has('sylhet-photographer')
+      ? '★ Sylhet Travel Photography Portfolio'
+      : 'Gallery · ' + t.roll.length + ' photos',
+    gallery,
+    'primary',
+  )
+  if (!t.free && frontier(t) < km.length)
+    button('Photography missions & hints', hints)
   const grid = document.createElement('div')
   grid.className = 'passport'
   for (const [i, name] of stops.entries()) {
     const card = button('', () => pin(km[i]), 'stamp', grid)
     card.innerHTML =
       '<small>' +
-      (has('visit' + i)
-        ? '✓ VISITED'
-        : '○ ' + (km[i] / 1000).toFixed(2) + ' KM') +
+      (has('photo-' + i)
+        ? '★ PHOTO BADGE'
+        : !t.free && i > frontier(t)
+          ? 'LOCKED'
+          : has('visit' + i)
+            ? '✓ VISITED'
+            : '○ ' + (km[i] / 1000).toFixed(2) + ' KM') +
       '</small><strong>' +
       name +
       '</strong><span class="sylhet">' +
@@ -1402,24 +1496,196 @@ function diary() {
   }
   button('Take a photo', photo)
 }
-function photo() {
-  if (t.phone < 2) return toast('Charge your phone first')
-  t.phone -= 2
-  mark('photo')
-  if (Math.abs(focusD() - 6350) < 80 && t.time >= 300 && t.time <= 390)
-    mark('sunrise')
-  const shot = document.createElement('canvas')
-  shot.width = 320
-  shot.height = 180
-  shot.getContext('2d')!.drawImage(canvas(), 0, 0, 320, 180)
-  t.photos = [shot.toDataURL('image/jpeg', 0.76), ...t.photos].slice(0, 12)
-
-  download(
-    canvas().toDataURL('image/jpeg', 0.92),
-    'valley-' + Date.now() + '.jpg',
+function shotLabel(f: Frame) {
+  return f.task < 0 ? 'Field notes' : chapters[f.zone][f.task].title
+}
+function printCard(f: Frame, parent: HTMLElement, back: () => void) {
+  const card = button('', () => detail(f, back), 'print', parent)
+  const img = document.createElement('img')
+  img.alt = shotLabel(f)
+  img.loading = 'lazy'
+  card.append(img, shotLabel(f))
+  picture(f.id).then((pair) => {
+    if (pair) img.src = pair.print
+  })
+}
+function detail(f: Frame, back: () => void) {
+  const e = f.settings,
+    at =
+      String(Math.floor(f.time / 60)).padStart(2, '0') +
+      ':' +
+      String(Math.floor(f.time % 60)).padStart(2, '0')
+  panel(
+    shotLabel(f),
+    stops[f.zone] +
+      ' · Day ' +
+      f.day +
+      ' · ' +
+      at +
+      ' · ' +
+      Math.round(f.d) +
+      ' m\n' +
+      e.lens +
+      ' ' +
+      e.zoom.toFixed(1) +
+      '× · ' +
+      (e.auto ? 'Auto' : 'Manual') +
+      ' · ' +
+      e.filter +
+      '\nFocus ' +
+      e.focus +
+      ' m · f/' +
+      e.aperture +
+      ' · 1/' +
+      e.speed +
+      ' s · ISO ' +
+      e.iso +
+      ' · ' +
+      e.ev +
+      ' EV · ' +
+      e.balance +
+      ' K',
+    back,
+    'Gallery',
   )
-  resume()
-  toast('Photo captured')
+  const view = $('choices')
+  picture(f.id).then((pair) => {
+    if (!pair || !view.isConnected) return
+    const img = new Image()
+    img.src = pair.print
+    img.className = 'photoFull'
+    view.append(img)
+    button('Save original JPEG', () =>
+      download(pair.original, 'Sylhet-' + f.id + '.jpg'),
+    )
+    button('Save developed photo', () =>
+      download(pair.print, 'Print-' + f.id + '.jpg'),
+    )
+  })
+  button('Back', back)
+}
+function gallery() {
+  const done = frontier(t) === km.length && !t.free
+  panel(
+    done ? 'Sylhet Travel Photography Portfolio' : 'Field gallery',
+    t.roll.length + ' captures · Stored on this device',
+    diary,
+    done ? '★ Sylhet Photographer' : 'Ziaul Hasan Saikot',
+  )
+  if (done) button('Play journey recap', recap, 'primary')
+  if (!t.free)
+    for (const [i, place] of stops.entries()) {
+      const list = earned(t, i)
+      if (!list.length) continue
+      const label = document.createElement('strong')
+      label.textContent =
+        (list.length === 3 ? '★ ' : '') + place + ' · ' + list.length + '/3'
+      const row = document.createElement('div')
+      row.className = 'prints'
+      $('choices').append(label, row)
+      list.forEach((f) => printCard(f, row, gallery))
+    }
+  const row = document.createElement('div')
+  row.className = 'prints'
+  $('choices').append(row)
+  t.roll
+    .filter((f) => f.task < 0)
+    .reverse()
+    .forEach((f) => printCard(f, row, gallery))
+  button('Back to diary', diary)
+}
+function recap() {
+  panel(
+    'Sylhet Travel Photography Portfolio',
+    '13 destinations · 39 assignments · Ziaul Hasan Saikot',
+    resume,
+    '★ Sylhet Photographer',
+  )
+  const list = stops.flatMap((_, i) => earned(t, i))
+  const stage = document.createElement('div')
+  stage.className = 'recap'
+  $('choices').append(stage)
+  let i = 0,
+    timer = 0
+  async function play() {
+    clearTimeout(timer)
+    if (!stage.isConnected) return
+    const f = list[i++],
+      img = new Image()
+    img.src = (await picture(f.id))?.print ?? ''
+    if (!stage.isConnected) return
+    const title = document.createElement('span')
+    title.textContent = stops[f.zone] + ' · ' + shotLabel(f)
+    stage.replaceChildren(img, title)
+    if (i < list.length) timer = window.setTimeout(play, 3100)
+  }
+  play()
+  button('View portfolio', gallery)
+  button('Keep exploring', resume, 'primary')
+}
+function complete(z: number) {
+  const next = z + 1
+  panel(
+    stops[z],
+    next < km.length
+      ? 'Next · ' +
+          stops[next] +
+          ' · ' +
+          Math.ceil(km[next] - focusD()) +
+          ' m north'
+      : 'All 39 assignments complete · Sylhet Photographer',
+    resume,
+    '★ Zone badge · 3 / 3',
+  )
+  const row = document.createElement('div')
+  row.className = 'prints'
+  $('choices').append(row)
+  earned(t, z).forEach((f) => printCard(f, row, () => complete(z)))
+  if (next === km.length) button('Watch the journey recap', recap, 'primary')
+  button(
+    'Continue Journey',
+    () => (next < km.length ? pin(km[next]) : recap()),
+    'primary',
+  )
+  button('Keep exploring', resume)
+}
+function hints() {
+  const z = Math.min(frontier(t), km.length - 1)
+  panel(
+    stops[z],
+    (z === 0
+      ? 'Ziaul Hasan Saikot is travelling through Sylhet to make a photographic journal. Find a wild subject, a landmark and a detail of daily life at each stop.\n\n'
+      : '') +
+      chapters[z]
+        .map(
+          (s, i) =>
+            (earned(t, z).some((f) => f.task === i) ? '✓ ' : '○ ') +
+            s.title +
+            '\n' +
+            s.hint,
+        )
+        .join('\n\n') +
+      '\n\nPark and step out. C opens the camera. Drag or use arrows to frame, then press Space or tap the shutter. In Lite, drag vertically to pan the overhead view. Photograph wildlife from a distance. People are excluded from assignments.',
+    resume,
+    'Photography field guide',
+  )
+  button('Show search area', () => map(true), 'primary')
+  if (t.mode !== 'drive') button('Open camera', photo)
+  button('Gallery', gallery)
+  button('Back', resume)
+}
+function photo() {
+  if (t.mode === 'drive') return toast('Park and step out to use your camera')
+  stop()
+  menu.innerHTML = ''
+  hud.hidden = true
+  $('toast').textContent = ''
+  viewfinder(t, (z, done, message) => {
+    hud.hidden = false
+    resume()
+    if (done) complete(z)
+    else if (message) toast(message)
+  })
 }
 function bag() {
   panel(
@@ -1703,7 +1969,7 @@ function interact() {
       const x =
           t.x + (side ? side * 1.92 * Math.cos(t.a) : -2.7 * Math.sin(t.a)),
         d = t.d - (side ? side * 1.92 * Math.sin(t.a) : 2.7 * Math.cos(t.a))
-      if (!clear(x, d, 0.3)) continue
+      if (d > boundary(t) || !clear(x, d, 0.3)) continue
       t.px = x
       t.pd = d
       t.pa = t.a
@@ -1886,8 +2152,28 @@ function controlsInput() {
 function tick() {
   const { throttle, turn, brake } = controlsInput()
   step(t, throttle, turn, brake, 1 / 60, opt.vehicle)
-  if (t.mode !== 'walk') return
-  walk(t, turn + stickX, throttle + stickY, runningOnFoot || held.has('sprint'))
+  if (t.mode === 'walk')
+    walk(
+      t,
+      turn + stickX,
+      throttle + stickY,
+      runningOnFoot || held.has('sprint'),
+    )
+  const edge = boundary(t)
+  if (focusD() > edge) {
+    if (t.mode === 'drive') {
+      t.x = prior.x
+      t.d = prior.d
+      t.distance = prior.distance
+      t.v = 0
+      t.winch = -1
+      auto = false
+    } else {
+      t.px = prior.px
+      t.pd = prior.pd
+      t.boatSpeed = 0
+    }
+  }
 }
 let samples: number[] = []
 function loop(now: number) {
@@ -1959,12 +2245,23 @@ export async function launch(state: Trip) {
   await setup()
   binocular = false
   t = state
+  const migrated = focusD() > boundary(t) || t.d > boundary(t)
+  if (migrated) {
+    t.d = t.x = t.pd = t.px = t.v = t.a = t.boatSpeed = 0
+    t.mode = 'drive'
+    t.winch = -1
+    t.gps = -1
+  }
   cam = yaw = pitch = carry = 0
   running = true
   bind()
   resume()
   render(t, cam, 0, 0, false, true)
   requestAnimationFrame(loop)
+  if (migrated)
+    return toast(
+      'Story updated · Back at Surma for your first assignment. Your journal and belongings are safe.',
+    )
   toast(
     matchMedia('(pointer: coarse)').matches
       ? 'Hold arrows to move · P to brake · Drag to look'

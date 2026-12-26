@@ -1,3 +1,4 @@
+import { chapters } from './assignments'
 import * as T from 'three'
 import {
   teaZone,
@@ -277,6 +278,8 @@ export function grove(
 ) {
   const trees = foliage(m.canopy, true),
     plants = foliage(m.understory, false)
+  // Leave gaps in the roadside scrub for observations from the trail.
+  const nearby = chapters.flat().filter((s) => s.d >= j - 6 && s.d < j + 106)
   function tree(x: number, d: number, h: number, type: number) {
     if (Math.abs(x - trailX(d)) < 6) return
     const bank = channel(d)
@@ -353,6 +356,14 @@ export function grove(
     const y = height(d)
     for (const s of [-1, 1]) {
       const x = road(d)
+      if (
+        nearby.some(
+          (subject) =>
+            Math.sign(subject.x - road(subject.d)) === s &&
+            Math.abs(subject.d - d) < 3.5 + Math.min(2, subject.radius),
+        )
+      )
+        continue
       if (s > 0 && atMouth(d)) continue
       if (s < 0 && d >= 3600 && d < 4000) {
         if (Number.isInteger(d)) {

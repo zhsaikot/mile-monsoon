@@ -26,7 +26,7 @@ import {
   Compass,
 } from 'lucide'
 import { fresh, restore, type Trip } from './trip'
-import { read, write } from './save'
+import { read, write, picture } from './save'
 const icons = {
   Play,
   Settings,
@@ -321,49 +321,77 @@ export function download(url: string, name: string) {
   a.download = name
   a.click()
 }
-async function manage(back: () => void) {
+async function manage(back: () => void, free = false) {
+  const mode = free ? 'Free Drive' : 'Story'
   dialog(
     'Local saves',
     back,
-    'Importing, restoring or resetting ends your current session.',
+    'Managing ' +
+      mode +
+      ' only. Importing, restoring or resetting ends this session.',
   )
-  const save = await read().catch(() => undefined)
+  button('Switch to ' + (free ? 'Story' : 'Free Drive') + ' saves', () =>
+    manage(back, !free),
+  )
+  const save = await read(false, free)
   if (save)
-    button('Export journey', () =>
-      download(
-        'data:application/json;charset=utf-8,' +
-          encodeURIComponent(JSON.stringify(save)),
-        'journey.json',
-      ),
-    )
+    button('Export journey', async () => {
+      const images = Object.fromEntries(
+        await Promise.all(
+          save.roll.map(async (f) => [f.id, await picture(f.id)]),
+        ),
+      )
+      const link = URL.createObjectURL(
+        new Blob([JSON.stringify({ ...save, images })], {
+          type: 'application/json',
+        }),
+      )
+      download(link, mode + '-journey.json')
+      setTimeout(() => URL.revokeObjectURL(link), 30000)
+    })
   button('Import journey', () => {
-    const f = document.createElement('input')
-    f.type = 'file'
-    f.accept = '.json'
-    f.onchange = async () => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.json'
+    input.onchange = async () => {
       try {
-        const t = restore(await f.files![0].text())
-        if (confirm('Replace current journey?')) {
-          await write(t)
+        const { images, ...data } = JSON.parse(await input.files![0].text()),
+          t = restore(JSON.stringify(data))
+        if (t.free !== free)
+          return toast('Switch to the other save slot to import this file')
+        const copies: Record<string, { print: string; original: string }> = {}
+        for (const frame of t.roll) {
+          const pair = images[frame.id]
+          if (
+            ![pair.original, pair.print].every((v) =>
+              /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v),
+            )
+          )
+            throw Error()
+          frame.id = crypto.randomUUID()
+          copies[frame.id] = pair
+        }
+        if (confirm('Replace ' + mode + ' save?')) {
+          await write(t, copies)
           location.reload()
         }
       } catch {
         toast('Cannot load this save')
       }
     }
-    f.click()
+    input.click()
   })
   button('Restore previous save', async () => {
-    const b = await read(true)
+    const b = await read(true, free)
     if (!b) return toast('No backup yet')
-    if (confirm('Restore previous save?')) {
+    if (confirm('Restore previous ' + mode + ' save?')) {
       await write(b)
       location.reload()
     }
   })
   button('Reset journey', async () => {
-    if (confirm('Delete journey and backup?')) {
-      await write()
+    if (confirm('Delete ' + mode + ' and its backup?')) {
+      await write(undefined, {}, free)
       location.reload()
     }
   })
@@ -371,11 +399,13 @@ async function manage(back: () => void) {
 export async function home() {
   hud.innerHTML = ''
   mix()
-  const saved = await read().catch(() => undefined)
+  const [saved, ride] = await Promise.all([read(), read(false, true)]).catch(
+    () => [undefined, undefined],
+  )
   menu.innerHTML = `<main class="home"><div class="hero">
  <svg class="badge" viewBox="0 0 120 44" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.6"><path d="M1 39h16L44 9l13 14L76 4l29 35h14M34 21l10-3 6 5 5-2M40 40L63 18l7 4 6-7 8 6 6 1M22 42h78M64 39l11-12 11 12"/><circle cx="32" cy="10" r="6" fill="currentColor" stroke="none"/></svg>
  <h1><div>Mile <span>&amp;</span></div><div>Monsoon</div></h1>
- <div class="sub">THE OVERLAND DIARIES</div><div class="actions" id="actions"></div></div>
+ <div class="sub">THE PHOTOGRAPHER’S JOURNEY</div><div class="actions" id="actions"></div></div>
  <div class="tools" id="tools"></div><div class="foot">V 1.0 <i></i> SYLHET &nbsp; / &nbsp; BANGLADESH</div>
  <div class="location"><div><strong>Sylhet · সুরমা নদী</strong>24°53′ N &nbsp; 91°52′ E</div><svg viewBox="0 0 60 60" fill="none" stroke="currentColor"><circle cx="30" cy="32" r="21" stroke-dasharray="1 3"/><circle cx="30" cy="32" r="18"/><path d="M30 9l4 20 18 3-18 3-4 20-4-20-18-3 18-3Z"/><path fill="currentColor" d="M30 9l4 20-4 3-4-3Z"/><text x="30" y="7" text-anchor="middle" font-size="8" fill="currentColor" stroke="none">N</text></svg></div></main>`
   const act = (
@@ -393,12 +423,17 @@ export async function home() {
   if (saved) act('Play', 'Continue', () => start(saved), true)
   function begin(free: boolean) {
     const go = () => start(fresh(free))
-    if (!saved) return go()
-    dialog('Start fresh?', home, 'Your current save will be replaced.')
+    if (!(free ? ride : saved)) return go()
+    dialog('Start fresh?', home, 'Only this mode’s save will be replaced.')
     button('Start trip', go, 'primary')
   }
   act(saved ? 'BookOpen' : 'Play', 'New Journey', () => begin(false), !saved)
-  act('Disc3', 'Free Drive', () => begin(true))
+  act('Disc3', 'Free Drive', () => {
+    if (!ride) return begin(true)
+    dialog('Free Drive', home, 'All roads open · Independent save')
+    button('Resume Free Drive', () => start(ride), 'primary')
+    button('New Free Drive', () => begin(true))
+  })
   act('Settings', 'Settings', () => settings(home))
   const sound = button(
     icon(opt.sound ? 'Volume2' : 'VolumeX'),
