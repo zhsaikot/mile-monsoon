@@ -1,3 +1,4 @@
+import { photographer, fabric } from './appearance'
 import { chapters } from './assignments'
 import { fieldLite } from './field'
 import { garage } from './garage'
@@ -327,9 +328,14 @@ export function overhead(
     c.translate(x, -d)
     c.rotate(-a)
     oval('#18222185', 0.07, 0.17, 0.59, 0.4)
-    oval(t.flags.includes('blazer') ? '#353941' : '#79cbb6', 0, 0, 0.48, 0.23)
-    oval('#a1724b', 0, 0, 0.21)
-    oval('#181919', 0, 0.03, 0.195)
+    oval(fabric(t.flags.includes('blazer')), 0, 0, 0.48, 0.23)
+    oval(photographer.skin, 0, 0, 0.21)
+    oval(
+      photographer.hairColor,
+      0,
+      0.03,
+      photographer.hair === 'Curls' ? 0.24 : 0.195,
+    )
     rect('#172327', 0.26, -0.44, 0.38, 0.23)
     rect('#32383e', 0.34, -0.66, 0.21, 0.23)
     rect('#eac179', 0.34, -0.61, 0.21, 0.035)

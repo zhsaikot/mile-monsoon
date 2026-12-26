@@ -1,5 +1,6 @@
 import { cameraKit } from './cameraKit'
-import { photographer } from './profile'
+import { photographer, blazer, type Look } from './appearance'
+import { register, wardrobe, retouch } from './styling'
 import { road } from './trip'
 import faces from './profiles.json'
 import * as T from 'three'
@@ -187,7 +188,9 @@ function head(p: T.Object3D, id: number, sheet: T.Texture, skin: number) {
     vertexColors: true,
     roughness: 0.84,
   })
+  const tone = new T.Color(1, 1, 1)
   mat.onBeforeCompile = (s) => {
+    s.uniforms.tone = { value: tone }
     s.vertexShader =
       'attribute float blend;varying float portraitMix;\n' +
       s.vertexShader.replace(
@@ -195,45 +198,66 @@ function head(p: T.Object3D, id: number, sheet: T.Texture, skin: number) {
         '#include <begin_vertex>\nportraitMix=blend;',
       )
     s.fragmentShader =
-      'varying float portraitMix;\n' +
+      'uniform vec3 tone;varying float portraitMix;\n' +
       s.fragmentShader.replace('#include <map_fragment>', '').replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-    diffuseColor.rgb=mix(diffuseColor.rgb, texture2D(map,vMapUv).rgb,portraitMix);`,
+    diffuseColor.rgb=mix(diffuseColor.rgb, texture2D(map,vMapUv).rgb*tone,portraitMix);`,
       )
   }
   mesh(g, geo, mat, 0, 0, 0)
   if (id >= 6) {
-    let current = '',
-      custom: T.Texture | undefined
-    // Re-map this atlas tile onto the oval shown during portrait cropping.
-    g.userData.refreshFace = () => {
-      const url = photographer.image
-      if (url === current) return
-      current = url
+    let custom: T.Texture | undefined
+    g.userData.refreshFace = (p: Look, ready: () => void) => {
       custom?.dispose()
+      custom = undefined
       mat.map = sheet
-      if (!url) return
-      const next = (custom = new T.TextureLoader().load(url, (loaded) => {
-        if (loaded === custom && current === url) mat.map = loaded
-      }))
-      next.colorSpace = T.SRGBColorSpace
-      next.repeat.set(5.2, 2.48)
-      next.offset.set(0.5 - 1.3 * ((id % 4) + 0.512), 0.5 - 1.24 * (1 - 0.39))
+      register(geo, id, positions, uv, p)
+      const skinTone = new T.Color(p.skin),
+        hairTone = new T.Color(p.hairColor)
+      tone.copy(skinTone)
+      const base = new T.Color(p.baseSkin)
+      for (const k of ['r', 'g', 'b'] as const)
+        tone[k] = T.MathUtils.clamp(
+          tone[k] / Math.max(0.015, base[k]),
+          0.18,
+          3.9,
+        )
+      for (let i = 0; i < weights.length; i++) {
+        const f = Math.floor(i / count) / (profile.length - 1)
+        const cos = Math.cos((((i % count) - 20) * Math.PI) / 40)
+        const edge = 0.32 + 0.33 * smooth(-cos, -0.24, 0.57)
+        const hairAmount = 1 - smooth(f, edge - 0.07, edge + 0.035)
+        const col = skinTone.clone().lerp(hairTone, hairAmount)
+        geo.attributes.color.setXYZ(i, col.r, col.g, col.b)
+        geo.attributes.blend.setX(
+          i,
+          p.image
+            ? weights[i] *
+                smooth(cos, 0.26, 0.76) *
+                smooth(f, 0.23, 0.34) *
+                (1 - smooth(f, 0.91, 0.998))
+            : weights[i],
+        )
+      }
+      geo.attributes.color.needsUpdate = geo.attributes.blend.needsUpdate = true
+      if (!p.image) {
+        const tex = retouch(sheet, id, p)
+        if (tex !== sheet) mat.map = custom = tex
+        return
+      }
+      custom = new T.TextureLoader().load(p.image, (loaded) => {
+        if (loaded === custom) {
+          mat.map = loaded
+          ready()
+        }
+      })
+      custom.colorSpace = T.SRGBColorSpace
     }
   }
   for (const side of [-1, 1]) {
     oval(g, skin, 0.096 * side, 0.001, 0.001, 0.015, 0.03, 0.018)
     oval(g, skin, 0.096 * side, -0.019, 0.003, 0.012, 0.016, 0.013)
-    if (id === 6 || id === 7)
-      seam(
-        g,
-        0x181419,
-        0.003,
-        [side * 0.072, 0.021, 0.063],
-        [side * 0.087, 0.018, 0.041],
-        [side * 0.101, 0.024, -0.007],
-      )
   }
   if (id === 1 || id === 2) {
     // Open-front drape, following the curve of the crown down to the shoulders.
@@ -300,7 +324,12 @@ function head(p: T.Object3D, id: number, sheet: T.Texture, skin: number) {
   }
   return g
 }
-function person(id: number, atlas: T.Texture) {
+function person(
+  id: number,
+  atlas: T.Texture,
+  avatar = photographer,
+  ready = () => {},
+) {
   const root = new T.Group(),
     hips = joint(root, 0, 0.91, 0),
     torso = joint(hips, 0, 0, 0)
@@ -609,6 +638,9 @@ function person(id: number, atlas: T.Texture) {
       [0.066, -0.16, 0.171],
     )
   }
+  const style =
+    id >= 6 ? wardrobe(root, skull, torso, skin, shirt, arms, id) : null
+  let lastLook: Look | undefined
   const kit = id >= 6 ? cameraKit(torso, arms) : null
   root.scale.setScalar(female ? 0.94 : 1)
   if (id === 5) root.scale.x = 1.13
@@ -648,7 +680,16 @@ function person(id: number, atlas: T.Texture) {
         arms[i].elbow.rotation.x = sitting ? -0.81 : -0.18 - 0.35 * stride
       })
       if (kit) {
-        skull.userData.refreshFace()
+        if (
+          !lastLook ||
+          Object.keys(avatar).some(
+            (k) => avatar[k as keyof Look] !== lastLook![k as keyof Look],
+          )
+        ) {
+          style!(avatar)
+          skull.userData.refreshFace(avatar, ready)
+          lastLook = { ...avatar }
+        }
         kit(raise, stride, phase, sitting)
       }
     },
@@ -779,7 +820,8 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
     x = t.px
     d = t.pd
     heroes.forEach((h, i) => {
-      h.root.visible = onFoot && i === Number(t.flags.includes('blazer'))
+      h.root.visible =
+        onFoot && i === Number(blazer(t.flags.includes('blazer')))
       if (!h.root.visible) return
       if (t.mode === 'boat') {
         const boat = craftPose(t, riverOrigin(d), 2, seconds)
@@ -812,6 +854,62 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
         Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 6))
       n.pose(0, 0, false, 0.11 * Math.sin(t.time * 0.38 + i))
     })
-    return heroes[Number(t.flags.includes('blazer'))].root
+    return heroes[Number(blazer(t.flags.includes('blazer')))].root
+  }
+}
+
+// A reusable portrait stage keeps the same rig and materials as the world.
+let studio: ReturnType<typeof makeStudio> | undefined
+function makeStudio() {
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  })
+  renderer.setSize(420, 360, false)
+  const scene = new T.Scene(),
+    eye = new T.PerspectiveCamera(32, 420 / 360, 0.01, 10)
+  const sun = new T.DirectionalLight(0xffead2, 2.1)
+  sun.position.set(-2, 3, 4)
+  const rim = new T.DirectionalLight(0xffcd91, 1.6)
+  rim.position.set(2, 2, -3)
+  scene.add(sun, rim, new T.HemisphereLight(0xfffafa, 0xb5d5ef, 1.75))
+  let current: Look = { ...photographer },
+    angle = 0,
+    full = false
+  function paint() {
+    if (!renderer.domElement.isConnected) return
+    renderer.render(scene, eye)
+  }
+  const sheet = new T.TextureLoader().load('./people.webp', () => {
+    current.points = [...current.points]
+    draw(current, angle, full)
+  })
+  sheet.colorSpace = T.SRGBColorSpace
+  const actors = [
+    person(6, sheet, current, paint),
+    person(7, sheet, current, paint),
+  ]
+  actors.forEach((a) => scene.add(a.root))
+  function draw(p: Look, a: number, wide: boolean) {
+    Object.assign(current, p)
+    angle = a
+    full = wide
+    const active = Number(p.outfit === 'Blazer')
+    actors.forEach((m, i) => (m.root.visible = i === active))
+    const model = actors[active]
+    model.root.rotation.y = angle
+    model.pose(0, 0, false, 0)
+    eye.position.set(0, full ? 1.1 : 1.56, full ? 3.35 : 1.04)
+    eye.lookAt(0, full ? 0.9 : 1.533, 0)
+    paint()
+  }
+  return { canvas: renderer.domElement, draw }
+}
+export function preview() {
+  try {
+    return (studio ??= makeStudio())
+  } catch {
+    return undefined
   }
 }

@@ -1096,3 +1096,71 @@ h1 span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.profileForm .options,
+.profileForm .colours {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.profileForm .colours {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.profileForm .options label:last-child {
+  grid-column: 1/-1;
+}
+.profileForm label {
+  font-size: 13px;
+}
+.profileForm .colours label {
+  font-size: 11px;
+  align-content: end;
+}
+.profileForm select,
+.profileForm input[type='color'] {
+  max-width: 100%;
+  width: 100%;
+  padding: 6px;
+  min-height: 37px;
+}
+.profileForm input[type='color'] {
+  padding: 2px;
+}
+.profileForm button[hidden] {
+  display: none;
+}
+.studio {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: radial-gradient(circle at 42% 35%, #597064, #0d2724);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.view {
+  touch-action: none;
+  cursor: grab;
+  display: grid;
+  place-items: center;
+}
+.view canvas {
+  display: block;
+  width: min(100%, 31vh);
+  height: auto;
+}
+.profileForm .wide {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  font-size: 11px;
+  min-height: 32px;
+  width: auto;
+  background: #081d19dd;
+}
+@media (max-height: 530px) {
+  .studio {
+    position: relative;
+  }
+  .view canvas {
+    width: 190px;
+  }
+}

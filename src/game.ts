@@ -1,3 +1,4 @@
+import { blazer, persist } from './appearance'
 import { photographer, editProfile } from './profile'
 import { viewfinder } from './viewfinder'
 import { chapters, earned, frontier, boundary, type Frame } from './assignments'
@@ -349,7 +350,9 @@ function controls() {
   hud.innerHTML =
     '<div class="nav"><div id="routeInfo"></div></div><div class="cluster" id="buttons"></div><div class="meters"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
   if (t.mode !== 'drive')
-    hud.querySelector('.meters')!.before(portrait(has('blazer') ? 7 : 6))
+    hud
+      .querySelector('.meters')!
+      .before(portrait(blazer(has('blazer')) ? 7 : 6))
   const add = (
     name: Parameters<typeof icon>[0],
     label: string,
@@ -665,12 +668,15 @@ function pause() {
   )
   const row = document.createElement('div')
   row.className = 'row outfit'
-  row.append(portrait(has('blazer') ? 7 : 6))
+  row.append(portrait(blazer(has('blazer')) ? 7 : 6))
   $('choices').append(row)
   button(
-    has('blazer') ? 'Wear mint T-shirt' : 'Wear pinstripe blazer',
+    blazer(has('blazer')) ? 'Wear mint T-shirt' : 'Wear pinstripe blazer',
     () => {
-      if (has('blazer')) t.flags = t.flags.filter((f) => f !== 'blazer')
+      const suit = blazer(has('blazer'))
+      if (photographer.outfit !== 'Journey outfit')
+        persist({ ...photographer, outfit: 'Journey outfit', shirt: '#67b7a6' })
+      if (suit) t.flags = t.flags.filter((f) => f !== 'blazer')
       else mark('blazer')
       pause()
     },
@@ -680,11 +686,16 @@ function pause() {
   button('Edit photographer', () => {
     panel(
       'Photographer profile',
-      'Name and portrait apply to both modes on this browser. Choose a front-facing photo and fit your head inside the oval. Nothing is uploaded.',
+      'Personalise both modes on this browser. Photos stay on this device.',
       pause,
       'Personalise',
     )
-    editProfile($('choices'), portrait(has('blazer') ? 7 : 6, false), pause)
+    editProfile(
+      $('choices'),
+      portrait(blazer(has('blazer')) ? 7 : 6, false),
+      pause,
+      has('blazer'),
+    )
   })
   button('Resume', resume, 'primary')
   button('Explore & local requests', explore)

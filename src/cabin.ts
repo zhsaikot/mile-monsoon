@@ -1,3 +1,4 @@
+import { photographer, fabric } from './appearance'
 import { garage } from './garage'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -1437,7 +1438,8 @@ export function makeCabin(id: number) {
       fill.intensity = 0.65 + 1.55 * light
       sun.intensity = 0.21 + 1.85 * light
       paint.color.set(amg ? color : garage[id][2])
-      cloth.color.set(t.flags.includes('blazer') ? 0x34353e : 0x185856)
+      cloth.color.set(fabric(t.flags.includes('blazer')))
+      skin.color.set(photographer.skin)
       if (cng) wheel.rotation.y = -t.steer * 0.48
       else wheel.rotation.z = -t.steer * 1.19
       arms.forEach((update) => update())

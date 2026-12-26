@@ -24,7 +24,13 @@ for (const hash of [
   )
 }
 const files = readdirSync('dist', { recursive: true })
-  .filter((x) => x.includes('.') && !x.endsWith('.html') && x !== 'sw.js')
+  .filter(
+    (x) =>
+      !x.startsWith('mesh/') &&
+      x.includes('.') &&
+      !x.endsWith('.html') &&
+      x !== 'sw.js',
+  )
   .map((x) => './' + x)
 
 // Cache the HTML from this exact release, even if the CDN is still serving
@@ -43,6 +49,12 @@ self.oninstall=e=>e.waitUntil((async()=>{
   await self.skipWaiting()
 })())
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mile-')&&k!==id).map(k=>caches.delete(k)))).then(()=>clients.claim()))
-self.onfetch=e=>e.respondWith(caches.open(id).then(c=>c.match(e.request,{ignoreVary:true,ignoreSearch:e.request.mode==="navigate"})).then(r=>r||fetch(e.request)))
+self.onfetch=e=>e.respondWith(caches.open(id).then(async c=>{
+ const r=await c.match(e.request,{ignoreVary:true,ignoreSearch:e.request.mode==="navigate"})
+ if(r)return r
+ const res=await fetch(e.request)
+ if(res.ok&&e.request.url.startsWith(self.registration.scope+'mesh/'))await c.put(e.request,res.clone()).catch(()=>{})
+ return res
+}))
 `,
 )
