@@ -1,3 +1,5 @@
+import { woodland } from './undergrowth'
+let understory: ReturnType<typeof woodland>
 import { fieldStudies } from './field'
 import {
   chapters,
@@ -250,6 +252,7 @@ function strip(
     }
   }
   const g = new T.BufferGeometry()
+  if (ground) g.userData.row = 6 * n
   if (ground) g.setAttribute('cutWidth', new T.Float32BufferAttribute(cuts, 1))
   if (ground)
     g.setAttribute('trailOffset', new T.Float32BufferAttribute(offsets, 1))
@@ -613,7 +616,7 @@ export async function setup() {
   scene.add(sun, sun.target, skyLight)
   scene.fog = fog
   sun.castShadow = true
-  sun.shadow.mapSize.setScalar(opt.quality === 'High' ? 2048 : 1536)
+  sun.shadow.mapSize.setScalar(opt.quality === 'High' ? 2048 : 1024)
   sun.shadow.bias = -0.00024
   sun.shadow.radius = 2
   sun.shadow.normalBias = 0.04
@@ -664,6 +667,7 @@ export async function setup() {
   )
   scene.add(rain)
   landscape()
+  understory = woodland(scene)
   hubs()
   updateLife = life(scene)
   animate = people(scene, places)
@@ -676,11 +680,12 @@ let lastWeather = '',
   frame = 0,
   adaptive = 1
 export function scaleResolution(scale: number) {
+  if (adaptive === scale) return
   adaptive = scale
   previous = ''
 }
 function forestRange() {
-  return opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 260 : 405
+  return opt.quality === 'Low' ? 145 : opt.quality === 'Medium' ? 214 : 405
 }
 export function render(
   t: Trip,
@@ -700,7 +705,7 @@ export function render(
   studies(focus)
   updateLife(t, focus, seconds)
   local(focus, t.time, seconds, t)
-  const range = forestRange()
+  const range = rainAt(t) ? 135 : forestRange()
   for (const { start, end, parts } of chunks)
     for (const m of parts) {
       const limit =
@@ -710,6 +715,16 @@ export function render(
             : 120
           : range
       m.visible = start < focus + limit && end > focus - limit
+      if (m.visible && m instanceof T.Mesh && m.geometry.userData.row) {
+        const row = m.geometry.userData.row
+        const radius = Math.min(range, rainAt(t) ? 135 : range)
+        const first = Math.max(0, Math.floor((focus - radius - start) / 2))
+        const last = Math.min(
+          (end - start) / 2,
+          Math.ceil((focus + radius - start) / 2),
+        )
+        m.geometry.setDrawRange(row * first, row * Math.max(0, last - first))
+      }
     }
   const q = opt.quality,
     key = [innerWidth, innerHeight, q].join()
@@ -720,7 +735,10 @@ export function render(
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(
       adaptive *
-        Math.min(devicePixelRatio, q === 'High' ? 1.7 : q === 'Low' ? 0.7 : 1),
+        Math.min(
+          devicePixelRatio,
+          q === 'High' ? 1.7 : q === 'Low' ? 0.7 : 0.92,
+        ),
     )
     renderer.setSize(innerWidth, innerHeight)
     renderer.shadowMap.enabled = q !== 'Low'
@@ -742,6 +760,8 @@ export function render(
   const wet = rainAt(t),
     light = daylight(t.time),
     night = light < 0.45
+  maps.forest.weather.value.set(opt.motion ? 0 : seconds, wet ? 1 : 0, light)
+  understory(t, focus, opt.motion ? 0 : seconds, light, wet, q === 'Low')
   trails(t, focus, wet, seconds, dt)
   maps.earth.envMapIntensity = wet ? 0.67 : 0.29
   maps.stone.roughness = wet ? 0.61 : 0.86
@@ -783,6 +803,19 @@ export function render(
     skyLight.groundColor.set(0x796853)
     skyLight.intensity = 0.46 + light * 0.97
   }
+  const wooded = Math.min(
+    1,
+    Math.max(
+      0,
+      (Math.abs((t.mode === 'drive' ? t.x : t.px) - road(focus)) - 14) / 38,
+    ),
+  )
+  fog.density =
+    (wet ? 0.017 : q === 'Low' ? 0.013 : 0.007) +
+    mist(t) * 0.022 +
+    wooded * 0.003
+  maps.grass.color.set(wet ? 0x688645 : 0x94bc5c)
+  maps.grass.roughness = wet ? 0.55 : 1
   water(focus, t.time, seconds, fog.color, t)
   rain.visible = wet
   kit.visible = t.tent

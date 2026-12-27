@@ -860,14 +860,52 @@ export function turnAround(t: Trip) {
   t.v = t.steer = 0
   return true
 }
+// The same trunks block walkers, camera arms and tyres. A local query
+// visits at most four bins, independently of total forest size.
+const trunks = new Map<number, { x: number; d: number; r: number }[]>()
+export function clearTrunks() {
+  trunks.clear()
+}
+export function registerTrunk(x: number, d: number, r: number) {
+  const id = Math.floor(x / 8) + 1024 * Math.floor(d / 8)
+  if (!trunks.has(id)) trunks.set(id, [])
+  trunks.get(id)!.push({ x, d, r: Math.min(1, r) })
+}
+export function hitsTrunk(x: number, d: number, r: number, oldX = x, oldD = d) {
+  const reach = r + 1
+  for (
+    let j = Math.floor((d - reach) / 8);
+    j <= Math.floor((d + reach) / 8);
+    j++
+  ) {
+    for (
+      let i = Math.floor((x - reach) / 8);
+      i <= Math.floor((x + reach) / 8);
+      i++
+    ) {
+      const bin = trunks.get(j * 1024 + i)
+      if (!bin) continue
+      for (const tree of bin) {
+        const dist = (x - tree.x) ** 2 + (d - tree.d) ** 2
+        if (
+          dist < (tree.r + r) ** 2 &&
+          dist <= (oldX - tree.x) ** 2 + (oldD - tree.d) ** 2
+        )
+          return true
+      }
+    }
+  }
+  return false
+}
 export const obstacles: number[][] = []
-export function clear(x: number, d: number, r: number) {
+export function clear(x: number, d: number, r: number, oldX = x, oldD = d) {
   return (
     d >= routeStart &&
     d <= routeEnd &&
     (Math.min(Math.abs(x - road(d)), Math.abs(x - base(d))) <= 15 ||
       (!!spurAt(d) && Math.abs(x - trailX(d)) <= 4.85)) &&
     !(channel(d) && x < road(d) - 11.25 - (r < 1 ? 2 : 0)) &&
+    !hitsTrunk(x, d, Math.min(1.15, r), oldX, oldD) &&
     !anchors.some(
       (a) =>
         Math.abs(a.d - d) < 1.1 &&
@@ -1026,7 +1064,7 @@ export function step(
       if (d >= climb.at + 8) t.winch = -1
     }
     if (
-      !clear(x, d, 2.05) ||
+      !clear(x, d, 2.05, t.x, t.d) ||
       (treeDown(t) && Math.abs(d - 770) < 5 && Math.abs(x - base(d)) < 4.5)
     ) {
       t.winch = -1
@@ -1096,7 +1134,7 @@ export function step(
     t.v = 0
     return
   }
-  if (!clear(x, d, 2.05)) {
+  if (!clear(x, d, 2.05, t.x, t.d)) {
     if (!free && Math.abs(t.v) > 6) t.condition = Math.max(0, t.condition - 4)
     t.v = 0
     return

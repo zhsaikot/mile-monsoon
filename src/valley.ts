@@ -1,8 +1,11 @@
+import { botanicalMap } from './botany'
 import { createForest } from './forest'
 import { chapters } from './assignments'
 import * as T from 'three'
 import {
   teaZone,
+  registerTrunk,
+  clearTrunks,
   atMouth,
   trailX,
   swampTrees,
@@ -102,12 +105,14 @@ export function surfaces(scene: T.Scene) {
     )
   }
   const soil = texture('./earth.webp')
+  soil.anisotropy = 1
   const earth = new T.MeshStandardMaterial({ map: soil, vertexColors: true })
   const grass = new T.MeshStandardMaterial({
     map: texture('./meadow.webp'),
     color: 0x94bc5c,
     vertexColors: true,
   })
+  grass.map!.anisotropy = 1
   // Clip the grass under the road cut, otherwise it fills the deeper holes.
   grass.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -118,10 +123,17 @@ export function surfaces(scene: T.Scene) {
       )
     shader.fragmentShader =
       'varying vec2 bankOffset;\n' +
-      shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>\nif(abs(bankOffset.x)<2.89*bankOffset.y)discard;',
-      )
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+      diffuseColor.rgb*=mix(vec3(.84,.69,.51),vec3(1.),smoothstep(.012,.17,diffuseColor.g));
+      `,
+        )
+        .replace(
+          '#include <clipping_planes_fragment>',
+          '#include <clipping_planes_fragment>\nif(abs(bankOffset.x)<2.89*bankOffset.y)discard;',
+        )
   }
 
   const stripe = new T.MeshStandardMaterial({
@@ -139,7 +151,8 @@ export function surfaces(scene: T.Scene) {
   const trees = texture('./trees.webp'),
     plants = texture('./plants.webp')
   trees.anisotropy = plants.anisotropy = 1
-  const forest = createForest(scene, trees)
+  clearTrunks()
+  const forest = createForest(scene, trees, registerTrunk, botanicalMap())
   const leaf = (map: T.Texture) => {
     const material = new T.MeshBasicMaterial({
       map,
@@ -152,8 +165,10 @@ export function surfaces(scene: T.Scene) {
     // share the same vertical rectangle, even on multi-row tree cards.
     material.onBeforeCompile = (shader) => {
       shader.uniforms.sightline = sightline
+      shader.uniforms.weather = forest.weather
+      shader.uniforms.tyre = contactPose
       shader.vertexShader =
-        `uniform vec4 sightline;
+        `uniform vec4 sightline,tyre;uniform vec3 weather;
         attribute vec3 leafBase;
         attribute vec3 leafExtent;
         varying float coverage;
@@ -179,7 +194,15 @@ export function surfaces(scene: T.Scene) {
         ` +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\ncoverage = plantCoverage();',
+          `#include <begin_vertex>
+ coverage=plantCoverage();
+ float tip=max(0.,position.y-leafBase.y);
+ vec2 car=vec2(leafBase.x,-leafBase.z)-tyre.xy;
+ vec2 local=abs(vec2(dot(car,tyre.zw*vec2(1.,-1.)),dot(car,tyre.wz)));
+ float bend=1.-smoothstep(.26,.86,abs(local.x-.84)+max(0.,local.y-1.6));
+ transformed.y-=bend*tip*.78;
+ transformed.x+=tip*(.055+.048*weather.y)*sin(weather.x*2.3+leafBase.z+leafBase.x*.42);
+ `,
         )
       // Dither only the transition so overlapping trees still depth-test
       // normally without sorting transparent meshes or changing shadows.

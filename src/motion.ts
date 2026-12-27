@@ -6,6 +6,7 @@ import {
   routeEnd,
   road,
   obstacles,
+  hitsTrunk,
   clamp,
   terrain,
   relief,
@@ -74,6 +75,7 @@ export function walk(t: Trip, right: number, forward: number, run: boolean) {
     if (
       Math.abs(terrain(x, d) - terrain(x0, d0)) > 0.33 ||
       blocked(x, d, 0.23) ||
+      hitsTrunk(x, d, 0.23, x0, d0) ||
       inCar(t, x, d, 0.2)
     )
       return false
@@ -118,6 +120,7 @@ export class Follow {
       if (
         (t.mode === 'boat' && trunkAt(xx, dd, 1.45)) ||
         blocked(xx, dd, 0.19) ||
+        (!drive && hitsTrunk(xx, dd, 0.22)) ||
         (!drive && inCar(t, xx, dd, 0.14)) ||
         (t.mode !== 'boat' &&
           terrain(xx, dd) > floor + 1.25 + (ridge ? dist * 0.44 : 0))

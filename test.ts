@@ -652,3 +652,25 @@ import { createForest } from './src/forest.ts'
   }
   console.log('3D crown depth, camera clearance, rear view and forest LOD passed')
 }
+
+import { clearTrunks, hitsTrunk, registerTrunk } from './src/trip.ts'
+{
+  clearTrunks()
+  registerTrunk(-0.1, 7.95, 0.4)
+  assert.ok(hitsTrunk(0.1, 8.03, 0.23))
+  assert.ok(hitsTrunk(1, 8, 1.15))
+  assert.ok(!hitsTrunk(1, 8, 0.23))
+  assert.ok(!hitsTrunk(0.1, 8, 0.23, -0.1, 7.95), 'escape old overlapping save')
+  clearTrunks()
+  const scene = new THREE.Scene()
+  const forest = createForest(scene, new THREE.Texture(), registerTrunk)
+  forest.add(0, 0, 0, 18, 9, 13, 0, 1)
+  const eye = new THREE.PerspectiveCamera(65, 1, 0.1, 500)
+  forest.update(eye, 0, 260, new THREE.Vector4(0, 0, 0, 0), new THREE.DirectionalLight())
+  const masks = scene.children.filter(m => m.visible).map(m =>
+    (m as THREE.InstancedMesh).geometry.getAttribute('fade').getX(0))
+  assert.deepEqual(masks, [0.5, -0.5])
+  assert.ok(hitsTrunk(0, 18, 0.2))
+  clearTrunks()
+  console.log('Walking, driving, save escape and complementary forest transitions passed')
+}
