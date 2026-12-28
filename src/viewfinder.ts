@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import { shutter } from './sound'
 import { opt, commit, icon } from './main'
 import {
@@ -196,7 +197,7 @@ export function viewfinder(
         if (!next.flags.includes(v)) next.flags.push(v)
       }
       mark('photo')
-      if (Math.abs(t.pd - 6350) < 80 && t.time >= 300 && t.time <= 390)
+      if (Math.abs(t.pd - routeMark(6350)) < 80 && t.time >= 300 && t.time <= 390)
         mark('sunrise')
       if (complete) {
         mark('photo-' + z)
@@ -228,14 +229,27 @@ export function viewfinder(
     }
   }
   function key(a: KeyboardEvent) {
-    a.stopPropagation()
-    if (busy) return
-    if (a.key === 'Escape') return finish()
-    if (
-      a.target instanceof HTMLInputElement ||
-      a.target instanceof HTMLSelectElement
-    )
+    // Enter/Space on a focused control activates that control, never the
+    // global shutter. Handle it once here to avoid browser-specific bubbling
+    // or Space key-up behavior while the paused game's handlers are installed.
+    const focusedButton =
+      a.target instanceof HTMLElement ? a.target.closest('button') : null
+    if (focusedButton && (a.key === ' ' || a.key === 'Enter')) {
+      a.preventDefault()
+      a.stopPropagation()
+      if (!busy && !a.repeat) focusedButton.click()
       return
+    }
+    if (
+      !busy && a.key !== 'Escape' &&
+      (a.target instanceof HTMLInputElement || a.target instanceof HTMLSelectElement)
+    ) return
+    a.stopPropagation()
+    if (busy) {
+      a.preventDefault()
+      return
+    }
+    if (a.key === 'Escape') return finish()
     if (a.key === ' ' || a.key === 'Enter' || a.key.toLowerCase() === 'c') {
       a.preventDefault()
       if (!a.repeat) void shoot()

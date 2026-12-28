@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const mode = process.argv[2] || 'lite'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
-  args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
+  args: ['--no-sandbox', '--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--disable-gpu-sandbox'],
 })
 try {
   const p = await browser.newPage({
@@ -50,8 +50,8 @@ try {
         const pd = s.d
         Object.assign(t, {
           mode: 'walk',
-          x: road(km[z]),
-          d: km[z],
+          x: road(Math.max(-12,s.d-16)),
+          d: Math.max(-12,s.d-16),
           px,
           pd,
           pa: Math.atan2(s.x - px, s.d - pd),
@@ -124,7 +124,7 @@ try {
     const { fresh } = await import('/src/trip.ts')
     const t = await read()
     const ride = fresh(true)
-    ride.d = 7500
+    ride.d = 12900
     await write(ride)
     const pics = await Promise.all(t.roll.map((f) => picture(f.id)))
     return [
@@ -140,7 +140,7 @@ try {
       (await read()).roll.length,
     ]
   })
-  assert.deepEqual(stats, [39, 39, true, true, 7500, 39])
+  assert.deepEqual(stats, [39, 39, true, true, 12900, 39])
   assert.deepEqual(errors, [])
   console.log('Passed', stats)
   if (mode === 'lite') await verifyCrossing()
@@ -158,7 +158,7 @@ async function verifyCrossing() {
   await p.goto((process.env.URL || 'http://localhost:5182/') + '?lite')
   const click = async (s) => p.getByText(s, { exact: true }).first().click()
   await click('New Journey')
-  await p.waitForSelector('#brief')
+  await p.waitForSelector('#brief',{state:'attached'})
   // A real forward input against the first locked road, in both directions after unlock.
   async function crossing(from, forward) {
     await p.evaluate(async (from) => {
@@ -170,7 +170,7 @@ async function verifyCrossing() {
     }, from)
     await p.reload()
     await click('Continue')
-    await p.waitForSelector('#brief')
+    await p.waitForSelector('#brief',{state:'attached'})
     const key = forward ? 'w' : 's'
     await p.keyboard.down(key)
     await p.waitForTimeout(1350)
@@ -183,23 +183,24 @@ async function verifyCrossing() {
     console.log('Crossing', from, d)
     return d
   }
-  const edge = await crossing(194.6, true)
-  assert(edge > 194.6 && edge <= 195)
+  const edge = await crossing(419.6, true)
+  assert(edge > 419.6 && edge <= 420)
   for (const i of [-1, 0, 0, 1, 2]) {
     await p.evaluate(async (i) => {
       const { read, write } = await import('/src/save.ts')
       const t = await read(),
         { chapters } = await import('/src/assignments.ts')
       const s = chapters[0][Math.max(0, i)]
+      const {road} = await import('/src/trip.ts')
       t.mode = 'walk'
-      t.px = s.x + (i === 1 ? 8 : 0)
-      t.pd = s.d + (i === 1 ? 6 : -9)
-      t.pa = i < 0 ? Math.PI / 2 : Math.atan2(s.x - t.px, s.d - t.pd)
+      t.px = s.x - Math.sign(s.x-road(s.d))*9
+      t.pd = s.d
+      t.pa = i < 0 ? Math.atan2(t.px-s.x,0) : Math.atan2(s.x - t.px, s.d - t.pd)
       await write(t)
     }, i)
     await p.reload()
     await click('Continue')
-    await p.waitForSelector('#brief')
+    await p.waitForSelector('#brief',{state:'attached'})
     await p.keyboard.press('c')
     await p.waitForSelector('#finder')
 
@@ -225,7 +226,7 @@ async function verifyCrossing() {
   await click('Continue Journey')
   await p.reload()
   await click('Continue')
-  await p.waitForSelector('#prompt')
+  await p.waitForSelector('#prompt',{state:'attached'})
   const t = await p.evaluate(
     async () => await (await import('/src/save.ts')).read(),
   )
@@ -233,9 +234,9 @@ async function verifyCrossing() {
     t.roll.map((f) => f.task),
     [-1, 0, -1, 1, 2],
   )
-  assert.equal(t.gps, 390)
-  assert((await crossing(194.6, true)) > 195)
-  assert((await crossing(195.4, false)) < 195)
+  assert.equal(t.gps, 840)
+  assert((await crossing(419.6, true)) > 420)
+  assert((await crossing(420.4, false)) < 420)
 
   console.log('SURMA OK')
 }

@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import * as T from 'three'
 import {
   road,
@@ -52,8 +53,8 @@ export function life(scene: T.Scene) {
     return m
   }
   for (const d of [
-    49, 58, 170, 1140, 1150, 1722, 1900, 2730, 3520, 3532, 4400, 5262, 6100,
-    6112, 6955, 7530,
+    49, 58, routeMark(170), routeMark(1140), routeMark(1150), routeMark(1722), routeMark(1900), routeMark(2730), routeMark(3520), routeMark(3532), routeMark(4400), routeMark(5262), routeMark(6100),
+    routeMark(6112), routeMark(6955), routeMark(7530),
   ]) {
     const g = place(d, road(d) + 14)
     part(g, d % 3 ? 0xac8b5b : 0x8a7457, 0, 1.34, 0, 5.23, 3.2, 6.95)
@@ -67,7 +68,7 @@ export function life(scene: T.Scene) {
       part(g, 0x4d3921, -3.6, 1.42, 3 * s, 0.13, 3.35, 0.13)
     }
   }
-  const fallen = place(770, base(770))
+  const fallen = place(routeMark(770), base(routeMark(770)))
   part(fallen, 0x58351e, 0, 0.42, 0, 9, 0.68, 0.71).rotation.y = 0.12
   for (let j = 0; j < 6; j++) {
     part(fallen, 0x533923, j - 2, 0.91, -0.56, 0.17, 1.87, 0.16).rotation.x =
@@ -115,13 +116,13 @@ export function life(scene: T.Scene) {
   part(perch, 0x0f5165, 0, 1.741, 0, 0.14, 0.134, 0.14, sphere)
   part(perch, 0xe38228, 0.185, 1.747, 0, 0.183, 0.032, 0.036, sphere)
   part(perch, 0x603d29, 0, 0.58, 0, 0.082, 1.67, 0.085)
-  for (const d of [570, 2210, 3870, 7040]) {
+  for (const d of [routeMark(570), routeMark(2210), routeMark(3870), routeMark(7040)]) {
     const g = place(d, road(d) + 12)
     for (const z of [-1.1, 1.1]) part(g, 0x604227, 0, 0.38, z, 0.26, 0.72, 0.19)
     part(g, 0x996538, 0, 0.72, 0, 0.87, 0.11, 2.55)
     part(g, 0x80502a, 0.42, 1.01, 0, 0.096, 0.55, 2.55)
   }
-  const cafe = place(5250, road(5250) + 11)
+  const cafe = place(routeMark(5250), road(routeMark(5250)) + 11)
   for (const z of [-3, 0, 3]) {
     part(cafe, 0x593f26, 0, 1.43, z, 0.08, 2.86, 0.08)
     part(
@@ -138,7 +139,7 @@ export function life(scene: T.Scene) {
     part(cafe, 0x98642e, 0, 0.84, z, 0.96, 0.084, 0.96, sphere)
     for (const s of [-1, 1]) part(cafe, 0x685033, s, 0.275, z, 0.47, 0.55, 0.46)
   }
-  const camps = [1770, 6350].map((d) => {
+  const camps = [routeMark(1770), routeMark(6350)].map((d) => {
     const g = place(d, road(d) + 10)
     const tent = part(
       g,

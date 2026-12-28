@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import { chapters } from './assignments'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -39,8 +40,8 @@ export const sights = [
   },
   {
     label: 'Malnicherra · চা বাগান',
-    x: road(402) - 12,
-    d: 402,
+    x: road(routeMark(402)) - 12,
+    d: routeMark(402),
     story:
       'Pick the tender tip with two young leaves. Anila will brew a cup of garden tea for you.',
     action: 'Pick two leaves and a bud',
@@ -48,8 +49,8 @@ export const sights = [
   },
   {
     label: 'Jaflong · পিয়াইন নদী',
-    x: road(1470) - 11,
-    d: 1461,
+    x: road(routeMark(1470)) - 11,
+    d: routeMark(1461),
     story:
       'The Piyain runs down from the Khasi Hills. Watch the boats drift past the smooth stones on its banks.',
     action: 'Record a river memory',
@@ -275,7 +276,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
   const oars: T.Group[] = []
   for (const d of reaches) {
     start(d)
-    if (d === 1470) {
+    if (d === routeMark(1470)) {
       for (let i = 0; i < 260; i++) {
         const dd = d + Math.sin(i * 31.44) * 23
         const x = channel(dd)!.near + Math.sin(i * 4.61) * 1.63 + 0.32
@@ -448,7 +449,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
       for (let i = 0; i < 355; i++) {
         const dd = d + Math.sin(i * 2.43) * 39
         const bank = channel(dd)!
-        const opposite = i % 3 === 0 || Math.abs(dd - 2506) < 2.4
+        const opposite = i % 3 === 0 || Math.abs(dd - routeMark(2506)) < 2.4
         const x = opposite
           ? bank.far - 0.8 + Math.cos(i * 4.2) ** 2
           : bank.near + 0.2 + 2.2 * Math.sin(i * 14.3) ** 2
@@ -621,7 +622,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     }
     flush()
   }
-  start(6350)
+  start(routeMark(6350))
   const flock = group
   for (let i = 0; i < 15; i++) {
     const x = -35 + Math.sin(i * 7) * 4,
@@ -657,17 +658,17 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     sign('↶   TURN AROUND', 0, 2.12, 0, 4, 0.88, d < 0 ? Math.PI : 0)
     flush()
   }
-  start(402)
+  start(routeMark(402))
   sign('মালনীছড়া চা বাগান', -12, 1.92, 0, 3.65, 0.9, 0.66)
   box(wood, -12, 0.86, 0, 0.13, 1.8, 0.13)
   flush()
   // Stone ghats, more than one crop of tea, and distinctive local trades.
-  for (const d of [0, 390, 660, 1120, 1470, 1770, 2500, 4300, 5250, 6350]) {
+  for (const d of [0, routeMark(390), routeMark(660), routeMark(1120), routeMark(1470), routeMark(1770), routeMark(2500), routeMark(4300), routeMark(5250), routeMark(6350)]) {
     start(d)
     const localX = (side: number, z: number) => road(d - z) - road(d) + side
     const ground = (x: number, z: number) =>
       terrain(road(d) + x, d - z) - height(d)
-    if (d === 0 || d === 5250) {
+    if (d === 0 || d === routeMark(5250)) {
       const z = d === 0 ? 8 : 17
       const bank = channel(d - z)!
       const x = bank.near - road(d)
@@ -708,10 +709,10 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
         Math.PI / 2,
       )
     }
-    if (d === 390 || d === 4300) {
+    if (d === routeMark(390) || d === routeMark(4300)) {
       // Woven leaf baskets in the collecting yard.
       for (let i = 0; i < 8; i++) {
-        const z = (d === 390 ? -8 : 8) + 0.72 * (i % 4)
+        const z = (d === routeMark(390) ? -8 : 8) + 0.72 * (i % 4)
         const x = localX(-11.7 - Math.floor(i / 4) * 0.82, z)
         const y = ground(x, z)
         part(
@@ -740,12 +741,12 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
           )
       }
     }
-    if (d === 660 || d === 1120) {
+    if (d === routeMark(660) || d === routeMark(1120)) {
       flush()
       start(d)
       group.name = 'study-' + km.indexOf(d) + '-1'
     }
-    if (d === 660) {
+    if (d === routeMark(660)) {
       // A weathered, corbelled brick gateway inspired by the Jaintia ruins.
       const x = -11.9
       for (let j = 0; j < 24; j++) {
@@ -776,7 +777,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
           )
       }
     }
-    if (d === 1120) {
+    if (d === routeMark(1120)) {
       for (let i = 0; i < 4; i++) {
         const z = 7 + i * 4.1,
           x = localX(-9.6, z),
@@ -808,7 +809,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
           )
       }
     }
-    if (d === 1770 || d === 1470 || d === 2500) {
+    if (d === routeMark(1770) || d === routeMark(1470) || d === routeMark(2500)) {
       // Alluvial pebble bars, exposed above the water on the far shore.
       for (let i = 0; i < 300; i++) {
         const z = 42 * Math.sin(i * 5.31),
@@ -820,7 +821,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
         const radius = 0.15 + 0.68 * Math.sin(i * 7.61) ** 6
         part(
           new T.IcosahedronGeometry(radius, 0).scale(1.36, 0.72, 1),
-          d === 2500
+          d === routeMark(2500)
             ? [0xbcc4c4, 0xfff8e7][i % 2]
             : [0x948c80, 0x585d58, 0x72746e][i % 3],
           x,
@@ -831,9 +832,9 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
         )
       }
     }
-    if (d === 5250 || d === 6350) {
+    if (d === routeMark(5250) || d === routeMark(6350)) {
       // A tin-roof fishing shelter and bamboo racks above the opposite bank.
-      for (const z of d === 6350 ? [-27, -17, 12] : [-11]) {
+      for (const z of d === routeMark(6350) ? [-27, -17, 12] : [-11]) {
         const x = channel(d - z)!.far - road(d) - 2
         for (const a of [-1, 1]) {
           for (const b of [-1, 1])
@@ -856,7 +857,7 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
     flush()
   }
   // Green CNGs parked at the ghat and bazar
-  for (const d of [0, 1120]) {
+  for (const d of [0, routeMark(1120)]) {
     start(d)
     const x = 8,
       z = 3
@@ -904,8 +905,8 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
       )
         board.visible = false
     }
-    flock.position.z = -6350 + 31 * Math.sin(seconds * 0.1)
-    flock.position.y = height(6350) + 1.6 * Math.cos(seconds * 0.41)
+    flock.position.z = -routeMark(6350) + 31 * Math.sin(seconds * 0.1)
+    flock.position.y = height(routeMark(6350)) + 1.6 * Math.cos(seconds * 0.41)
     hands.forEach(
       (h, i) => (h.rotation.z = (-Math.PI * 2 * time) / (i % 2 ? 60 : 720)),
     )

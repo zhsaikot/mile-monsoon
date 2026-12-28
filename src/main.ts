@@ -116,11 +116,41 @@ export const opt = {
     brake: ' ',
   },
 }
+// Recover invalid/partial stored options field by field, without touching
+// journey data or overwriting the player's valid settings.
 try {
-  Object.assign(opt, JSON.parse(localStorage.options || '{}'))
+  const saved = JSON.parse(localStorage.options || '{}')
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    if (Number.isInteger(saved.vehicle) && garage[saved.vehicle]) opt.vehicle = saved.vehicle
+    if (typeof saved.paint === 'string' && /^#[0-9a-f]{6}$/i.test(saved.paint)) opt.paint = saved.paint
+    if (['Low','Medium','High'].includes(saved.quality)) opt.quality = saved.quality
+    if (saved.speedUnit === 'mph' || saved.speedUnit === 'km/h') opt.speedUnit = saved.speedUnit
+    for (const k of ['gold','rack','carrier','sound','motion','auto'] as const)
+      if (typeof saved[k] === 'boolean') opt[k] = saved[k]
+    for (const k of ['engine','fx','nature','scale','sensitivity'] as const) {
+      const min = k === 'scale' || k === 'sensitivity' ? 70 : 0
+      const max = min === 70 ? 150 : 100
+      if (typeof saved[k] === 'number' && Number.isFinite(saved[k]) && saved[k] >= min && saved[k] <= max)
+        opt[k] = saved[k]
+    }
+    if (opt.carrier) opt.rack = true
+    const defaults = {...opt.keys}
+    if (saved.keys && typeof saved.keys === 'object' && !Array.isArray(saved.keys)) {
+      for (const k of Object.keys(defaults) as (keyof typeof defaults)[]) {
+        const value = saved.keys[k]
+        if (typeof value === 'string' && value.length === 1) opt.keys[k] = value.toLowerCase()
+      }
+      // A partial legacy map can collide with another default key. Keep
+      // independent custom bindings; revert only conflicting substitutions.
+      const names = Object.keys(defaults) as (keyof typeof defaults)[]
+      for (let pass=0;pass<names.length;pass++) {
+        const duplicates = names.filter(k=>names.some(j=>j!==k&&opt.keys[j]===opt.keys[k]))
+        if (!duplicates.length) break
+        for (const k of duplicates) opt.keys[k] = defaults[k]
+      }
+    }
+  }
 } catch {}
-if (opt.speedUnit !== 'mph') opt.speedUnit = 'km/h'
-if (!Number.isInteger(opt.vehicle) || !garage[opt.vehicle]) opt.vehicle = 0
 export function mix(
   drive?: import('./sound').DriveInput,
   dt = 0,
@@ -448,10 +478,16 @@ async function manage(back: () => void, free = false) {
       mode +
       ' only. Importing, restoring or resetting ends this session.',
   )
+  const panel = $('choices')
   button('Switch to ' + (free ? 'Story' : 'Free Drive') + ' saves', () =>
-    manage(back, !free),
+    manage(back, !free), '', panel,
   )
-  const save = await read(false, free)
+  const save = await read(false, free).catch(() => {
+    if (panel.isConnected) toast('Save storage unavailable')
+    return undefined
+  })
+  // A slow IndexedDB read must not add save/reset buttons to the next dialog.
+  if (!panel.isConnected) return
   if (save)
     button('Export journey', async () => {
       const images = Object.fromEntries(
@@ -472,6 +508,7 @@ async function manage(back: () => void, free = false) {
     input.type = 'file'
     input.accept = '.json'
     input.onchange = async () => {
+      if (!panel.isConnected || !input.files?.[0]) return
       try {
         const { images, ...data } = JSON.parse(await input.files![0].text()),
           t = restore(JSON.stringify(data))
@@ -489,7 +526,7 @@ async function manage(back: () => void, free = false) {
           frame.id = crypto.randomUUID()
           copies[frame.id] = pair
         }
-        if (confirm('Replace ' + mode + ' save?')) {
+        if (panel.isConnected && confirm('Replace ' + mode + ' save?')) {
           await write(t, copies)
           location.reload()
         }
@@ -500,7 +537,8 @@ async function manage(back: () => void, free = false) {
     input.click()
   })
   button('Restore previous save', async () => {
-    const b = await read(true, free)
+    const b = await read(true, free).catch(() => undefined)
+    if (!panel.isConnected) return
     if (!b) return toast('No backup yet')
     if (confirm('Restore previous ' + mode + ' save?')) {
       await write(b)

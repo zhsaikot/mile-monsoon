@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import * as T from 'three'
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -742,7 +743,7 @@ export async function fleet(
         custom.rack || custom.carrier
       flagship.body.getObjectByName('carrier')!.visible = custom.carrier
     }
-    const trouble = t.job === 3 ? 713 : 2430
+    const trouble = t.job === 3 ? routeMark(713) : routeMark(2430)
     rescue.root.visible =
       (t.job === 3 || t.job === 4) && Math.abs(focus - trouble) < 100
     if (rescue.root.visible) {

@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import {
   base,
   trailX,
@@ -71,7 +72,7 @@ export function walk(t: Trip, right: number, forward: number, run: boolean) {
     )
       return false
     if (x < (channel(d)?.near ?? -Infinity) + 1) return false
-    if (t.tent && Math.hypot(x - road(1770) + 9, d - 1774) < 2.1) return false
+    if (t.tent && Math.hypot(x - road(routeMark(1770)) + 9, d - routeMark(1774)) < 2.1) return false
     if (
       Math.abs(terrain(x, d) - terrain(x0, d0)) > 0.33 ||
       blocked(x, d, 0.23) ||
@@ -129,7 +130,7 @@ export class Follow {
         break
       }
     }
-    if (t.mode === 'boat' && Math.abs(d - 3350) < 80)
+    if (t.mode === 'boat' && Math.abs(d - routeMark(3350)) < 80)
       this.radius = Math.min(this.radius, limit)
     this.radius +=
       (limit - this.radius) *

@@ -1,7 +1,9 @@
+import { drawMinimap } from './minimap'
+import { routeMark } from './route.ts'
 import { blazer, persist } from './appearance'
 import { photographer, editProfile } from './profile'
 import { viewfinder } from './viewfinder'
-import { chapters, earned, frontier, boundary, type Frame } from './assignments'
+import { chapters, earned, frontier, boundary, locate, type Frame } from './assignments'
 import { picture } from './save'
 import {
   anchors,
@@ -233,12 +235,12 @@ function objective() {
   }
 
   if (t.mode === 'boat') {
-    if (has('birdHunt') && !has('kingfisher') && Math.abs(t.pd - 3350) < 80)
+    if (has('birdHunt') && !has('kingfisher') && Math.abs(t.pd - routeMark(3350)) < 80)
       return 'Kingfisher ' + bearing(wildlife.x, wildlife.d)
-    if (has('islandHunt') && !has('islet') && Math.abs(t.pd - 2500) < 80)
+    if (has('islandHunt') && !has('islet') && Math.abs(t.pd - routeMark(2500)) < 80)
       return 'White island ' + bearing(island.x, island.d)
   }
-  if (treeDown(t) && Math.hypot(t.x - base(770), t.d - 770) < 42)
+  if (treeDown(t) && Math.hypot(t.x - base(routeMark(770)), t.d - routeMark(770)) < 42)
     return 'Fallen tree · Explore to clear'
   if (t.gps >= 0 && t.mode === 'drive') return navigation()
   if (t.mode === 'drive' && Math.abs(t.d - km[zone()]) < 25 && zone() > 5)
@@ -248,11 +250,11 @@ function objective() {
     const river = (
       {
         0: 'Surma',
-        1470: 'Piyain',
-        2500: 'Dhalai',
-        3350: 'Ratargul',
-        5250: 'Lalakhal',
-        6350: 'Hakaluki',
+        [routeMark(1470)]: 'Piyain',
+        [routeMark(2500)]: 'Dhalai',
+        [routeMark(3350)]: 'Ratargul',
+        [routeMark(5250)]: 'Lalakhal',
+        [routeMark(6350)]: 'Hakaluki',
       } as Record<number, string>
     )[riverOrigin(t.pd)]
     if (nearLanding(t))
@@ -271,7 +273,7 @@ function objective() {
     const nearby = nearest()
     if (
       distance(m.shore, m.d) < 35 &&
-      (nearby < 0 || places[nearby].d === 2500 || places[nearby].d === 3350)
+      (nearby < 0 || places[nearby].d === routeMark(2500) || places[nearby].d === routeMark(3350))
     )
       return 'Blue boat ' + bearing(m.shore, m.d)
   }
@@ -284,7 +286,7 @@ function objective() {
     return 'At camp · E to stand up'
   if (t.mode === 'drive' && !t.fuel) return 'Out of fuel · Pause → Recover'
   if (facingEnd(t)) return 'Road ends · Stop to turn around'
-  if (t.mode === 'drive' && (t.d >= 1785 || Math.cos(t.a) < 0)) {
+  if (t.mode === 'drive' && (t.d >= routeMark(1785) || Math.cos(t.a) < 0)) {
     const north = Math.cos(t.a) > 0
     const next = north
       ? km.findIndex((d) => d >= t.d - 14)
@@ -303,7 +305,7 @@ function objective() {
   }
   if (t.condition < 40) return 'Condition low · Visit Afran Sheikh Sujan'
   if (t.free && t.mode === 'drive')
-    return t.d > 1745
+    return t.d > routeMark(1745)
       ? 'Next · Bholaganj Sada Pathor'
       : 'Free Drive · Explore Sylhet'
   if (t.mode === 'walk') {
@@ -316,11 +318,11 @@ function objective() {
   }
   if (t.mode === 'sit') return 'Enjoy the view'
   if (t.d < 30 && !has('plan')) return 'Park & exit · Visit Pial on the left'
-  if (t.d > 25 && t.d < 365 && !has('leaves'))
-    return 'Malnicherra Tea · ' + Math.round(390 - t.d) + ' m'
-  if (t.d > 475 && t.d < 665) return 'Left · Hill track   /   Right · Paved'
-  if (t.d > 660 && t.d < 1000) return 'Jaintapur Bazar ahead · L for low range'
-  if (t.d > 1750)
+  if (t.d > 25 && t.d < routeMark(365) && !has('leaves'))
+    return 'Malnicherra Tea · ' + Math.round(routeMark(390) - t.d) + ' m'
+  if (t.d > routeMark(475) && t.d < routeMark(665)) return 'Left · Hill track   /   Right · Paved'
+  if (t.d > routeMark(660) && t.d < routeMark(1000)) return 'Jaintapur Bazar ahead · L for low range'
+  if (t.d > routeMark(1750))
     return has('sleep')
       ? 'Next · Bholaganj Sada Pathor'
       : 'Camp on the left · Exit to set up'
@@ -409,6 +411,10 @@ function controls() {
     gate.id = 'storyGate'
     gate.hidden = true
   }
+  const mini = button('<canvas id="minimapCanvas" width="256" height="256" aria-hidden="true"></canvas><small id="minimapDistance"></small>', () => map(), 'minimap', hud)
+  mini.id = 'minimap'
+  mini.setAttribute('aria-label','Live minimap · Open full route map')
+  mini.title='Live minimap · Open map'
   const prompt = button('', interact, 'prompt', hud)
   prompt.id = 'prompt'
   if (t.mode === 'walk') {
@@ -555,6 +561,14 @@ function updateGate() {
 
 function update() {
   updateGate()
+  const mini = document.getElementById('minimapCanvas') as HTMLCanvasElement | null
+  if (mini) {
+    drawMinimap(mini,t)
+    const label = $('minimapDistance')
+    const gap=Math.abs(t.gps-focusD())
+    const text=t.gps >= 0 ? (gap>=1000 ? (gap/1000).toFixed(1)+' KM' : Math.round(gap)+' M') : 'LIVE MAP'
+    if(label.textContent!==text)label.textContent=text
+  }
   const cash = $('hudCash'),
     fuel = $('hudFuel'),
     card = $('hudFuelCard')
@@ -735,7 +749,7 @@ function resume() {
     return
   }
   menu.innerHTML = ''
-  if (Math.abs(focusD() - 6350) > 80 || t.mode === 'drive') binocular = false
+  if (Math.abs(focusD() - routeMark(6350)) > 80 || t.mode === 'drive') binocular = false
   hud.classList.toggle('binocular', binocular)
   paused = false
   last = performance.now()
@@ -827,9 +841,9 @@ function pause() {
 function map(search = false) {
   panel(
     t.phone ? 'Route map' : 'Paper map',
-    'Sylhet, Bangladesh · Fictional route\n7.6 km · Surma Ghat to Lawachara · Estimated range ' +
-      (t.fuel / 26).toFixed(1) +
-      ' km\nJaintapur Ridge splits at 510 m. The paved road bends east. The shorter western track turns muddy in rain. Dirt forks at 1.92, 2.78 and 5.58 km. Amber lines show forest trails. W marks steep winch climbs. Tap a trail or its name below to route to the closer entrance.',
+    'Sylhet, Bangladesh · Fictional route\n' + (routeEnd / 1000).toFixed(1) + ' km · Surma Ghat to Lawachara · Estimated range ' +
+      (t.fuel / 21).toFixed(1) +
+      ' km\nJaintapur Ridge splits at ' + routeMark(510) + ' m. The paved road bends east. The shorter western track turns muddy in rain. Amber lines show forest trails. W marks steep winch climbs. Tap a trail or its name below to route to the closer entrance.',
   )
   if (!t.free && frontier(t) < km.length - 1) {
     const desc = document.createElement('strong')
@@ -863,7 +877,7 @@ function map(search = false) {
   if (t.gps >= 0) {
     g.beginPath()
     for (let d = Math.min(focusD(), t.gps); d <= Math.max(focusD(), t.gps); d++)
-      g.lineTo(X(t.job === 3 && d > 510 && d < 1020 ? base(d) : road(d)), Y(d))
+      g.lineTo(X(t.job === 3 && d > routeMark(510) && d < routeMark(1020) ? base(d) : road(d)), Y(d))
     g.strokeStyle = '#eb8424'
     g.lineWidth = 9
     g.stroke()
@@ -935,14 +949,18 @@ function map(search = false) {
     )
   })
   if (search === true && !t.free && frontier(t) < km.length) {
-    const d = km[frontier(t)]
-    g.fillStyle = '#00958244'
-    g.strokeStyle = '#007261'
-    g.lineWidth = 3
-    g.beginPath()
-    g.ellipse(X(road(d)), Y(d), 38, 24, 0, 0, Math.PI * 2)
-    g.fill()
-    g.stroke()
+    const z=frontier(t)
+    for (const [i,s] of chapters[z].entries()) {
+      if (earned(t,z).some(f=>f.task===i)) continue
+      const d=locate(s,t).d
+      g.fillStyle = '#00958244'
+      g.strokeStyle = '#007261'
+      g.lineWidth = 2
+      g.beginPath()
+      g.ellipse(X(road(d)), Y(d), 24, 9, 0, 0, Math.PI * 2)
+      g.fill()
+      g.stroke()
+    }
   }
   g.fillStyle = '#e45111'
   g.beginPath()
@@ -953,7 +971,7 @@ function map(search = false) {
       Math.abs(a - focusD()) < Math.abs(b - focusD()) ? a : b,
     )
   const fuel = closest(fuelStops),
-    site = closest([1770, 6350])
+    site = closest([routeMark(1770), routeMark(6350)])
   for (const [name, d, color] of [
     ['F', fuel, '#006e62'],
     ['C', site, '#a1551a'],
@@ -1068,7 +1086,7 @@ function jobsPanel() {
       (t.job === 3
         ? 'Western mud track'
         : t.job === 5
-          ? 'Take the western fork at 1,920 m'
+          ? 'Take the western fork at ' + routeMark(1920).toLocaleString('en-US') + ' m'
           : stops[km.indexOf(d)] || 'Main road') +
       ' · ' +
       d +
@@ -1117,7 +1135,7 @@ function relax() {
 function camp(d: number) {
   const near = Math.hypot(t.x - road(d), t.d - d) < 24
   panel(
-    d === 1770 ? 'Bichanakandi camp' : 'Hakaluki camp',
+    d === routeMark(1770) ? 'Bichanakandi camp' : 'Hakaluki camp',
     !near
       ? 'Bring your vehicle within 24 m of camp.'
       : 'The clearing is 10 m east of the road. Unpack the boot, set out a chair and cook on the stove.',
@@ -1128,7 +1146,7 @@ function camp(d: number) {
     button('Stop before opening the boot', resume)
     return
   }
-  if (d === 6350 && !has('haorPermit')) {
+  if (d === routeMark(6350) && !has('haorPermit')) {
     button('Unlock lakeside camp · 250', () => {
       if (!pay(t, t.free ? 0 : 250)) return toast('Not enough credits')
       mark('haorPermit')
@@ -1401,11 +1419,11 @@ function explore() {
     info.textContent =
       (
         {
-          2500: 'Walk onto the beach for a picnic, or row north to the stone island.',
-          3350: 'Board the blue boat and follow the bird call into the trees.',
-          4300: 'Walk into the estate to gather, roll and steep tea.',
-          5250: 'Visit the café 11 m east of the sign or row from 17:15 to 19:00.',
-          6350: 'Look west through binoculars on foot. Photograph sunrise between 05:00 and 06:30.',
+          [routeMark(2500)]: 'Walk onto the beach for a picnic, or row north to the stone island.',
+          [routeMark(3350)]: 'Board the blue boat and follow the bird call into the trees.',
+          [routeMark(4300)]: 'Walk into the estate to gather, roll and steep tea.',
+          [routeMark(5250)]: 'Visit the café 11 m east of the sign or row from 17:15 to 19:00.',
+          [routeMark(6350)]: 'Look west through binoculars on foot. Photograph sunrise between 05:00 and 06:30.',
         } as Record<number, string>
       )[stop] || ''
     if (info.textContent) $('choices').append(info)
@@ -1415,9 +1433,9 @@ function explore() {
       t.mode = 'walk'
       resume()
     })
-  if (!boat && here && (stop === 1770 || stop === 6350))
+  if (!boat && here && (stop === routeMark(1770) || stop === routeMark(6350)))
     button('Boot & camping', () => camp(stop))
-  if (!boat && treeDown(t) && Math.hypot(t.x - base(770), t.d - 770) < 26)
+  if (!boat && treeDown(t) && Math.hypot(t.x - base(routeMark(770)), t.d - routeMark(770)) < 26)
     button('Move fallen branch', () => {
       mark('clear' + t.day)
       resume()
@@ -1436,7 +1454,7 @@ function explore() {
         toast('Journal updated')
       })
   }
-  if (boat && Math.abs(d - 3350) < 80) {
+  if (boat && Math.abs(d - routeMark(3350)) < 80) {
     if (distance(wildlife.x, wildlife.d) < 8)
       collect('kingfisher', 'Spot the kingfisher')
     else
@@ -1448,7 +1466,7 @@ function explore() {
         },
       )
   }
-  if (boat && Math.abs(d - 2500) < 80) {
+  if (boat && Math.abs(d - routeMark(2500)) < 80) {
     if (distance(island.x, island.d) < 13)
       collect('islet', 'Reach the white stone island')
     else
@@ -1457,11 +1475,11 @@ function explore() {
         resume()
       })
   }
-  if (!boat && here && stop === 2500 && t.mode === 'walk' && t.px < road(d) - 8)
+  if (!boat && here && stop === routeMark(2500) && t.mode === 'walk' && t.px < road(d) - 8)
     collect('picnic', 'Picnic by the Dhalai', () => {
       t.food = 100
     })
-  if (here && stop === 4300 && t.mode === 'walk') {
+  if (here && stop === routeMark(4300) && t.mode === 'walk') {
     if (!has('harvest')) collect('harvest', 'Gather tea leaves')
     else if (!has('rolled')) collect('rolled', 'Roll and dry leaves')
     else
@@ -1469,13 +1487,13 @@ function explore() {
         t.water = 100
       })
   }
-  if (Math.abs(d - 5250) < 80) {
+  if (Math.abs(d - routeMark(5250)) < 80) {
     if (boat && t.time >= 1035 && t.time <= 1140)
       collect('sunset', 'Sunset cruise on the Sari')
     if (
       !boat &&
       t.mode === 'walk' &&
-      Math.hypot(t.px - road(5250) - 11, d - 5250) < 6
+      Math.hypot(t.px - road(routeMark(5250)) - 11, d - routeMark(5250)) < 6
     )
       button('River café · Lemon tea · 45', () => {
         if (!pay(t, 45)) return toast('Not enough credits')
@@ -1484,7 +1502,7 @@ function explore() {
         resume()
       })
   }
-  if (Math.abs(d - 6350) < 80 && t.mode !== 'drive') {
+  if (Math.abs(d - routeMark(6350)) < 80 && t.mode !== 'drive') {
     button(binocular ? 'Lower binoculars' : 'Raise binoculars', () => {
       binocular = !binocular
       resume()
@@ -1507,7 +1525,7 @@ function explore() {
     if (t.time >= 300 && t.time <= 390) button('Photograph sunrise', photo)
   }
   if (t.mode === 'walk')
-    for (const at of [570, 2210, 3870, 7040])
+    for (const at of [routeMark(570), routeMark(2210), routeMark(3870), routeMark(7040)])
       if (distance(road(at) + 12, at) < 5)
         collect('lookout' + at, 'Discover viewpoint · ' + at + ' m')
   button('Map & GPS', () => map())
@@ -1800,6 +1818,11 @@ function hints() {
     resume,
     'Photography field guide',
   )
+  const pending = chapters[z].filter((s,i) => !earned(t,z).some(f=>f.task===i))
+  for (const s of pending) {
+    const target = locate(s,t)
+    button('Route to ' + s.title + ' search area · ' + Math.round(Math.abs(target.d-focusD())) + ' m', () => pin(Math.round(target.d/10)*10))
+  }
   button('Show search area', () => map(true), 'primary')
   if (t.mode !== 'drive') button('Open camera', photo)
   button('Gallery', gallery)
@@ -1886,7 +1909,7 @@ function meet(i: number) {
     local.className = 'sylhet'
     local.textContent = site.label.split(' · ')[1]
     $('choices').querySelector('h2')!.after(local)
-    if (site.d > 1770) {
+    if (site.d > routeMark(1770)) {
       mark('visit' + km.indexOf(site.d))
       if (!t.free)
         button('Fuel · 220', () => {

@@ -38,29 +38,29 @@ Use the compass icon or **J** to open Explore. Use **G** while driving for fuel,
 
 For any of the eight vehicles, choose Settings → Vehicle, then cycle the camera twice from chase in 3D. Drag to look around, then double-tap or press **V** to face the road. The 3D instruments and moving hands follow the drivetrain and steering. The right-hand-drive vehicles use a moving steering wheel. The CNG has a central riding position and handlebars. The vehicle voices use individual firing pulses, gearing and cabin filtering. The Tamar uses a four-cylinder diesel profile, the Wrangler and Executive use six cylinders, the Sport and 1990s sedans use four, the Kei uses three and the CNG uses one. These are interpretations by vehicle class. The G 63 combines synthesized cross-plane exhaust pulses with existing mechanical recordings. It is a sound simulation. The side mirrors crop a shared rear camera feed.
 
-**Requests.** Three of six jobs appear each day. Accept one, park within 15 m of its marker, reopen Local requests and perform each step. Use low range for the mud rescue. For the survey, take the dirt fork at 1.92 km and follow it past 2.05 km. Accepted jobs persist overnight. Release one without penalty. M opens the route map. Tap a stop or choose the closest fuel or campsite. Journal cards also set a destination. Coordinates are game distances.
+**Requests.** Three of six jobs appear each day. Accept one, park within 15 m of its marker, reopen Local requests and perform each step. Use low range for the mud rescue. For the survey, take the dirt fork at 4.20 km and follow it past 4.45 km. Accepted jobs persist overnight. Release one without penalty. M opens the route map. Tap a stop or choose the closest fuel or campsite. Journal cards also set a destination. Coordinates are game distances.
 
 **At the water.** Explore from a boat to locate the rocky island at Sada Pathor or search for the Ratargul kingfisher. Paddle within observation range, then open Explore again. Go ashore on the road bank. On foot, try the picnic at Sada Pathor or gather, roll and brew tea at Lakkatura. Lalakhal has a café east of the sign and a sunset trip from 17:15 to 19:00. At Hakaluki, raise binoculars on foot, look west and reopen Explore to identify birds. Photograph dawn between 05:00 and 06:30.
 
-**Camping.** Park near 1.77 or 6.35 km and open Boot & camping from Explore. The Hakaluki permit costs 250 credits in Journey. Pitch the tent, unpack the chair and set up a stove. Buying the stove costs 120 once. Light it to make tea or cook khichuri. Sleep until 05:25 for a sunrise outing. The old Bichanakandi bench still offers quick camping. Tap or press a key to restore a hidden HUD. The journal stores the last twelve thumbnails with your save.
+**Camping.** Park near 4.02 or 10.85 km and open Boot & camping from Explore. The Hakaluki permit costs 250 credits in Journey. Pitch the tent, unpack the chair and set up a stove. Buying the stove costs 120 once. Light it to make tea or cook khichuri. Sleep until 05:25 for a sunrise outing. The old Bichanakandi bench still offers quick camping. Tap or press a key to restore a hidden HUD. The journal stores the last twelve thumbnails with your save.
 
-**Road conditions.** Fog gathers before dawn. Standing water affects grip in rain. On even rainy days the western ridge can be blocked. Stop close by and choose Move fallen branch in Explore, or use the paved road. Dirt tracks also branch at 2.78 and 5.58 km. Look for four small benches off the main road.
+**Road conditions.** Fog gathers before dawn. Standing water affects grip in rain. On even rainy days the western ridge can be blocked. Stop close by and choose Move fallen branch in Explore, or use the paved road. Dirt tracks also branch at 5.60 and 9.74 km. Look for four small benches off the main road.
 
 ## Clock and route
 
 One hour of active play covers 24 in-game hours. Each displayed minute takes 2.5 seconds, including when parked, walking, seated or rowing. Menus pause the clock. The counter advances after 23:59 and the scene stays dark until dawn. Quick camping at the Bichanakandi bench skips to the next 06:45. Two showers move through the valley each day, alongside the rain on the ridge.
 
-The fictional 7.6 km route continues beyond Bichanakandi Camp at 1.77 km. The distances below are map markers, not real travel distances. Park on the left heading north, walk up to the visitor sign and press E or tap its name for a diary activity, a photo or a fuel refill. Fuel costs 220 in Journey mode and is also available at camp. Free Drive has unlimited fuel. At either end, stop facing the striped barrier and use **Turn around** to drive back. M opens the full route map.
+The fictional 13.0 km route continues beyond Bichanakandi Camp at 4.02 km. The distances below are map markers, not real travel distances. Park on the left heading north, walk up to the visitor sign and press E or tap its name for a diary activity, a photo or a fuel refill. Fuel costs 220 in Journey mode and is also available at camp. Free Drive has unlimited fuel. At either end, stop facing the striped barrier and use **Turn around** to drive back. M opens the full route map.
 
 | Map marker | Stop | Look for |
 | --- | --- | --- |
-| 2.50 km | Bholaganj Sada Pathor | Pale rocks on the Dhalai, with a boat 6 m north of the sign |
-| 3.35 km | Ratargul | Flooded forest with 185 trees, low branches and a boat 6 m south of the sign. Turn between the trees to explore the side channels. |
-| 4.30 km | Lakkatura | Tea rows and a red-roofed pavilion |
-| 5.25 km | Lalakhal | Sari River and painted boats |
-| 6.35 km | Hakaluki Haor | Bamboo fishing nets, birds and a landing |
-| 7.00 km | Sreemangal Tea Hills | Tea slopes and a lookout |
-| 7.55 km | Lawachara Forest Gate | Forest trailhead before the 7.60 km turnaround |
+| 5.20 km | Bholaganj Sada Pathor | Pale rocks on the Dhalai, with a boat 6 m north of the sign |
+| 6.50 km | Ratargul | Flooded forest with 185 trees, low branches and a boat 6 m south of the sign. Turn between the trees to explore the side channels. |
+| 7.90 km | Lakkatura | Tea rows and a red-roofed pavilion |
+| 9.30 km | Lalakhal | Sari River and painted boats |
+| 10.85 km | Hakaluki Haor | Bamboo fishing nets, birds and a landing |
+| 11.95 km | Sreemangal Tea Hills | Tea slopes and a lookout |
+| 12.95 km | Lawachara Forest Gate | Forest trailhead before the 13.00 km turnaround |
 
 ## Explore Sylhet
 
@@ -131,3 +131,5 @@ The game uses signed speed and the same accelerator, reverse and brake inputs as
 References include the [MathWorks generic engine model](https://www.mathworks.com/help/sdl/ref/genericengine.html) for throttle and speed and [MDN AudioParam smoothing](https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime) for gain and pitch ramps.
 
 For photography QA, start Vite on port 5182 and run `node photography.mjs`. This stages the walker at each stop and uses the in-game shutter.
+
+**Long Journey update.** The main itinerary now spans 13 km. Separated photo locations preserve three assignments per chapter; open Photo hints to route to an individual search area. The circular live heading-up minimap shows roads, trails, water, player position, active GPS and nearby photo objectives. Tap it for the full map. Version 2 save coordinates are migrated automatically, retaining the same story and Free Drive slots, progress and photo files.

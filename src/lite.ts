@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import { photographer, fabric } from './appearance'
 import { chapters, gateRoads } from './assignments'
 import { fieldLite } from './field'
@@ -83,7 +84,7 @@ export function overhead(
       rect('#478d83', left, -bank - i, near - left, 1.1)
       rect('#23615e', left + 2, -bank - i, near - left - 5, 1.1)
     }
-    if (bank === 3350)
+    if (bank === routeMark(3350))
       for (const tree of swampTrees) {
         oval('#1e332d99', tree.x, -tree.d, 3.9)
         oval('#477643', tree.x, -tree.d, 2.7)
@@ -222,14 +223,14 @@ export function overhead(
     if (Math.abs(p.d - d) > far) return
     const side = Math.sign(p.x - road(p.d))
     if (i >= 9) {
-      if (p.d >= 2500) {
+      if (p.d >= routeMark(2500)) {
         for (let k = 0; k < 30; k++) {
           const u = p.x - 10 - ((k * 7) % 13),
             v = -p.d + ((k * 11) % 31) - 15
-          if (p.d === 2500 && Math.abs(v + 2506) > 2)
+          if (p.d === routeMark(2500) && Math.abs(v + routeMark(2506)) > 2)
             oval('#faf4e0', channel(-v)!.near + 0.4, v, 0.35 + (k % 4) * 0.15)
 
-          if (p.d === 4300)
+          if (p.d === routeMark(4300))
             rect(
               '#4b7523',
               p.x - 3 - (k % 6) * 2,
@@ -237,9 +238,9 @@ export function overhead(
               1.4,
               3.9,
             )
-          if (p.d === 5250 && k % 10 === 0)
+          if (p.d === routeMark(5250) && k % 10 === 0)
             oval(['#d29435', '#963d26', '#259a82'][k / 10], u - 4, v, 1, 3)
-          if (p.d === 6350 && k % 5 === 0) rect('#d5c595', u, v, 0.21, 4)
+          if (p.d === routeMark(6350) && k % 5 === 0) rect('#d5c595', u, v, 0.21, 4)
         }
       }
       oval('#ffcf65', p.x, -p.d, 0.36)

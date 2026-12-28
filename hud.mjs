@@ -203,7 +203,7 @@ try {
     await completed.close()
     console.log('Saved mission completion correctly sets only its own checkbox.')
     const gate = await page(844, 390, true)
-    const d = 189
+    const d = 414
     await seed(gate, { ...t, d, x: road(d), a: Math.atan(road(d + 1) - road(d)) })
     const warning = gate.locator('#storyGate')
     await warning.waitFor()
@@ -232,7 +232,9 @@ try {
     await checkGateLayout(gate)
     await gate.keyboard.down('w')
     await gate.waitForSelector('#storyGate.at-limit', {timeout:10000})
-    await gate.waitForTimeout(900)
+    // The warning appears within 1 m, before the final physics stop.
+    // Wait for the actual speed to reach zero instead of a wall-clock sleep.
+    await gate.waitForFunction(()=>document.querySelector('#driveSpeed')?.textContent==='0',null,{timeout:30000})
     await gate.keyboard.up('w')
     assert.equal(await label(gate, '#driveSpeed'), '0')
     assert.match(await warning.innerText(),/ZONE LOCKED/)
@@ -246,14 +248,14 @@ try {
     await gate.close()
     for (const [w,h] of [[640,380],[390,844],[320,568]]) {
       const p=await page(w,h,true)
-      await seed(p,{...fresh(),d:194.5,x:road(194.5),a:Math.atan(road(195.5)-road(194.5))})
+      await seed(p,{...fresh(),d:419.5,x:road(419.5),a:Math.atan(road(420.5)-road(419.5))})
       await p.waitForSelector('#storyGate.at-limit')
       await checkGateLayout(p)
       await p.close()
       console.log('Centered gate layout passed',w,h)
     }
     const unlocked=await page(1280,720)
-    await seed(unlocked,{...t,d:195,x:road(195),roll:[0,1,2].map(i=>({...t.roll[0],id:'test-photo-000'+i,task:i,hash:'test-hash-'+i}))})
+    await seed(unlocked,{...t,d:420,x:road(420),roll:[0,1,2].map(i=>({...t.roll[0],id:'test-photo-000'+i,task:i,hash:'test-hash-'+i}))})
     await unlocked.waitForSelector('#hudCash')
     assert.equal(await unlocked.locator('#storyGate').isVisible(),false)
     await unlocked.close()

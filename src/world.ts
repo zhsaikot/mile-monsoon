@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import { terrainView } from './terrainView'
 import { woodland } from './undergrowth'
 let understory: ReturnType<typeof woodland>
@@ -62,13 +63,13 @@ import { opt } from './main'
 export const places = [
   ['Pial · Guesthouse', -7, 2],
   ['Nazma Parvin · Fuel & supplies', 7, 8],
-  ['Anila · Tea house', -7, 389],
-  ['Viewpoint bench', -9, 398],
-  ['Najmush Sakib · Post runner', 7, 395],
-  ['Rana Shanto · Jaintapur Bazar', -7, 1120],
-  ['Afran Sheikh Sujan · Workshop', 7, 1126],
-  ['Jaflong bench', -9, 1470],
-  ['Bichanakandi Camp', -7, 1770],
+  ['Anila · Tea house', -7, routeMark(389)],
+  ['Viewpoint bench', -9, routeMark(398)],
+  ['Najmush Sakib · Post runner', 7, routeMark(395)],
+  ['Rana Shanto · Jaintapur Bazar', -7, routeMark(1120)],
+  ['Afran Sheikh Sujan · Workshop', 7, routeMark(1126)],
+  ['Jaflong bench', -9, routeMark(1470)],
+  ['Bichanakandi Camp', -7, routeMark(1770)],
 ].map(([label, x, d]) => ({
   label: String(label),
   x: road(+d) + Number(x),
@@ -253,7 +254,7 @@ function strip(
   const n = ground
     ? watersides.some((d) => d >= from - 122 && d <= to + 122)
       ? 320
-      : 160
+      : 112
     : roadbed
       ? 20
       : 1
@@ -360,7 +361,7 @@ function landscape() {
     for (const s of [-4.2, 4.2]) strip(a, b, road, s, s + 0.1, 0.06, 0xeaddb9)
   }
   trails = buildTrails(scene, maps)
-  for (const d of km.filter((d) => d !== 660))
+  for (const d of km.filter((d) => d !== routeMark(660)))
     strip(d - 14, d + 18, road, -11, 11, 0, 0xc3a379)
   water = rivers(scene, maps.verge, opt.quality === 'Low')
   for (let j = -100; j < routeEnd + 100; j += 100) {
@@ -383,7 +384,7 @@ function landscape() {
         const mesh = new T.InstancedMesh(
           g,
           g === round ? maps.stone : new T.MeshStandardMaterial(),
-          j >= 3600 && j < 4000 ? 650 : 350,
+          j >= routeMark(3600) && j < routeMark(4000) ? 650 : 350,
         )
         mesh.count = 0
         mesh.castShadow = mesh.receiveShadow = true
@@ -400,7 +401,7 @@ function landscape() {
     }
     grove(scene, j, maps, rand)
     // Harvest fields between the flooded forest and the tea country.
-    if (j >= 3600 && j < 4000) {
+    if (j >= routeMark(3600) && j < routeMark(4000)) {
       for (let d = j; d < j + 100; d += 2) {
         for (let k = 0; k < 4; k++) {
           const x = road(d) - 12 - k * 8
@@ -424,8 +425,8 @@ function landscape() {
     for (let d = j; d < j + 100; d += 4) {
       if (!(
         (d > 16 && d < 87) ||
-        (d > 245 && d < 366) ||
-        (d > 1380 && d < 1450)
+        (d > routeMark(245) && d < routeMark(366)) ||
+        (d > routeMark(1380) && d < routeMark(1450))
       ))
         continue
       const x = road(d) - 5.74,
@@ -504,7 +505,7 @@ function landscape() {
   const hill = new T.SphereGeometry(1, 22, 15)
   for (let i = 0; i < (routeEnd + 200) / 33; i++) {
     const x = (i % 2 ? 1 : -1) * (125 + rand() * 75)
-    if (i * 33 > 6100 && x < 0) continue
+    if (i * 33 > routeMark(6100) && x < 0) continue
     shape(
       scene,
       hill,
@@ -630,14 +631,14 @@ function hubs() {
   sign(
     scene,
     '↖ RIDGE  •  MUD     |     PAVED ↗',
-    road(526) + 0.5,
-    height(526) + 4,
-    -526,
+    road(routeMark(526)) + 0.5,
+    height(routeMark(526)) + 4,
+    -routeMark(526),
     9,
     1.4,
   )
   for (const s of [-1, 1])
-    box(scene, wood, road(526) + s * 5, height(526) + 2, -526, 0.17, 4.8, 0.17)
+    box(scene, wood, road(routeMark(526)) + s * 5, height(routeMark(526)) + 2, -routeMark(526), 0.17, 4.8, 0.17)
 }
 const v = new T.Vector3(),
   aim = new T.Vector3(),
@@ -1023,7 +1024,7 @@ export function render(
       snap || lastMode !== state || opt.motion,
     )
     camera.position.set(arm.x, arm.y, -arm.d)
-    if (t.mode === 'boat' && Math.abs(t.pd - 3350) < 80)
+    if (t.mode === 'boat' && Math.abs(t.pd - routeMark(3350)) < 80)
       camera.position.y = Math.min(camera.position.y, 7.94)
     if (t.mode === 'boat' && Math.abs(arm.d - 22) < 4)
       camera.position.y = Math.min(camera.position.y, 2.6)

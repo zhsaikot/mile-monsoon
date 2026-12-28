@@ -1,3 +1,4 @@
+import {routeMark,legacyMark} from './src/route.ts'
 import assert from 'node:assert/strict'
 import {
   road,
@@ -19,8 +20,8 @@ for (const path of [road, base]) {
   const t = fresh(),
     seen = new Set()
   let error = 0
-  for (let i = 0; i < 24000 && t.d < 1770; i++) {
-    t.low = path === base && t.d > 615 && t.d < 920
+  for (let i = 0; i < 60000 && t.d < routeMark(1770); i++) {
+    t.low = path === base && t.d > routeMark(615) && t.d < routeMark(920)
     const heading = Math.atan2(path(t.d + 9) - t.x, 9)
     step(
       t,
@@ -28,8 +29,9 @@ for (const path of [road, base]) {
       Math.max(-1, Math.min(1, (heading - t.a) * 2)),
       false,
     )
+    if (t.d > routeMark(1120)-2 && t.d < routeMark(1120)+2 && t.fuel < 60) { assert.ok(pay(t,220)); t.fuel=100 }
     error = Math.max(error, Math.abs(path(t.d) - t.x))
-    seen.add(surface(t.x, t.d, t.d > 510 && t.d < 1040))
+    seen.add(surface(t.x, t.d, t.d > routeMark(510) && t.d < routeMark(1040)))
   }
   console.log(
     path.name,
@@ -40,7 +42,7 @@ for (const path of [road, base]) {
     error.toFixed(2),
     seen,
   )
-  assert.ok(t.d >= 1770 && error < 4 && t.fuel > 0)
+  assert.ok(t.d >= routeMark(1770) && error < 4 && t.fuel > 0)
   for (let i = 0; i < 150; i++) step(t, 0, 0, true)
   assert.ok(t.v === 0)
   for (let i = 0; i < 50; i++) step(t, -1, 0, false)
@@ -63,7 +65,7 @@ assert.equal(t.money, 2840)
 assert.deepEqual(t, restore(JSON.stringify(t)))
 assert.throws(() => restore('{'))
 assert.throws(() => restore('{"version":2,"money":-5}'))
-assert.equal(restore('{"version":1}').version, 2)
+assert.equal(restore('{"version":1}').version, 3)
 
 import { Engine } from './src/powertrain.ts'
 for (const fps of [30, 60, 120]) {
@@ -147,7 +149,7 @@ for (const origin of reaches) {
 }
 console.log('River banks and twelve ambient boat paths passed')
 
-for (const d of [9, 1466, 2506, 3344, 5256, 6356]) {
+for (const d of [9, 1466, 2506, 3344, 5256, 6356].map(routeMark)) {
   const t = fresh()
   const parked = [t.x, t.d, t.fuel, t.money]
   t.mode = 'walk'
@@ -196,12 +198,12 @@ import {
 } from './src/trip.ts'
 const clockTrip = fresh(true)
 clockTrip.time = 1439
-clockTrip.d = 1795
-clockTrip.x = road(1795)
+clockTrip.d = routeMark(1795)
+clockTrip.x = road(routeMark(1795))
 clockTrip.a = 0.087
 for (let i = 0; i < 150; i++) step(clockTrip, 1, 0, false)
 assert.equal(clockTrip.day, 2)
-assert.ok(clockTrip.time < 1e-6 && clockTrip.d > 1800 && clockTrip.v > 0)
+assert.ok(clockTrip.time < 1e-6 && clockTrip.d > routeMark(1800) && clockTrip.v > 0)
 assert.equal(daylight(clockTrip.time), 0)
 assert.equal(daylight(720), 1)
 for (const mode of ['walk', 'sit', 'drive']) {
@@ -236,8 +238,8 @@ console.log('Both route ends, midnight, 30/60 minutes and weather passed')
 const tour = restore(
   JSON.stringify({
     ...fresh(),
-    d: 1795,
-    x: road(1795),
+    d: routeMark(1795),
+    x: road(routeMark(1795)),
     a: 0.087,
     fuel: 30,
     lalaDock: undefined,
@@ -246,7 +248,7 @@ const tour = restore(
 )
 for (const direction of [1, -1]) {
   const seen = new Set<string>()
-  for (let frame = 0; frame < 45000; frame++) {
+  for (let frame = 0; frame < 80000; frame++) {
     const was = tour.d
     const aim = Math.atan2(road(was + direction * 9) - tour.x, 9 * direction)
     const delta = aim - tour.a
@@ -272,12 +274,12 @@ for (const direction of [1, -1]) {
         }
         seen.add(e.flag)
       }
-    if (direction > 0 ? tour.d > routeEnd - 1 && tour.v === 0 : tour.d <= 1770)
+    if (direction > 0 ? tour.d > routeEnd - 1 && tour.v === 0 : tour.d <= routeMark(1770))
       break
   }
   assert.equal(seen.size, excursions.length)
   if (direction > 0) assert.ok(turnAround(tour))
-  else assert.ok(tour.d <= 1770)
+  else assert.ok(tour.d <= routeMark(1770))
   console.log('Sightseeing drive', tour.d, seen, tour.fuel)
 }
 
@@ -286,12 +288,12 @@ const forest = restore(
   JSON.stringify({
     ...fresh(),
     mode: 'walk',
-    pd: 3344,
+    pd: routeMark(3344),
     ratargulDock: undefined,
     dhalaiDock: undefined,
   }),
 )
-assert.equal(forest.dhalaiDock, 2506)
+assert.equal(forest.dhalaiDock, routeMark(2506))
 forest.px = mooring(forest).shore
 assert.ok(board(forest))
 const row = (ticks: number, pedal: number, turn = 0) => {
@@ -306,13 +308,13 @@ row(60, 0)
 row(72, 0, 1)
 row(188, 1)
 row(60, 0)
-assert.ok(forest.pd > 3356)
+assert.ok(forest.pd > routeMark(3356))
 row(72, 0, 1)
 row(210, 1)
 row(65, 0)
 assert.ok(land(forest))
 assert.equal(forest.ratargulDock, forest.pd)
-assert.equal(forest.dhalaiDock, 2506)
+assert.equal(forest.dhalaiDock, routeMark(2506))
 assert.ok(board(forest))
 for (const tree of swampTrees) assert.ok(!navigable(tree.x, tree.d))
 // A head-on collision can be backed out of without a reset.
@@ -336,7 +338,7 @@ assert.equal(migrated.mode, 'boat')
 assert.ok(navigable(migrated.px, migrated.pd))
 for (let i = 0; i < 2; i++)
   for (let sec = 0; sec < 160; sec += 0.5) {
-    const b = boatPath(3350, i, sec)
+    const b = boatPath(routeMark(3350), i, sec)
     assert.ok(
       swampTrees.every((tree) => Math.hypot(b.x - tree.x, b.d - tree.d) > 4),
     )
@@ -364,8 +366,8 @@ for (const [index, j] of jobs.entries()) {
   assert.equal(trip.stage, 1)
   const saved = restore(JSON.stringify(trip))
   if (index === 5) {
-    saved.x = base(2050)
-    saved.d = 2050
+    saved.x = base(routeMark(2050))
+    saved.d = routeMark(2050)
     step(saved, 1, 0, false)
     assert.ok(saved.flags.includes('survey'))
   }
@@ -382,13 +384,13 @@ for (const [index, j] of jobs.entries()) {
 assert.equal(shortcuts.length, 4)
 assert.ok(!navigable(island.x, island.d))
 const trouble = fresh()
-Object.assign(trouble, { day: 2, seed: 0, x: base(770), d: 770 })
+Object.assign(trouble, { day: 2, seed: 0, x: base(routeMark(770)), d: routeMark(770) })
 assert.ok(treeDown(trouble))
 trouble.flags.push('clear2')
 assert.ok(!treeDown(trouble))
-assert.ok(villagers(trouble, 1120).length > 0)
+assert.ok(villagers(trouble, routeMark(1120)).length > 0)
 trouble.time = 5
-assert.equal(villagers(trouble, 1120).length, 0)
+assert.equal(villagers(trouble, routeMark(1120)).length, 0)
 const speeds = new Set()
 for (let id = 0; id < 8; id++) {
   const t = fresh()
@@ -401,8 +403,8 @@ console.log(
 )
 import { wildlife } from './src/trip.ts'
 for (const [target, d, range] of [
-  [wildlife, 3344, 8],
-  [island, 2506, 13],
+  [wildlife, routeMark(3344), 8],
+  [island, routeMark(2506), 13],
 ] as const) {
   const t = { ...fresh(true), mode: 'walk', pd: d }
   t.px = mooring(t).shore
@@ -417,7 +419,7 @@ for (const [target, d, range] of [
 for (let i = 0; i < 200; i++) {
   trouble.time = 640
   trouble.riverClock = i
-  const shoppers = villagers(trouble, 1120)
+  const shoppers = villagers(trouble, routeMark(1120))
   shoppers
     .slice(1)
     .forEach((p, j) => assert.ok(Math.abs(p.d - shoppers[j].d) > 0.9))
@@ -510,7 +512,7 @@ for (const { d, name, start, end } of spurs) {
     let max = 0,
       pulls = 0,
       deep = 0
-    for (let i = 0; i < 36000 && t.d < end; i++) {
+    for (let i = 0; i < 100000 && t.d < end; i++) {
       t.time = wet ? 555 : 475
       const climb = climbAt(t.x, t.d)
       if (
@@ -541,8 +543,8 @@ for (const { d, name, start, end } of spurs) {
     )
     assert.ok(t.d >= end && max < 1.65, name + ' ' + t.d + ' offset ' + max)
     assert.ok(t.wear > 0)
-    if (d === 6286) assert.equal(deep > 0, wet)
-    if (d === 3286) {
+    if (d === routeMark(6286)) assert.equal(deep > 0, wet)
+    if (d === routeMark(3286)) {
       assert.ok(t.ruts.length > 0 && t.ruts.length <= 500)
       const saved = restore(JSON.stringify(t))
       assert.deepEqual(t.ruts, saved.ruts)
@@ -583,7 +585,7 @@ for (const c of climbs.filter((c) => c.loose)) {
   step(t, 0, 0, true, 1 / 60, 1)
   assert.equal(t.winch, -1)
 }
-for (const d of [1406, 6286]) {
+for (const d of [routeMark(1406), routeMark(6286)]) {
   const t = Object.assign(fresh(true), { x: trailX(d), d, time: 555, seed: 80 })
   assert.ok(depthAt(t.x, t.d, true) > wading[3])
   t.winch = findAnchor(t)
@@ -598,7 +600,7 @@ for (const d of [1406, 6286]) {
   assert.ok(t.v > 0)
 }
 {
-  const t = Object.assign(fresh(), { x: base(700), d: 700 })
+  const t = Object.assign(fresh(), { x: base(routeMark(700)), d: routeMark(700) })
   cycleRange(t)
   assert.ok(t.low)
   cycleRange(t)
@@ -699,4 +701,41 @@ import { terrainView } from './src/terrainView.ts'
   select(right, null, 1, 4)
   assert.equal(g.drawRange.count, 3 * 16 * 6)
   console.log('Terrain culling, cached indices, reflection coverage and range passed')
+}
+
+// The extended road preserves all stop identities and an old save's
+// assignments, money, photos, GPS, and independent mode.
+{
+  const { km, routeEnd, road, restore, fresh } = await import('./src/trip.ts')
+  const { chapters, boundary, zoneAt } = await import('./src/assignments.ts')
+  assert.equal(routeEnd,13000)
+  assert.equal(km.length,13)
+  for(let i=1;i<km.length;i++) assert.ok(km[i]-km[i-1]>=720)
+  for(const [i,subjects] of chapters.entries()){
+    const ds=subjects.map(s=>s.d).sort((a,b)=>a-b)
+    assert.ok(ds[2]-ds[0]>=140,'Photo route not spread: '+i)
+    assert.ok(subjects.every(s=>zoneAt(s.d)===i))
+  }
+  const old={...fresh(),version:2,d:660,x:road(routeMark(660)),mode:'drive',gps:1120,
+    camp:1770,piyainDock:1466,dhalaiDock:2506,ratargulDock:3344,lalaDock:5256,haorDock:6356,
+    flags:['lookout570','visit2'],money:987,fuel:65,distance:660,
+    roll:[{id:'legacy-proof-1',zone:0,task:0,day:1,time:480,d:38,x:-13,hash:'legacy-hash',
+      lite:false,settings:{lens:'Standard',zoom:1,auto:true,focus:8,aperture:5.6,speed:250,iso:200,ev:0,balance:5400,filter:'Natural',heading:0,tilt:0}}]}
+  const migrated=restore(JSON.stringify(old))
+  assert.equal(migrated.d,1560)
+  assert.equal(migrated.gps,2470)
+  assert.equal(migrated.camp,4020)
+  assert.equal(migrated.money,987)
+  assert.equal(migrated.fuel,65)
+  assert.equal(migrated.distance,660)
+  assert.equal(migrated.roll[0].id,old.roll[0].id)
+  assert.equal(migrated.roll[0].task,0)
+  assert.ok(migrated.flags.includes('lookout'+routeMark(570)))
+  assert.equal(migrated.ratargulDock,routeMark(3344))
+  assert.deepEqual(restore(JSON.stringify(migrated)),migrated)
+  const free=restore(JSON.stringify({...old,free:true,roll:[],d:7500,x:road(routeMark(7500))}))
+  assert.equal(free.free,true)
+  assert.equal(free.d,12900)
+  assert.equal(boundary(free),Infinity)
+  console.log('Expanded 13 km route, distributed photo stops and non-destructive legacy save migration passed')
 }

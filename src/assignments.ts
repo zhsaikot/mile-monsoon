@@ -1,4 +1,4 @@
-import { km, road, base, fork, spurAt, trailX, trackBed, terrain, channel, mooring, type Trip } from './trip'
+import { km, road, base, fork, spurAt, trailX, trackBed, terrain, channel, mooring, type Trip } from './trip.ts'
 export type Exposure = {
   lens: string
   zoom: number
@@ -38,6 +38,17 @@ export type Subject = {
   key: string
 }
 export const chapters: Subject[][] = []
+// Keep the actual bridge, arch, market and moored boats in their original
+// locations. Spread the other subjects along each zone's scenic road so
+// players travel between several photo stops rather than one tiny cluster.
+const photoStops = [
+  [95,22,210],[-135,140,-14],[-130,0,135],
+  [115,-13,-135],[-85,85,-4],[-130,140,-12],
+  [-85,85,6],[90,-30,-105],[-135,140,-9],
+  [60,-85,6],[-85,85,175],[140,-135,12],
+  [-180,-75,32],
+]
+
 function chapter(
   rows: [
     string,
@@ -58,12 +69,12 @@ function chapter(
         [title, kind, hint, lateral, offset, high, radius, min = 2, max = 23],
         i,
       ) => {
-        const d = km[zone] + offset,
+        const d = km[zone] + (photoStops[zone]?.[i] ?? offset),
           x = road(d) + lateral
         return {
           title,
           kind,
-          hint,
+          hint: hint + (Math.abs(d-km[zone]) > 45 ? ' Search about ' + Math.round(Math.abs(d-km[zone])/10)*10 + ' m ' + (d < km[zone] ? 'south' : 'north') + ' of the zone marker.' : ''),
           x,
           d,
           y: terrain(x, d) + high,
@@ -80,7 +91,7 @@ chapter([
   [
     'Little egret',
     'egret',
-    'Look along the western bank north of the red bridge. Keep at least 5 m away.',
+    'Look along the western bank further north of the red bridge. Keep at least 5 m away.',
     -13,
     38,
     0.68,
@@ -102,7 +113,7 @@ chapter([
   [
     'Woven baskets',
     'baskets',
-    'Find the cane baskets on the shop side, just north of the fuel stop.',
+    'Follow the road north from the fuel stop to the roadside cane baskets on the east verge.',
     6.8,
     17,
     0.55,
@@ -115,7 +126,7 @@ chapter([
   [
     'Two leaves and a bud',
     'tea',
-    'Look for fresh tips on the east verge before the tea house.',
+    'Look for fresh tips on the east verge well before the tea house.',
     6.5,
     -31,
     0.9,
@@ -124,7 +135,7 @@ chapter([
   [
     'Tea terraces',
     'rows',
-    'Frame the low rows on the west slope beyond the bench.',
+    'Drive north beyond the bench and frame the low tea rows on the west slope.',
     -10,
     32,
     1,
@@ -146,7 +157,7 @@ chapter([
   [
     'Hill orchids',
     'orchid',
-    'Pink flowers grow along the east shoulder before the bend.',
+    'Pink flowers grow on the east shoulder well before the brick arch.',
     6.7,
     -36,
     0.8,
@@ -166,7 +177,7 @@ chapter([
   [
     'Cairn on the bend',
     'cairn',
-    'Search the left edge of the uphill road beyond the arch.',
+    'Drive further uphill past the arch and search the left edge of the road.',
     -6.7,
     29,
     0.8,
@@ -177,7 +188,7 @@ chapter([
   [
     'Market myna',
     'myna',
-    'Look up at the perch on the workshop side north of the bazar. Stay 5 m back.',
+    'Look up at the perch on the east side of the road well north of the bazar. Stay 5 m back.',
     6.6,
     30,
     1.7,
@@ -198,7 +209,7 @@ chapter([
   [
     'Satkora harvest',
     'baskets',
-    'Citrus baskets sit along the western market exit.',
+    'Find the citrus baskets on the west verge of the southern market approach.',
     -6.5,
     19,
     0.47,
@@ -243,7 +254,7 @@ chapter([
   [
     'Camp ferns',
     'fern',
-    'Look for unfurling fronds east of the road before camp.',
+    'Look for unfurling fronds east of the road on the approach to camp.',
     6.6,
     -24,
     0.75,
@@ -252,7 +263,7 @@ chapter([
   [
     'Boulder garden',
     'slab',
-    'Look west for the stack of granite beyond the campsite.',
+    'Drive north beyond the campsite and look west for the stack of granite.',
     -10,
     27,
     1.25,
@@ -328,7 +339,7 @@ chapter([
   [
     'Fisher’s bamboo traps',
     'traps',
-    'Search for woven traps between the water and road north of the lookout.',
+    'Search for woven traps by the west verge south of the lookout.',
     -9,
     43,
     0.72,
@@ -426,7 +437,7 @@ chapter([
   [
     'Fishing village nets',
     'net',
-    'Find the drying nets inland, east of the wetland lookout.',
+    'Drive north from the lookout and find drying nets on the east roadside.',
     7,
     15,
     1.4,
@@ -470,7 +481,7 @@ chapter([
   [
     'Forest drongo',
     'drongo',
-    'Watch the western perch before the gate from at least 5 m away.',
+    'Watch the western perch well before the gate from at least 5 m away.',
     -6.75,
     -32,
     1.8,
@@ -480,7 +491,7 @@ chapter([
   [
     'Forest canopy',
     'canopy',
-    'Look up into the arching trees on the east side beyond the gate.',
+    'Look up into the arching trees on the east side on the approach to the gate.',
     8.4,
     19,
     3.85,

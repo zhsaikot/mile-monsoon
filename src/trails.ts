@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import * as T from 'three'
 import {
   anchors,
@@ -162,7 +163,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
             0.9 - random() * 1.8,
             0.73,
           )
-          if (Math.abs(d - 4236) < 42 && side < 0) {
+          if (Math.abs(d - routeMark(4236)) < 42 && side < 0) {
             for (let k = 0; k < 6; k++)
               verge.add(
                 2,
@@ -293,7 +294,7 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
           stones.count++,
           tint
             .set(
-              Math.abs(d - 2436) < 44
+              Math.abs(d - routeMark(2436)) < 44
                 ? 0xfffff3
                 : surface(x, d, true) === 'Moss'
                   ? 0x71944d
@@ -321,9 +322,9 @@ export function buildTrails(scene: T.Scene, maps: ReturnType<typeof surfaces>) {
   // The cascade drains across the mossy ledge towards the lower bank.
   const fall = new T.Group()
   scene.add(fall)
-  groups.push({ g: fall, mid: 1706, span: 6 })
+  groups.push({ g: fall, mid: routeMark(1706), span: 6 })
   for (let j = -4; j <= 4; j++) {
-    const z = 1706 + j * 0.41,
+    const z = routeMark(1706) + j * 0.41,
       x = trailX(z) - 3.46,
       y = trackBed(x, z)
     for (let k = 0; k < 3; k++) {

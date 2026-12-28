@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import { cameraKit } from './cameraKit'
 import { photographer, blazer, type Look } from './appearance'
 import { register, wardrobe, retouch } from './styling'
@@ -766,12 +767,12 @@ export function people(scene: T.Scene, places: { x: number; d: number }[]) {
         pick ? 0.36 + 0.24 * Math.sin(phase * 11) : 0,
       )
     })
-    if (t.job === 2 && !t.stage && Math.abs(focus - 1120) < 36) {
+    if (t.job === 2 && !t.stage && Math.abs(focus - routeMark(1120)) < 36) {
       const guest = extra(6)
       guest.root.visible = true
       guest.root.getObjectByName('basket')!.visible = false
       guest.root.getObjectByName('bag')!.visible = true
-      guest.root.position.set(road(1120) + 5.7, height(1120), -1117)
+      guest.root.position.set(road(routeMark(1120)) + 5.7, height(routeMark(1120)), -routeMark(1117))
       guest.root.rotation.y = -Math.PI / 2
       guest.pose(0, 0, false, 0.23 * Math.sin(seconds))
     }

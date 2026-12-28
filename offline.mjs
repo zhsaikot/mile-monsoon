@@ -3,7 +3,7 @@ mkdirSync('scratch', { recursive: true })
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 const b = await chromium.launch({
-  executablePath: '/usr/bin/chromium',
+  executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
   args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
 })
 try {
@@ -47,7 +47,7 @@ try {
       await p.keyboard.up('w')
     }
     await p.waitForFunction(
-      () => Number(document.querySelector('.meters b')?.textContent) > 0,
+      () => Number(document.querySelector('#driveSpeed')?.textContent) > 0,
     )
     console.log('moving', await p.locator('.meters').innerText())
     await p.screenshot({ path: 'scratch/drive' + mobile + '.jpg' })

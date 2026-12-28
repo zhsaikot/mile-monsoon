@@ -1,3 +1,4 @@
+import { routeMark } from './route.ts'
 import { botanicalMap } from './botany'
 import { createForest } from './forest'
 import { chapters } from './assignments'
@@ -308,8 +309,8 @@ export function grove(
   function tree(x: number, d: number, h: number, type: number) {
     if (Math.abs(x - trailX(d)) < 6) return
     const bank = channel(d)
-    if (d >= 3600 && d < 4000 && x < road(d) && x > road(d) - 47) return
-    if (Math.abs(d - 6350) < 95 && bank && x < bank.far - 10) return
+    if (d >= routeMark(3600) && d < routeMark(4000) && x < road(d) && x > road(d) - 47) return
+    if (Math.abs(d - routeMark(6350)) < 95 && bank && x < bank.far - 10) return
     if (bank && x < road(d) - 7 && x > bank.far - 4) return
     const y = terrain(x, d) - 0.52
     const a =
@@ -325,7 +326,7 @@ export function grove(
     const water = channel(d)!.level
     trees.add(3, x, water + 3.25, d, h * 1.38, h * 0.83, i, 1.04)
   }
-  for (let i = 0; i < (j < 1900 ? 360 : 185); i++) {
+  for (let i = 0; i < (j < routeMark(1900) ? 360 : 185); i++) {
     const d = j + rand() * 100,
       x = road(d) + (rand() - 0.5) * 205
     const dist = Math.min(Math.abs(x - road(d)), Math.abs(x - base(d)))
@@ -347,7 +348,7 @@ export function grove(
         1.54 + 0.52 * Math.sin(d * 4.37),
         0.42 + 0.22 * Math.sin(d * 1.84) ** 2,
       )
-      if (d > 6200) {
+      if (d > routeMark(6200)) {
         if (d % 5 === 0 && Math.sin(d * 0.078) > 0.03)
           tree(bank.far - 5, d, 4 + Math.sin(d * 3.4) ** 2 * 6, d % 3)
       } else if (d % 4 === 0)
@@ -367,7 +368,7 @@ export function grove(
       )
         continue
       if (s > 0 && atMouth(d)) continue
-      if (s < 0 && d >= 3600 && d < 4000) {
+      if (s < 0 && d >= routeMark(3600) && d < routeMark(4000)) {
         if (Number.isInteger(d)) {
           for (let k = 0; k < 16; k++) {
             const xx = x - 8.8 - k * 1.94
@@ -386,7 +387,7 @@ export function grove(
         continue
       }
       if (hub) {
-        if (d > 1900 || tea) {
+        if (d > routeMark(1900) || tea) {
           if (tea && Number.isInteger(d))
             for (let k = 0; k < 10; k++) {
               const xx = x + s * (19 + k * 2.62)
@@ -415,7 +416,7 @@ export function grove(
         const xx = x + s * (9 + rand() * 5)
         tree(xx, d, 9 + rand() * 10, rand() < 0.205 ? 1 : rand() > 0.5 ? 0 : 2)
       }
-      for (let n = 0; n < (j < 1900 ? 3 : 2); n++) {
+      for (let n = 0; n < (j < routeMark(1900) ? 3 : 2); n++) {
         const xx = x + s * (5.16 + rand() * 3.9),
           size = 0.35 + rand() * 0.83
         plants.add(

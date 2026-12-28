@@ -1,3 +1,4 @@
+import {routeMark} from './src/route.ts'
 import { chromium } from 'playwright'
 import { fresh, road, excursions, routeEnd, mooring } from './src/trip.ts'
 import assert from 'node:assert/strict'
@@ -189,17 +190,17 @@ try {
     })
     await explore()
   }
-  await visit(390, 'drive')
+  await visit(routeMark(390), 'drive')
   await click('Local requests · 3 today')
-  await click('Fresh tea parcel · 390 m · +330')
+  await click('Fresh tea parcel · ' + routeMark(390) + ' m · +330')
   await click('Collect the tea')
   assert.equal((await current()).stage, 1)
-  await resumeAt({ ...(await current()), x: road(1120), d: 1120 })
+  await resumeAt({ ...(await current()), x: road(routeMark(1120)), d: routeMark(1120) })
   await explore()
   await click('Fresh tea parcel · Deliver at the bazar')
   await click('Deliver at the bazar')
   assert.equal((await current()).money, 2830)
-  await visit(4300)
+  await visit(routeMark(4300))
   for (const s of [
     'Gather tea leaves',
     'Roll and dry leaves',
@@ -213,8 +214,8 @@ try {
   await p.waitForSelector('.stamp')
 
   await p.locator('.stamp').last().click()
-  assert.equal((await current()).gps, 7550)
-  await visit(6350)
+  assert.equal((await current()).gps, routeMark(7550))
+  await visit(routeMark(6350))
   await click('Boot & camping')
   for (const s of [
     'Unlock lakeside camp · 250',
@@ -228,7 +229,7 @@ try {
     await click(s)
   const campState = await current()
   assert.equal(campState.day, 2)
-  assert.equal(campState.camp, 6350)
+  assert.equal(campState.camp, routeMark(6350))
   assert.equal(campState.money, 2130)
   await explore()
   await click('Photograph sunrise')
@@ -247,8 +248,8 @@ try {
   await resumeAt({
     ...fresh(true),
     time: 1439,
-    x: road(1795),
-    d: 1795,
+    x: road(routeMark(1795)),
+    d: routeMark(1795),
     a: 0.087,
   })
   await hold('w', 3200)
@@ -266,7 +267,7 @@ try {
     d: lap.d,
     v: lap.v,
   })
-  assert.ok(lap.d > 1800 && lap.v > 3)
+  assert.ok(lap.d > routeMark(1800) && lap.v > 3)
   assert.equal(lap.day, 2)
   assert.ok(lap.time >= 0 && lap.time <= elapsed * 0.4 - 1 + 1 / 60)
   await p.waitForSelector('text=Ziaul Hasan Saikot')
@@ -309,10 +310,10 @@ try {
   await click('Backpack & vehicle')
   await p.waitForSelector('text=2470 credits')
   trip = await current()
-  await loadAt(2, -5, 389)
+  await loadAt(2, -5, routeMark(389))
   await click('Coffee · 65')
   trip = await current()
-  await loadAt(3, -7, 398)
+  await loadAt(3, -7, routeMark(398))
   await click('Sit down')
   await p.keyboard.press('e')
   await click('Sip Coffee')
@@ -320,19 +321,19 @@ try {
   assert.ok(trip.flags.includes('tea'))
   await p.keyboard.press('e')
   await click('Stand up')
-  await loadAt(4, 5, 395)
+  await loadAt(4, 5, routeMark(395))
   await click('Accept parcel')
   trip = await current()
-  await loadAt(5, -5, 1120)
+  await loadAt(5, -5, routeMark(1120))
   await click('Deliver parcel · +350')
   trip = await current()
   assert.equal(trip.money, 2755)
   assert.equal(trip.parcel, 'delivered')
-  await loadAt(6, 5, 1126)
+  await loadAt(6, 5, routeMark(1126))
   await click('Charge phone · Free')
   trip = await current()
   assert.ok(trip.flags.includes('charge'))
-  await loadAt(8, -6, 1770)
+  await loadAt(8, -6, routeMark(1770))
   await click('Set up camp')
   await p.keyboard.press('e')
   await click('Sleep until morning')
@@ -347,17 +348,17 @@ try {
   await click('Sketch the bridge')
   trip = await current()
   assert.ok(trip.flags.includes('bridge'))
-  await loadAt(10, -12, 402)
+  await loadAt(10, -12, routeMark(402))
   await click('Pick two leaves and a bud')
   trip = await current()
-  await loadAt(2, -5, 389)
+  await loadAt(2, -5, routeMark(389))
   await click('Brew fresh leaves · Free')
   trip = await current()
   assert.ok(trip.bag.includes('Tea'))
-  await loadAt(2, -5, 389)
+  await loadAt(2, -5, routeMark(389))
   await click('Seven-layer tea · 80')
   trip = await current()
-  await loadAt(5, -5, 1120)
+  await loadAt(5, -5, routeMark(1120))
   await click('Satkora curry · 145')
   await p.keyboard.press('Escape')
   await click('Wear pinstripe blazer')
@@ -379,7 +380,7 @@ try {
       assert.equal(trip.fuel, 100)
     }
   }
-  for (const d of [2506, 3344]) {
+  for (const d of [2506, 3344].map(routeMark)) {
     const old = {
       ...fresh(true),
       mode: 'walk',
@@ -407,7 +408,7 @@ try {
     assert.equal(returned.d, d)
     console.log('Boarded, rowed and returned', d)
   }
-  await loadAt(11, road(1470) - road(1461) - 11, 1461)
+  await loadAt(11, road(routeMark(1470)) - road(routeMark(1461)) - 11, routeMark(1461))
   await click('Record a river memory')
   trip = await current()
   assert.ok(trip.flags.includes('piyain') && trip.flags.includes('seven'))

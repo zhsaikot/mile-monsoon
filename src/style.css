@@ -1922,3 +1922,61 @@ h1 span {
   .settings-footer {padding-top:.35em;}
   .settings-footer .primary {min-height:32px;padding:.4em .9em;}
 }
+
+/* Circular heading-up minimap. The rest of the world-first HUD stays intact. */
+#hud .minimap {
+  --mini-size: clamp(112px, 16vh, 154px);
+  position: absolute;
+  left: 2vw;
+  bottom: 4vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  gap: .25em;
+  width: var(--mini-size);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  transform: none;
+  color: #fff3d6;
+}
+#hud .minimap:active, #hud .minimap:hover { background: transparent; transform: none; }
+#hud .minimap canvas {
+  width: 100%; aspect-ratio: 1; height: auto;
+  border-radius: 50%;
+  border: 1.5px solid #d9c492aa;
+  box-shadow: 0 3px 12px #03181188;
+  background: #17332a;
+}
+#minimapDistance {
+  color: #ffdfa8; font: 600 .63rem/1 'IBM Plex Mono',monospace;
+  text-shadow: 0 1px 4px #000, 0 1px 2px #000;
+}
+#hud:not(.drive-hud) .meters { left: auto; right: 2vw; }
+#hud:not(.drive-hud) > .portrait { left: auto; right: 2vw; bottom: calc(4vh + 54px); }
+@media (pointer: coarse), (max-width: 850px) {
+  #hud .minimap {
+    --mini-size: clamp(82px,17vh,116px);
+    bottom: calc(5vh + 76px);
+  }
+  #hud.drive-hud .prompt, #hud.drive-hud.inside .prompt {
+    left: calc(2vw + clamp(82px,17vh,116px) + .6rem);
+    right: auto; bottom: calc(6vh + 78px);
+    max-width: min(30vw, 180px);
+  }
+  #hud:not(.drive-hud) .prompt { right: auto; left: calc(2vw + clamp(82px,17vh,116px) + .6rem); max-width: 35vw; }
+  #hud:not(.drive-hud) > .portrait { bottom: calc(6vh + 132px); }
+}
+@media (max-height: 420px) and (pointer: coarse), (max-height: 420px) and (max-width: 850px) {
+  #hud .minimap { --mini-size: 74px; bottom: calc(4vh + 68px); }
+  #hud.drive-hud .prompt, #hud.drive-hud.inside .prompt, #hud:not(.drive-hud) .prompt { left: calc(2vw + 82px); bottom: calc(5vh + 72px); max-width: 31vw; }
+  #hud.gate-expanded .minimap { visibility: hidden; }
+}
+@media (max-width: 420px) and (orientation: portrait) {
+  #hud .minimap { --mini-size: clamp(78px,27vw,106px); }
+  #hud.drive-hud .prompt, #hud.drive-hud.inside .prompt, #hud:not(.drive-hud) .prompt {
+    left: 50%; transform: translateX(-50%); bottom: calc(6vh + 78px);
+    max-width: 30vw; font-size: .73em;
+  }
+  #hud.gate-expanded .minimap { visibility: hidden; }
+}

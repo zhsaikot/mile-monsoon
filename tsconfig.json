@@ -5,6 +5,7 @@
     "target": "ES2022",
     "types": ["vite/client"],
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "strict": true
   },

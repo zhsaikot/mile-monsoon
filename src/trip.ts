@@ -1,10 +1,11 @@
+import { routeMark, legacyMark } from './route.ts'
 import type { Frame } from './assignments'
 export const clamp = (v: number, a: number, b: number) =>
   Math.min(b, Math.max(a, v))
 // Compressed sightseeing itinerary. Distances are along the game map.
 export const excursions = [
   {
-    d: 2500,
+    d: routeMark(2500),
     name: 'Bholaganj Sada Pathor',
     bn: 'ভোলাগঞ্জ সাদা পাথর',
     flag: 'stones',
@@ -14,7 +15,7 @@ export const excursions = [
     water: 0x169995,
   },
   {
-    d: 3350,
+    d: routeMark(3350),
     name: 'Ratargul Swamp Forest',
     bn: 'রাতারগুল জলাবন',
     flag: 'swamp',
@@ -24,7 +25,7 @@ export const excursions = [
     water: 0x274e37,
   },
   {
-    d: 4300,
+    d: routeMark(4300),
     name: 'Lakkatura Tea Estate',
     bn: 'লাক্কাতুরা চা বাগান',
     flag: 'estate',
@@ -34,7 +35,7 @@ export const excursions = [
     water: 0,
   },
   {
-    d: 5250,
+    d: routeMark(5250),
     name: 'Lalakhal',
     bn: 'লালাখাল',
     flag: 'khal',
@@ -44,7 +45,7 @@ export const excursions = [
     water: 0x087d9e,
   },
   {
-    d: 6350,
+    d: routeMark(6350),
     name: 'Hakaluki Haor',
     bn: 'হাকালুকি হাওর',
     flag: 'haor',
@@ -54,7 +55,7 @@ export const excursions = [
     water: 0x366969,
   },
   {
-    d: 7000,
+    d: routeMark(7000),
     name: 'Sreemangal Tea Hills',
     bn: 'শ্রীমঙ্গল',
     flag: 'hills',
@@ -64,7 +65,7 @@ export const excursions = [
     water: 0,
   },
   {
-    d: 7550,
+    d: routeMark(7550),
     name: 'Lawachara Forest Gate',
     bn: 'লাউয়াছড়া',
     flag: 'forest',
@@ -83,15 +84,16 @@ export const stops = [
   'Bichanakandi Camp',
   ...excursions.map((e) => e.name),
 ]
-export const km = [0, 390, 660, 1120, 1470, 1770, ...excursions.map((e) => e.d)]
+export const km = [0, routeMark(390), routeMark(660), routeMark(1120), routeMark(1470), routeMark(1770), ...excursions.map((e) => e.d)]
 export const shortcuts = [
-  [510, 1020, 107],
-  [1920, 2180, 32],
-  [2780, 3070, 34],
-  [5580, 5890, 38],
+  [routeMark(510), routeMark(1020), 107],
+  [routeMark(1920), routeMark(2180), 32],
+  [routeMark(2780), routeMark(3070), 34],
+  [routeMark(5580), routeMark(5890), 38],
 ]
 export const fork = (d: number) => shortcuts.some(([a, b]) => d > a && d < b)
 export function base(d: number) {
+  d = legacyMark(d)
   const x = 14 * Math.sin(d / 76) ** 2 - 22 * Math.sin(d / 125) ** 2
   if (d <= 1830) return x
   const u = d - 1830
@@ -105,7 +107,7 @@ export function road(d: number) {
   return (
     base(d) +
     (path
-      ? path[2] * Math.sin((Math.PI * (d - path[0])) / (path[1] - path[0])) ** 2
+      ? path[2] * Math.sin((Math.PI * (legacyMark(d) - legacyMark(path[0]))) / (legacyMark(path[1]) - legacyMark(path[0]))) ** 2
       : 0)
   )
 }
@@ -113,25 +115,26 @@ const ridge = (d: number) =>
   17 - 17 * Math.cos(d / 234) + 4 * Math.sin(d / 73) ** 2
 // Give each waterfront a level basin, smoothly graded into the hills.
 export function height(d: number) {
-  if (d < 2200) return ridge(d)
+  const legacy = legacyMark(d)
+  if (legacy < 2200) return ridge(legacy)
   const stop = excursions.find(
-    (e) => Math.abs(e.d - d) < (e.d >= 7000 ? 270 : 300),
+    (e) => Math.abs(legacyMark(e.d) - legacy) < (e.d >= routeMark(7000) ? 270 : 300),
   )
-  if (!stop) return ridge(d)
+  if (!stop) return ridge(legacy)
   const k = clamp(
-    (Math.abs(d - stop.d) - 117) / (stop.d >= 7000 ? 153 : 183),
+    (Math.abs(legacy - legacyMark(stop.d)) - 117) / (stop.d >= routeMark(7000) ? 153 : 183),
     0,
     1,
   )
   const plateau = stop.water ? 6 : 25
-  return plateau + (ridge(d) - plateau) * k * k * (3 - 2 * k)
+  return plateau + (ridge(legacy) - plateau) * k * k * (3 - 2 * k)
 }
 export const teaZone = (d: number) =>
-  (d > 235 && d < 510) || Math.abs(d - 4300) < 250 || Math.abs(d - 7000) < 205
+  (d > routeMark(235) && d < routeMark(510)) || Math.abs(d - routeMark(4300)) < 250 || Math.abs(d - routeMark(7000)) < 205
 // Both banks follow the valley, then bend away from the road upstream.
 export const watersides = [
   0,
-  1470,
+  routeMark(1470),
   ...excursions.filter((e) => e.water).map((e) => e.d),
 ]
 export const reaches = watersides
@@ -144,21 +147,21 @@ export function channel(d: number) {
   const near =
     road(d) -
     17.8 -
-    1.35 * Math.sin(d * 0.13) -
-    0.65 * Math.sin(d * 0.33) -
+    1.35 * Math.sin(legacyMark(d) * 0.13) -
+    0.65 * Math.sin(legacyMark(d) * 0.33) -
     0.014 * bend * bend
   const far =
     near -
-    (origin === 6350 ? 104 : origin === 3350 ? 72 : origin === 5250 ? 55 : 39) -
-    3 * Math.sin(d * 0.092)
-  const level = origin === 0 ? -0.98 : origin === 1470 ? 0.55 : 5.1
+    (origin === routeMark(6350) ? 104 : origin === routeMark(3350) ? 72 : origin === routeMark(5250) ? 55 : 39) -
+    3 * Math.sin(legacyMark(d) * 0.092)
+  const level = origin === 0 ? -0.98 : origin === routeMark(1470) ? 0.55 : 5.1
   return { near, far, level, offset }
 }
 export function terrain(x: number, d: number) {
   const lateral = road(d) - x
   const field =
-    d >= 3600 && d <= 4000 && lateral > 0
-      ? Math.min(1, (4000 - d) / 30, (d - 3600) / 30)
+    d >= routeMark(3600) && d <= routeMark(4000) && lateral > 0
+      ? Math.min(1, (routeMark(4000) - d) / 30, (d - routeMark(3600)) / 30)
       : 0
   const normal =
     height(d) +
@@ -170,7 +173,7 @@ export function terrain(x: number, d: number) {
       (1 + 0.45 * Math.sin(d * 0.046 + x * 0.057)) *
       (1 - field * clamp((49 - lateral) / 8, 0, 1)) *
       (1 -
-        clamp((155 - Math.abs(d - 6350)) / 50, 0, 1) *
+        clamp((155 - Math.abs(d - routeMark(6350))) / 50, 0, 1) *
           clamp((lateral - 18) / 25, 0, 1) *
           0.94)
   if (lateral < -12 && spurAt(d)) {
@@ -212,7 +215,7 @@ export function boatPath(origin: number, index: number, seconds: number) {
   const d = origin + Math.sin(a) * 15
   const bank = channel(d)!
   const x =
-    bank.near - (origin === 3350 ? 50 : 16) - index * 9 - 2.4 * Math.cos(a)
+    bank.near - (origin === routeMark(3350) ? 50 : 16) - index * 9 - 2.4 * Math.cos(a)
   const dx = (channel(d + 0.1)!.near - channel(d - 0.1)!.near) * 5
   return {
     x,
@@ -227,55 +230,55 @@ export function boatPath(origin: number, index: number, seconds: number) {
 // East ridge routes. The western banks and shortcut roads stay independent.
 export const spurs = [
   {
-    start: 146,
-    end: 1506,
+    start: routeMark(146),
+    end: routeMark(1506),
     rise: 38,
-    d: 1406,
+    d: routeMark(1406),
     name: 'Jaflong ford',
     kind: 'Stone',
     depth: 0.31,
   },
   {
-    start: 1540,
-    end: 2220,
+    start: routeMark(1540),
+    end: routeMark(2220),
     rise: 42,
-    d: 1706,
+    d: routeMark(1706),
     name: 'Bichanakandi cascade',
     kind: 'Moss',
     depth: 0.11,
   },
   {
-    start: 2260,
-    end: 3090,
+    start: routeMark(2260),
+    end: routeMark(3090),
     rise: 33,
-    d: 2436,
+    d: routeMark(2436),
     name: 'Dhalai limestone',
     kind: 'Sand',
     depth: 0.16,
   },
   {
-    start: 3130,
-    end: 3880,
+    start: routeMark(3130),
+    end: routeMark(3880),
     rise: 24,
-    d: 3286,
+    d: routeMark(3286),
     name: 'Ratargul roots',
     kind: 'Mud',
     depth: 0.09,
   },
   {
-    start: 3920,
-    end: 5490,
+    start: routeMark(3920),
+    end: routeMark(5490),
     rise: 47,
-    d: 4236,
+    d: routeMark(4236),
     name: 'Lakkatura tea lanes',
     kind: 'Earth',
     depth: 0,
   },
   {
-    start: 5940,
-    end: 7490,
+    start: routeMark(5940),
+    end: routeMark(7490),
     rise: 30,
-    d: 6286,
+    d: routeMark(6286),
     name: 'Hakaluki floodplain',
     kind: 'Silt',
     depth: 0,
@@ -290,21 +293,22 @@ const smooth = (v: number) => {
 export function trailX(d: number) {
   const p = spurAt(d)
   if (!p) return road(d)
-  const run = d - p.start
+  const legacy = legacyMark(d)
+  const run = legacy - legacyMark(p.start)
   const bend =
-    17 * Math.sin(run / 32) + 8 * Math.sin(d / 15) + 4 * Math.sin(d / 9)
-  const f = smooth(Math.min(run, p.end - d) / 165)
+    17 * Math.sin(run / 32) + 8 * Math.sin(legacy / 15) + 4 * Math.sin(legacy / 9)
+  const f = smooth(Math.min(d - p.start, p.end - d) / 165)
   return road(d) + (87 + bend * f) * f
 }
 // Stations are measured along the valley. Each climb has a short rock face
 // and a longer descent on the far side. The crest trees are reachable from below.
 export const climbs = [
-  { at: 508, rise: 5.6, loose: true },
-  { at: 1870, rise: 2.85, loose: false },
-  { at: 2744, rise: 3.35, loose: false },
-  { at: 3455, rise: 2.7, loose: false },
-  { at: 4734, rise: 6.1, loose: true },
-  { at: 6686, rise: 5.3, loose: true },
+  { at: routeMark(508), rise: 5.6, loose: true },
+  { at: routeMark(1870), rise: 2.85, loose: false },
+  { at: routeMark(2744), rise: 3.35, loose: false },
+  { at: routeMark(3455), rise: 2.7, loose: false },
+  { at: routeMark(4734), rise: 6.1, loose: true },
+  { at: routeMark(6686), rise: 5.3, loose: true },
 ]
 export function climbAt(x: number, d: number) {
   if (x < road(d) + 20) return
@@ -364,12 +368,13 @@ export function obstacleHeight(u: number, d: number) {
 export function trailHeight(d: number) {
   const p = spurAt(d)
   if (!p) return height(d)
+  const legacy = legacyMark(d)
   const span = Math.min(d - p.start, p.end - d)
   const f = smooth((span - 42) / 211)
   return (
     height(d) +
     ledge(d) +
-    f * (p.rise + 4 * Math.sin(d / 49) + 1.6 * Math.sin(d / 19))
+    f * (p.rise + 4 * Math.sin(legacy / 49) + 1.6 * Math.sin(legacy / 19))
   )
 }
 export function trackBed(x: number, d: number) {
@@ -426,7 +431,7 @@ export function surface(x: number, d: number, rain: boolean) {
         ? 'Wet stone'
         : 'Stone'
   if (kind === 'Sand') return Math.abs(x - trailX(d)) < 1.22 ? 'Sand' : 'Stone'
-  if (kind === 'Mud' || (rain && d > 660 && d < 895)) return 'Mud'
+  if (kind === 'Mud' || (rain && d > routeMark(660) && d < routeMark(895))) return 'Mud'
   if (kind === 'Earth') return rain ? 'Mud' : 'Earth'
   return 'Gravel'
 }
@@ -504,7 +509,7 @@ export const anchors = [
 ].flatMap(([a, b, west]) => {
   const result: { x: number; d: number }[] = []
   for (let d = a + 16; d < b - 7; d += 19) {
-    if (spurAt(d)?.kind === 'Silt' && Math.abs(d - 6286) < 14) continue
+    if (spurAt(d)?.kind === 'Silt' && Math.abs(d - routeMark(6286)) < 14) continue
     if (!west && climbs.some((c) => c.loose && Math.abs(d - c.at) < 16))
       continue
     const x = west ? base(d) - 4.34 : trailX(d) - 3.66
@@ -513,7 +518,7 @@ export const anchors = [
   return result
 })
 // Add two bank trees beyond the seasonal high water line.
-for (const d of [6270, 6302]) anchors.push({ x: trailX(d) - 3.66, d })
+for (const d of [routeMark(6270), routeMark(6302)]) anchors.push({ x: trailX(d) - 3.66, d })
 for (const c of climbs)
   if (c.loose) {
     const d = c.at + 13
@@ -586,11 +591,11 @@ const riverDefaults = {
   photos: [] as string[],
   roll: [] as Frame[],
   surmaDock: 9,
-  piyainDock: 1466,
-  dhalaiDock: 2506,
-  ratargulDock: 3344,
-  lalaDock: 5256,
-  haorDock: 6356,
+  piyainDock: routeMark(1466),
+  dhalaiDock: routeMark(2506),
+  ratargulDock: routeMark(3344),
+  lalaDock: routeMark(5256),
+  haorDock: routeMark(6356),
   boatSpeed: 0,
   riverClock: 0,
   stroke: 0,
@@ -599,7 +604,7 @@ export const fresh = (free = false) => ({
   ...riverDefaults,
   roll: [] as Frame[],
   ruts: [] as number[],
-  version: 2,
+  version: 3,
   free,
   seed: Math.floor(Math.random() * 10000),
   x: 0,
@@ -660,11 +665,41 @@ function validFrame(f: Frame) {
   )
 }
 export function restore(raw: string) {
-  const data = { ...riverDefaults, ...JSON.parse(raw) }
-  if (![1, 2].includes(data?.version)) throw Error()
-  if (data.version === 2 && Object.keys(fresh()).some((k) => !(k in data)))
-    throw Error()
-  const t = { ...fresh(), ...data, version: 2 }
+  const parsed = JSON.parse(raw)
+  if (![1, 2, 3].includes(parsed?.version)) throw Error()
+  const data = { ...riverDefaults, ...parsed }
+  // Keep both save slots, photos, money and earned assignments. Older saves
+  // use the authored coordinates, so migrate exactly once, including docks.
+  if (parsed.version < 3) {
+    for (const [x, d] of [['x','d'], ['px','pd']] as const) {
+      if (Number.isFinite(data[d]) && Number.isFinite(data[x])) {
+        const old = data[d], next = routeMark(old)
+        const legacy = spurs.find(p => old >= legacyMark(p.start) && old <= legacyMark(p.end))
+        if (legacy) {
+          const start=legacyMark(legacy.start), end=legacyMark(legacy.end)
+          const run=old-start
+          const fade=smooth(Math.min(run,end-old)/165)
+          const bend=17*Math.sin(run/32)+8*Math.sin(old/15)+4*Math.sin(old/9)
+          const oldTrail=road(next)+(87+bend*fade)*fade
+          if (Math.abs(data[x]-oldTrail)<6 && Math.abs(data[x]-road(next))>6)
+            data[x]+=trailX(next)-oldTrail
+        }
+        data[d] = next
+      }
+    }
+    for (const k of ['gps','camp','surmaDock','piyainDock','dhalaiDock','ratargulDock','lalaDock','haorDock'])
+      if (Number.isFinite(parsed[k]) && parsed[k] >= 0) data[k] = routeMark(parsed[k])
+    if (Array.isArray(data.roll)) data.roll = data.roll.map((f: Frame) =>
+      f && Number.isFinite(f.d) ? {...f, d: routeMark(f.d)} : f)
+    // Rut keys encode longitudinal centimetres. Preserve lateral bins.
+    if (Array.isArray(data.ruts)) data.ruts = data.ruts.map((k: number) =>
+      Number.isSafeInteger(k) ? Math.round(routeMark(Math.floor(k / 64) / 2)*2)*64 + k % 64 : k)
+    if (Array.isArray(data.flags)) data.flags = data.flags.map((flag: string) =>
+      typeof flag === 'string' && /^lookout\d+$/.test(flag) ? 'lookout' + routeMark(Number(flag.slice(7))) : flag)
+    data.winch = -1
+  }
+  if (parsed.version >= 2 && Object.keys(fresh()).some((k) => !(k in data))) throw Error()
+  const t = { ...fresh(), ...data, version: 3 }
   if (
     !['open', 'active', 'declined', 'delivered'].includes(t.parcel) ||
     t.bag.some(
@@ -703,7 +738,7 @@ export function restore(raw: string) {
               ? a.length > 500 ||
                 a.some(
                   (n: number) =>
-                    !Number.isSafeInteger(n) || n < 0 || n > 1000000,
+                    !Number.isSafeInteger(n) || n < 0 || n > Math.ceil(routeEnd * 128 + 256),
                 )
               : a.some((s: any) => typeof s !== 'string'))))
     )
@@ -731,7 +766,7 @@ export function restore(raw: string) {
   if (
     t.mode === 'boat' &&
     Math.hypot(t.px - island.x, t.pd - island.d) < 8.4 &&
-    landingZone(t.dhalaiDock, 2500)
+    landingZone(t.dhalaiDock, routeMark(2500))
   ) {
     t.pd = t.dhalaiDock
     t.px = limits(t.pd).right
@@ -740,10 +775,10 @@ export function restore(raw: string) {
   // Move a boat saved inside newly grown roots back to its last landing.
   if (
     t.mode === 'boat' &&
-    Math.abs(t.pd - 3350) <= 76 &&
+    Math.abs(t.pd - routeMark(3350)) <= 76 &&
     trunkAt(t.px, t.pd, clearance) &&
     Number.isFinite(t.ratargulDock) &&
-    landingZone(t.ratargulDock, 3350)
+    landingZone(t.ratargulDock, routeMark(3350))
   ) {
     t.pd = t.ratargulDock
     t.px = limits(t.pd).right
@@ -766,9 +801,9 @@ export function restore(raw: string) {
     t.job < -1 ||
     t.job > 5 ||
     ![0, 1].includes(t.stage) ||
-    ![0, 1770, 6350].includes(t.camp) ||
+    ![0, routeMark(1770), routeMark(6350)].includes(t.camp) ||
     t.gps < -1 ||
-    t.gps > 7600 ||
+    t.gps > routeMark(7600) ||
     t.photos.length > 12 ||
     t.photos.some(
       (v: string) =>
@@ -783,11 +818,11 @@ export function restore(raw: string) {
     t.d > routeEnd ||
     !['drive', 'walk', 'sit', 'boat'].includes(t.mode) ||
     !landingZone(t.surmaDock, 0) ||
-    !landingZone(t.piyainDock, 1470) ||
-    !landingZone(t.dhalaiDock, 2500) ||
-    !landingZone(t.ratargulDock, 3350) ||
-    !landingZone(t.lalaDock, 5250) ||
-    !landingZone(t.haorDock, 6350) ||
+    !landingZone(t.piyainDock, routeMark(1470)) ||
+    !landingZone(t.dhalaiDock, routeMark(2500)) ||
+    !landingZone(t.ratargulDock, routeMark(3350)) ||
+    !landingZone(t.lalaDock, routeMark(5250)) ||
+    !landingZone(t.haorDock, routeMark(6350)) ||
     Math.abs(t.boatSpeed) > 6 ||
     (t.mode === 'boat' && !navigable(t.px, t.pd)) ||
     t.bag.length > 8 ||
@@ -836,7 +871,7 @@ export function daylight(time: number) {
 }
 export function rainAt(t: Trip) {
   const d = t.mode === 'drive' ? t.d : t.pd
-  if (d > 510 && d < 1040 && (t.day === 1 || (t.seed + t.day) % 3 !== 0))
+  if (d > routeMark(510) && d < routeMark(1040) && (t.day === 1 || (t.seed + t.day) % 3 !== 0))
     return true
   // Two showers per day, varying with the trip seed and day.
   const shift = (t.seed + 37 * t.day) % 105
@@ -846,7 +881,7 @@ export function rainAt(t: Trip) {
   )
 }
 export const routeStart = -18,
-  routeEnd = 7600
+  routeEnd = routeMark(7600)
 export function facingEnd(t: Trip) {
   return (
     t.mode === 'drive' &&
@@ -1065,7 +1100,7 @@ export function step(
     }
     if (
       !clear(x, d, 2.05, t.x, t.d) ||
-      (treeDown(t) && Math.abs(d - 770) < 5 && Math.abs(x - base(d)) < 4.5)
+      (treeDown(t) && Math.abs(d - routeMark(770)) < 5 && Math.abs(x - base(d)) < 4.5)
     ) {
       t.winch = -1
       return
@@ -1127,9 +1162,9 @@ export function step(
   }
   if (
     treeDown(t) &&
-    Math.abs(d - 770) < 5 &&
+    Math.abs(d - routeMark(770)) < 5 &&
     Math.abs(x - base(d)) < 4.5 &&
-    Math.abs(d - 770) < Math.abs(t.d - 770)
+    Math.abs(d - routeMark(770)) < Math.abs(t.d - routeMark(770))
   ) {
     t.v = 0
     return
@@ -1172,7 +1207,7 @@ export function step(
   if (
     t.job === 5 &&
     t.stage &&
-    Math.abs(d - 2050) < 25 &&
+    Math.abs(d - routeMark(2050)) < 25 &&
     Math.abs(x - base(d)) < 3
   )
     stamp(t, 'survey')
@@ -1183,7 +1218,7 @@ export function step(
     t.fuel = Math.max(
       0,
       t.fuel -
-        consumption * Math.abs(ds) * (mud ? 0.069 : t.low ? 0.044 : 0.026),
+        consumption * Math.abs(ds) * (mud ? 0.055 : t.low ? 0.035 : 0.021),
     )
 }
 
@@ -1192,11 +1227,11 @@ export const riverOrigin = (d: number) =>
   reaches.reduce((a, b) => (Math.abs(d - b) < Math.abs(d - a) ? b : a))
 const dockKeys = {
   0: 'surmaDock',
-  1470: 'piyainDock',
-  2500: 'dhalaiDock',
-  3350: 'ratargulDock',
-  5250: 'lalaDock',
-  6350: 'haorDock',
+  [routeMark(1470)]: 'piyainDock',
+  [routeMark(2500)]: 'dhalaiDock',
+  [routeMark(3350)]: 'ratargulDock',
+  [routeMark(5250)]: 'lalaDock',
+  [routeMark(6350)]: 'haorDock',
 } as const
 const dockKey = (origin: number) => dockKeys[origin as keyof typeof dockKeys]
 
@@ -1205,7 +1240,7 @@ const dockKey = (origin: number) => dockKeys[origin as keyof typeof dockKeys]
 export const swampTrees = Array.from({ length: 30 }, (_, i) => {
   const row = Math.floor(i / 10),
     slot = i % 10
-  const d = 3344 + (slot - 4.5) * 14 + Math.sin(i * 4.72) * 1.55
+  const d = routeMark(3344) + (slot - 4.5) * 14 + Math.sin(i * 4.72) * 1.55
   const x = channel(d)!.near - 14 - row * 12.6 - 1.34 * Math.cos(i * 7.22)
   return { x, d, h: 10 + 3.2 * Math.cos(i * 2.1) ** 2 }
 })
@@ -1214,14 +1249,14 @@ export const swampTrees = Array.from({ length: 30 }, (_, i) => {
 for (const [i, tree] of [...swampTrees].entries()) {
   for (const dir of [-1, 1]) {
     const d = tree.d + dir * (2.1 + 1.55 * Math.sin(i * 23) ** 2)
-    if (Math.abs(d - 3344) < 5.6 || Math.abs(d - 3359) < 5.4) continue
+    if (Math.abs(d - routeMark(3344)) < 5.6 || Math.abs(d - routeMark(3359)) < 5.4) continue
     const x = tree.x + 1.22 * Math.sin(i * 5.13 + dir)
     if (channel(d)!.near - x < 11 || channel(d)!.near - x > 41) continue
     swampTrees.push({ x, d, h: 7.6 + 2.8 * Math.cos(i + dir) ** 2 })
   }
 }
 for (let i = 0; i < 65; i++) {
-  const d = 3254 + i * 3 + Math.sin(i * 12.1)
+  const d = routeMark(3254) + i * 3 + Math.sin(i * 12.1)
   const { far, near } = channel(d)!
   swampTrees.push({
     x: far + 1.6 + 2.1 * Math.sin(i * 2.1) ** 2,
@@ -1229,8 +1264,8 @@ for (let i = 0; i < 65; i++) {
     h: 11 + 3 * Math.sin(i),
   })
   if (
-    Math.abs(d - 3350) > 79 ||
-    (Math.abs(d - 3350) > 27 && Math.abs(d - 3350) < 70)
+    Math.abs(d - routeMark(3350)) > 79 ||
+    (Math.abs(d - routeMark(3350)) > 27 && Math.abs(d - routeMark(3350)) < 70)
   ) {
     swampTrees.push({
       x: near - 13 - 21 * Math.cos(i) ** 2,
@@ -1240,7 +1275,7 @@ for (let i = 0; i < 65; i++) {
   }
 }
 export function trunkAt(x: number, d: number, r: number) {
-  if (Math.abs(d - 3350) > 82) return
+  if (Math.abs(d - routeMark(3350)) > 82) return
   return swampTrees.find(
     (tree) => (tree.x - x) ** 2 + (tree.d - d) ** 2 < r * r,
   )
@@ -1410,10 +1445,10 @@ const handling = [
   [0.85, 1.18, 0.96, 0.92, 0.71],
   [0.78, 1.07, 1.1, 0.9, 0.95],
 ]
-export const island = { x: channel(2543)!.near - 19, d: 2543 }
-export const wildlife = { x: channel(3344)!.near - 31, d: 3344 }
-export const fuelStops = [8, 1126, 1770, ...excursions.map((e) => e.d)]
-export const pools = [570, 890, 1378, 2130, 3212, 5740]
+export const island = { x: channel(routeMark(2543))!.near - 19, d: routeMark(2543) }
+export const wildlife = { x: channel(routeMark(3344))!.near - 31, d: routeMark(3344) }
+export const fuelStops = [8, routeMark(1126), routeMark(1770), ...excursions.map((e) => e.d)]
+export const pools = [routeMark(570), routeMark(890), routeMark(1378), routeMark(2130), routeMark(3212), routeMark(5740)]
 export const poolAt = (x: number, d: number) =>
   pools.some((p) => Math.abs(p - d) < 5 && Math.abs(x - road(d) + 2) < 1.9)
 export const treeDown = (t: Trip) =>
@@ -1425,8 +1460,8 @@ export function stamp(t: Trip, k: string) {
 export const jobs = [
   {
     name: 'Fresh tea parcel',
-    from: 390,
-    to: 1120,
+    from: routeMark(390),
+    to: routeMark(1120),
     action: 'Collect the tea',
     finish: 'Deliver at the bazar',
     reward: 330,
@@ -1434,39 +1469,39 @@ export const jobs = [
   {
     name: 'Shop supplies',
     from: 8,
-    to: 1770,
+    to: routeMark(1770),
     action: 'Load groceries',
     finish: 'Drop supplies at camp',
     reward: 440,
   },
   {
     name: 'A lift to Jaflong',
-    from: 1120,
-    to: 1470,
+    from: routeMark(1120),
+    to: routeMark(1470),
     action: 'Welcome the traveller',
     finish: 'Drop off at Jaflong',
     reward: 240,
   },
   {
     name: 'Mud rescue',
-    from: 713,
-    to: 713,
+    from: routeMark(713),
+    to: routeMark(713),
     action: 'Hook up the tow rope',
     finish: 'Pull in low range',
     reward: 410,
   },
   {
     name: 'Roadside tyre change',
-    from: 2430,
-    to: 2430,
+    from: routeMark(2430),
+    to: routeMark(2430),
     action: 'Jack up the car',
     finish: 'Fit the spare wheel',
     reward: 290,
   },
   {
     name: 'Scout a detour',
-    from: 1880,
-    to: 2210,
+    from: routeMark(1880),
+    to: routeMark(2210),
     action: 'Start the survey',
     finish: 'Report on the dirt road',
     reward: 380,
@@ -1512,7 +1547,7 @@ export function work(t: Trip) {
   }
   if (t.job === 3 && !t.low) return 'Select low range with L or 4H'
   if (t.job === 5 && !t.flags.includes('survey'))
-    return 'Drive the gravel shortcut at 2050 m'
+    return 'Drive the gravel shortcut at ' + routeMark(2050) + ' m'
   const key = 'paid' + t.jobDay + '-' + t.job
   if (t.flags.includes(key)) return 'Already paid'
   stamp(t, key)
@@ -1531,10 +1566,10 @@ export function villagers(t: Trip, focus: number) {
     facing: number
   }[] = []
   const hour = t.time / 60
-  for (const center of [390, 1120, 4300, 5250, 7000]) {
+  for (const center of [routeMark(390), routeMark(1120), routeMark(4300), routeMark(5250), routeMark(7000)]) {
     if (Math.abs(focus - center) > 70) continue
-    const market = center === 1120,
-      cafe = center === 5250
+    const market = center === routeMark(1120),
+      cafe = center === routeMark(5250)
     if (hour < (market ? 7 : 6) || hour > (market ? 21 : cafe ? 20 : 17.5))
       continue
     const lunch = hour >= 12 && hour < 14
