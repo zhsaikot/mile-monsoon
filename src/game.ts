@@ -348,7 +348,14 @@ function portrait(id: number, custom = true) {
 }
 function controls() {
   hud.innerHTML =
-    '<div class="nav"><div id="routeInfo"></div></div><div class="cluster" id="buttons"></div><div class="meters"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
+    '<div class="nav"><div class="trip-status" aria-label="Trip resources">' +
+    '<div class="trip-resource cash-resource">' +
+    icon('Wallet') +
+    '<div><span>Cash</span><b id="hudCash"></b></div></div>' +
+    '<div class="trip-resource fuel-resource" id="hudFuelCard">' +
+    icon('Fuel') +
+    '<div><span>Fuel</span><b id="hudFuel"></b><div class="fuel-track" aria-hidden="true"><i id="hudFuelFill"></i></div></div></div>' +
+    '</div><div id="routeInfo"></div></div><div class="cluster" id="buttons"></div><div class="meters"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
   if (t.mode !== 'drive')
     hud
       .querySelector('.meters')!
@@ -487,7 +494,27 @@ function controls() {
   }
   update()
 }
+const creditFormat = new Intl.NumberFormat('en-US')
 function update() {
+  const cash = $('hudCash'),
+    fuel = $('hudFuel'),
+    card = $('hudFuelCard')
+  const credits = creditFormat.format(t.money)
+  const percent = Math.ceil(clamp(t.fuel, 0, 100))
+  if (cash.textContent !== credits) {
+    cash.textContent = credits
+    cash.parentElement!.parentElement!.setAttribute(
+      'aria-label',
+      credits + ' credits',
+    )
+  }
+  if (fuel.textContent !== percent + '%') {
+    fuel.textContent = percent + '%'
+    $('hudFuelFill').style.width = percent + '%'
+    card.dataset.level =
+      percent <= 20 ? 'low' : percent <= 35 ? 'reserve' : 'normal'
+    card.setAttribute('aria-label', 'Vehicle fuel ' + percent + '%')
+  }
   const brief = $('brief')
   if (brief) {
     const z = Math.min(zone(), frontier(t)),
@@ -554,10 +581,8 @@ function update() {
           gear +
           '<br>' +
           surface(t.x, t.d, rainAt(t)) +
-          ' · Fuel ' +
-          Math.ceil(t.fuel) +
-          '%</small>'
-        : '<small>Cash ' + t.money + ' · ' + Math.ceil(t.phone) + '% ☏</small>'
+          '</small>'
+        : '<small>Phone ' + Math.ceil(t.phone) + '% ☏</small>'
   const n = nearest(),
     pr = $('prompt')
   pr.hidden = false

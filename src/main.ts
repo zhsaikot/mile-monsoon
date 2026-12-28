@@ -24,6 +24,8 @@ import {
   ArrowDown,
   LoaderCircle,
   Compass,
+  Wallet,
+  Fuel,
 } from 'lucide'
 import { fresh, restore, type Trip } from './trip'
 import { read, write, picture } from './save'
@@ -48,6 +50,8 @@ const icons = {
   ArrowDown,
   LoaderCircle,
   Compass,
+  Wallet,
+  Fuel,
 }
 export const icon = (n: keyof typeof icons) => createElement(icons[n]).outerHTML
 export const menu = document.querySelector('#menu') as HTMLElement,

@@ -420,6 +420,92 @@ h1 span {
   max-width: 50vw;
   display: block;
 }
+.trip-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5em;
+  padding-bottom: 0.65em;
+  margin-bottom: 0.65em;
+  border-bottom: 1px solid #fff2ce26;
+}
+.trip-resource {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.35em 0.55em;
+  border: 1px solid #fff2ce24;
+  border-radius: 7px;
+  background: #ffffff09;
+  min-width: 0;
+  color: #8de0b2;
+}
+.trip-resource svg {
+  width: 1.35em;
+  height: 1.35em;
+  flex: none;
+  stroke-width: 1.8;
+}
+.trip-resource > div {
+  flex: 1;
+  min-width: 0;
+}
+.trip-resource span {
+  display: block;
+  font:
+    500 0.65em/1.15 'IBM Plex Mono',
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ddd8c5;
+}
+.trip-resource b {
+  display: block;
+  font:
+    800 1.48em/1.05 'Barlow Condensed',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #fff5dc;
+  overflow-wrap: anywhere;
+}
+.fuel-resource {
+  color: #8de0b2;
+}
+.fuel-resource[data-level='reserve'] {
+  color: #ffd18d;
+}
+.fuel-resource[data-level='low'] {
+  color: #ff8580;
+}
+.fuel-resource[data-level='low'] b {
+  color: #ffb7b2;
+}
+.fuel-track {
+  height: 3px;
+  width: 100%;
+  background: #ffffff22;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-top: 0.28em;
+}
+.fuel-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
+@media (max-width: 550px) {
+  .trip-status {
+    gap: 4px;
+  }
+  .trip-resource {
+    gap: 4px;
+    padding: 0.35em;
+  }
+  .trip-resource svg {
+    width: 1.15em;
+    height: 1.15em;
+  }
+}
 .meters {
   bottom: 4vh;
   left: 2vw;
