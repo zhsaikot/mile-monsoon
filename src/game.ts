@@ -768,11 +768,11 @@ function pause() {
       clock(),
   )
   const row = document.createElement('div')
-  row.className = 'row outfit'
+  row.className = 'row outfit pause-profile'
   row.append(portrait(blazer(has('blazer')) ? 7 : 6))
   $('choices').append(row)
   button(
-    blazer(has('blazer')) ? 'Wear mint T-shirt' : 'Wear pinstripe blazer',
+    icon('Shirt')+' '+(blazer(has('blazer')) ? 'Wear mint T-shirt' : 'Wear pinstripe blazer'),
     () => {
       const suit = blazer(has('blazer'))
       if (photographer.outfit !== 'Journey outfit')
@@ -784,7 +784,7 @@ function pause() {
     '',
     row,
   )
-  button('Edit photographer', () => {
+  button(icon('UserRound')+' Edit photographer', () => {
     panel(
       'Photographer profile',
       'Personalise both modes on this browser. Photos stay on this device.',
@@ -797,14 +797,17 @@ function pause() {
       pause,
       has('blazer'),
     )
-  })
-  button('Resume', resume, 'primary')
-  button('Explore & local requests', explore)
-  button('Map & route', map)
-  button('Journey diary', diary)
-  button('Backpack & vehicle', bag)
+  },'',row)
+  const actions=document.createElement('div')
+  actions.className='pause-grid'
+  $('choices').append(actions)
+  button(icon('Play')+' Resume', resume, 'primary',actions)
+  button(icon('Compass')+' Explore & local requests', explore,'',actions)
+  button(icon('Map')+' Map & route', map,'',actions)
+  button(icon('BookOpen')+' Journey diary', diary,'',actions)
+  button(icon('Backpack')+' Backpack & vehicle', bag,'',actions)
   button(
-    'Recover ' +
+    icon('RotateCcw')+' Recover ' +
       vehicleName() +
       ' · ' +
       (t.free || !t.fuel ? 'Free' : Math.min(50, t.money)),
@@ -812,14 +815,14 @@ function pause() {
       recover(t)
       yaw = pitch = 0
       resume()
-    },
+    },'',actions,
   )
-  button('Settings', () => settings(pause))
-  button('Save & return to title', async () => {
+  button(icon('Settings')+' Settings', () => settings(pause),'',actions)
+  button(icon('LogOut')+' Save & return to title', async () => {
     running = false
     await write(t).catch(() => toast('Save failed'))
     home()
-  })
+  },'',actions)
 }
 function map(search = false) {
   panel(

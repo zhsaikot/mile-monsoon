@@ -26,6 +26,21 @@ import {
   Compass,
   Wallet,
   Fuel,
+  CarFront,
+  Monitor,
+  Gauge,
+  Keyboard,
+  Save,
+  UserRound,
+  RotateCcw,
+  Shirt,
+  LogOut,
+  Check,
+  SlidersHorizontal,
+  Eye,
+  MousePointer2,
+  Database,
+  CloudSun,
 } from 'lucide'
 import { fresh, restore, type Trip } from './trip'
 import { read, write, picture } from './save'
@@ -52,6 +67,21 @@ const icons = {
   Compass,
   Wallet,
   Fuel,
+  CarFront,
+  Monitor,
+  Gauge,
+  Keyboard,
+  Save,
+  UserRound,
+  RotateCcw,
+  Shirt,
+  LogOut,
+  Check,
+  SlidersHorizontal,
+  Eye,
+  MousePointer2,
+  Database,
+  CloudSun,
 }
 export const icon = (n: keyof typeof icons) => createElement(icons[n]).outerHTML
 export const menu = document.querySelector('#menu') as HTMLElement,
@@ -155,10 +185,60 @@ export function dialog(
     $('choices').append(p)
   }
 }
-export function settings(back: () => void) {
-  dialog('Settings', back)
+type SettingsTab = 'vehicle' | 'audio' | 'graphics' | 'gameplay' | 'controls' | 'saves'
+const settingsTabs: [SettingsTab, keyof typeof icons, string, string][] = [
+  ['vehicle','CarFront','Garage','Choose and customise your vehicle'],
+  ['audio','Volume2','Audio','Engine, effects and ambient sound'],
+  ['graphics','Monitor','Graphics','Visual quality and comfort'],
+  ['gameplay','Gauge','Gameplay','Driving and camera preferences'],
+  ['controls','Keyboard','Controls','Custom keyboard bindings'],
+  ['saves','Save','Saves','Manage your independent journeys'],
+]
+export function settings(back: () => void, initial: SettingsTab = 'vehicle') {
+  dialog('Settings', back, '', 'Mile & Monsoon · Configuration')
+  const shell = $('choices')
+  shell.classList.add('settings-shell')
+  const tabs = document.createElement('div')
+  tabs.className = 'settings-tabs'
+  tabs.setAttribute('role','tablist')
+  tabs.setAttribute('aria-label','Settings categories')
+  const content = document.createElement('div')
+  content.className = 'settings-content'
+  const panes = {} as Record<SettingsTab,HTMLElement>
+  const buttons = {} as Record<SettingsTab,HTMLButtonElement>
+  function choose(key: SettingsTab) {
+    for(const [k] of settingsTabs) {
+      panes[k].hidden = k !== key
+      buttons[k].setAttribute('aria-selected',String(k===key))
+      buttons[k].classList.toggle('active',k===key)
+    }
+  }
+  for(const [key, glyph, title, description] of settingsTabs) {
+    const b=button(icon(glyph)+'<span>'+title+'</span>',()=>choose(key),'settings-tab',tabs)
+    b.id='settings-tab-'+key
+    b.setAttribute('role','tab')
+    b.setAttribute('aria-controls','settings-pane-'+key)
+    b.onkeydown=e=>{
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return
+      e.preventDefault()
+      const i=settingsTabs.findIndex(v=>v[0]===key)
+      const next=e.key==='Home'?0:e.key==='End'?settingsTabs.length-1:(i+(e.key==='ArrowLeft'?-1:1)+settingsTabs.length)%settingsTabs.length
+      choose(settingsTabs[next][0]);buttons[settingsTabs[next][0]].focus()
+    }
+    buttons[key]=b
+    const section=document.createElement('section')
+    section.className='settings-pane'
+    section.id='settings-pane-'+key
+    section.setAttribute('role','tabpanel')
+    section.setAttribute('aria-labelledby',b.id)
+    section.innerHTML='<div class="settings-section-heading">'+icon(glyph)+'<div><strong>'+title+'</strong><small>'+description+'</small></div></div>'
+    panes[key]=section
+    content.append(section)
+  }
+  shell.append(tabs,content)
   const label = document.createElement('label')
-  label.textContent = 'Vehicle'
+  label.innerHTML = icon('CarFront') + '<span>Selected vehicle</span>'
+  label.className = 'vehicle-select'
   const picker = document.createElement('select')
   picker.id = 'vehicle'
   garage.forEach(([name], i) => picker.add(new Option(name, String(i))))
@@ -250,78 +330,108 @@ export function settings(back: () => void) {
   }
   refresh()
   label.append(picker)
-  $('choices').append(label, gallery, trim)
-  const entries: any = {
-    sound: 'Sound',
-    engine: 'Engine',
-    fx: 'Tires, doors & footsteps',
-    nature: 'Ambience',
-    quality: 'Graphics',
-    speedUnit: 'Speed units',
-    motion: 'Reduced motion',
-    scale: 'Text size',
-    sensitivity: 'Camera sensitivity',
-    auto: 'Auto throttle',
-  }
-  for (const k in entries) {
-    const v = (opt as any)[k],
-      label = document.createElement('label')
-    label.innerHTML =
-      entries[k] +
-      (k === 'quality'
-        ? '<select><option>Low</option><option>Medium</option><option>High</option></select>'
-        : k === 'speedUnit'
-          ? '<select id="speedUnit"><option value="km/h">KM/H</option><option value="mph">MPH</option></select>'
-          : typeof v === 'boolean'
-          ? '<input type="checkbox">'
-          : '<input type="range" min="' +
-            (['scale', 'sensitivity'].includes(k) ? 70 : 0) +
-            '" max="' +
-            (['scale', 'sensitivity'].includes(k) ? 150 : 100) +
-            '">')
-    const el = label.lastChild as HTMLInputElement
-    el.checked = !!v
-    el.value = v
-    el.oninput = () => {
-      ;(opt as any)[k] =
-        typeof v === 'number'
-          ? +el.value
-          : typeof v === 'boolean'
-            ? el.checked
-            : el.value
-      commit()
-      mix()
-    }
-    $('choices').append(label)
-  }
-  button('Controls', () => controls(() => settings(back)))
-  button('Save management', () => manage(() => settings(back)))
-  button('Done', back, 'primary')
-}
-function controls(back: () => void) {
-  dialog(
-    'Controls',
-    back,
-    'Tap a binding and press a new key. Arrow keys also work. Esc pauses. Drag to look around.',
-  )
-  for (const [name, key] of Object.entries(opt.keys)) {
-    const b = button(
-      name.toUpperCase() + ' · ' + (key === ' ' ? 'Space' : key),
-      () => {
-        b.textContent = 'Press a key…'
-        b.onkeydown = (e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          const k = e.key.toLowerCase()
-          if (k.length === 1 && !Object.values(opt.keys).includes(k)) {
-            ;(opt.keys as any)[name] = k
-            commit()
-          }
-          controls(back)
+  panes.vehicle.append(label, gallery, trim)
+
+  type OptionKey = 'sound'|'engine'|'fx'|'nature'|'quality'|'speedUnit'|'motion'|'scale'|'sensitivity'|'auto'
+  const entries: [SettingsTab,OptionKey,keyof typeof icons,string,string][] = [
+    ['audio','sound','Volume2','Sound','Enable all journey audio'],
+    ['audio','engine','Gauge','Engine','Vehicle engine volume'],
+    ['audio','fx','SlidersHorizontal','Tires, doors & footsteps','Movement and interaction effects'],
+    ['audio','nature','CloudSun','Ambience','Rain, rivers, wildlife and wind'],
+    ['graphics','quality','Monitor','Graphics quality','Balance detail and performance'],
+    ['graphics','motion','Eye','Reduced motion','Reduce camera movement'],
+    ['graphics','scale','SlidersHorizontal','Text size','Adjust interface text scale'],
+    ['gameplay','speedUnit','Gauge','Speed units','Choose KM/H or MPH'],
+    ['gameplay','sensitivity','MousePointer2','Camera sensitivity','Adjust how fast the view turns'],
+    ['gameplay','auto','CarFront','Auto throttle','Enable optional hands-free driving'],
+  ]
+  for(const tab of ['audio','graphics','gameplay'] as const) {
+    const grid=document.createElement('div')
+    grid.className='settings-grid'
+    panes[tab].append(grid)
+    for(const [,k,glyph,title,desc] of entries.filter(e=>e[0]===tab)) {
+      const v=opt[k]
+      const field=document.createElement('label')
+      field.className='setting-card'+(typeof v==='boolean'?' toggle-card':'')
+      field.innerHTML='<span class="setting-title">'+icon(glyph)+'<span>'+title+'</span></span><small>'+desc+'</small><span class="setting-value"></span>'
+      const value=field.querySelector<HTMLElement>('.setting-value')!
+      let el: HTMLInputElement|HTMLSelectElement
+      if(k==='quality'||k==='speedUnit') {
+        const select=document.createElement('select')
+        const options=k==='quality'?['Low','Medium','High']:['km/h','mph']
+        for(const item of options) select.add(new Option(k==='speedUnit'?item.toUpperCase():item,item))
+        select.value=String(v)
+        el=select
+      } else {
+        const input=document.createElement('input')
+        input.type=typeof v==='boolean'?'checkbox':'range'
+        if(typeof v==='boolean') input.checked=v
+        else {
+          input.min=['scale','sensitivity'].includes(k)?'70':'0'
+          input.max=['scale','sensitivity'].includes(k)?'150':'100'
+          input.value=String(v)
         }
-      },
-    )
+        el=input
+      }
+      el.id=k==='speedUnit'?'speedUnit':'option-'+k
+      el.setAttribute('aria-label',title)
+      function readout() {
+        value.textContent=typeof v==='boolean'?((el as HTMLInputElement).checked?'ON':'OFF'):typeof v==='number'?el.value+'%':el.value.toUpperCase()
+      }
+      readout()
+      el.oninput=()=>{
+        ;(opt as any)[k]=typeof v==='number'?+el.value:typeof v==='boolean'?(el as HTMLInputElement).checked:el.value
+        readout();commit();mix()
+      }
+      field.append(el);grid.append(field)
+    }
   }
+  const bindings=document.createElement('div')
+  bindings.className='settings-bindings'
+  panes.controls.append(bindings)
+  const bindingLabels:Record<string,string>={forward:'Accelerate / walk forward',back:'Reverse / walk back',left:'Steer left',right:'Steer right',interact:'Interact',camera:'Camera',map:'Map',low:'Drive range',lights:'Lights',brake:'Brake'}
+  for(const [name,key] of Object.entries(opt.keys)) {
+    const b=button('',()=>arm(),'binding-tile',bindings)
+    function refresh() {
+      const k=(opt.keys as any)[name]
+      b.innerHTML='<span>'+bindingLabels[name]+'</span><kbd>'+(k===' '?'SPACE':String(k).toUpperCase())+'</kbd>'
+      b.setAttribute('aria-label',bindingLabels[name]+', '+(k===' '?'Space':k))
+      b.classList.remove('binding-active')
+    }
+    function arm() {
+      b.innerHTML='<span>'+bindingLabels[name]+'</span><kbd>PRESS KEY</kbd>'
+      b.classList.add('binding-active')
+      b.focus()
+      b.onkeydown=e=>{
+        e.preventDefault();e.stopPropagation()
+        const k=e.key.toLowerCase()
+        if(e.key!=='Escape'&&k.length===1&&!Object.entries(opt.keys).some(([n,v])=>n!==name&&v===k)) {
+          ;(opt.keys as any)[name]=k;commit()
+        }
+        b.onkeydown=null;refresh()
+      }
+      b.onblur=()=>{b.onkeydown=null;refresh()}
+    }
+    refresh()
+  }
+  const controlNote=document.createElement('small')
+  controlNote.textContent='Select a binding, then press the new key. Esc cancels. Arrow keys also work.'
+  controlNote.className='settings-note'
+  panes.controls.append(controlNote)
+  const saveGrid=document.createElement('div');saveGrid.className='settings-grid'
+  for(const [free,title,desc] of [[false,'Story saves','Your photography journey'],[true,'Free Drive saves','Your unrestricted road trip']] as const) {
+    button(icon('Database')+'<span><strong>'+title+'</strong><small>'+desc+'</small></span>',()=>manage(()=>settings(back,'saves'),free),'save-tile',saveGrid)
+  }
+  panes.saves.append(saveGrid)
+  const note=document.createElement('small')
+  note.className='settings-note'
+  note.textContent='Progress for Story and Free Drive is stored separately on this device.'
+  panes.saves.append(note)
+  const footer=document.createElement('div');footer.className='settings-footer'
+  footer.innerHTML='<small>'+icon('Check')+' Changes saved automatically</small>'
+  button(icon('Check')+' Done',back,'primary',footer)
+  shell.append(footer)
+  choose(initial)
 }
 export function download(url: string, name: string) {
   const a = document.createElement('a')

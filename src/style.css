@@ -4,6 +4,15 @@
 * {
   box-sizing: border-box;
 }
+/* Shared cinematic glass used by the approved road checkpoint and all dialogs. */
+:root {
+  --glass-surface: #0d231fa3;
+  --glass-border: #ffc8767d;
+  --glass-blur: 4.5px;
+  --glass-shadow: 0 7px 24px #0005;
+  --glass-text-shadow: 0 1px 3px #061512, 0 1px 5px #0009;
+  --glass-action: #ffbf6c;
+}
 body {
   margin: 0;
   background: #0c1c1c;
@@ -251,22 +260,29 @@ small,
   height: 50px;
 }
 .shade {
+  --modal-inset: clamp(10px, 2vw, 24px);
   display: grid;
   place-items: center;
-  background: #0515137a;
-  backdrop-filter: blur(7px);
-  padding: 14px;
+  /* Dim only slightly outside the card. The card itself provides the glass blur. */
+  background: #05151326;
+  padding: var(--modal-inset);
   touch-action: pan-y;
 }
 .panel {
-  width: min(460px, 100%);
-  max-height: 92dvh;
+  width: min(640px, 100%);
+  min-width: 0;
+  max-height: min(92dvh, calc(100dvh - 2 * var(--modal-inset)));
   overflow: auto;
-  padding: 1.45em;
-  background: linear-gradient(145deg, #203934, #0b1d1c);
-  border: 1px solid #eedead55;
-  border-radius: 14px;
-  box-shadow: 0 20px 80px #0006;
+  padding: clamp(14px, 2.5vw, 28px);
+  scrollbar-width: thin;
+  scrollbar-color: #d6b77b88 #0b1d1c;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  text-shadow: var(--glass-text-shadow);
   display: flex;
   flex-direction: column;
   gap: 0.65em;
@@ -274,7 +290,70 @@ small,
 }
 .panel > * {
   flex: none;
+  min-width: 0;
 }
+/* Give content-heavy panels more room while retaining the gameplay HUD. */
+.panel:has(#map, .profileForm, .prints, .passport, .album) {
+  width: min(720px, 100%);
+}
+.panel h2, .panel p, .panel button, .panel label {
+  overflow-wrap: anywhere;
+}
+/* Same centered title, warm accent, and understated surfaces as the roadblock. */
+.panel > .row:first-child {
+  position: relative;
+  min-height: 38px;
+  justify-content: center;
+  text-align: center;
+  padding-inline: 44px;
+}
+.panel > .row:first-child small {
+  color: #ffc977;
+  overflow-wrap: anywhere;
+}
+.panel #close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 38px;
+  height: 38px;
+  border-color: #ffc87670;
+}
+.panel h2 {
+  text-align: center;
+  letter-spacing: .015em;
+}
+.panel button:not(.primary):not(.paint):not(.wide), .panel select {
+  background-color: #0d231f66;
+  border-color: #ffc87650;
+}
+.panel button:not(.primary):not(.paint):not(.wide):hover, .panel select:hover {
+  background-color: #22433bb0;
+}
+.panel button.primary {
+  background: var(--glass-action);
+  color: #1c2d25;
+  border-color: #ffcf91;
+  text-shadow: none;
+}
+.panel button.primary:hover { background: #ffd197; }
+.panel button:not(.primary) { text-shadow: var(--glass-text-shadow); }
+
+.panel #map {
+  width: min(100%, 560px);
+  height: auto;
+  align-self: center;
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .panel {
+    gap: .5em;
+    padding: 14px 18px;
+  }
+  .panel h2 { font-size: 2em; }
+  .panel p { line-height: 1.45; }
+  .panel .garage img { max-height: 120px; }
+}
+
 h2 {
   font-size: 2.35em;
   line-height: 1;
@@ -282,7 +361,7 @@ h2 {
 .panel p {
   margin: 0.25em 0 0.7em;
   line-height: 1.6;
-  color: #e0e5ce;
+  color: #fff1d9;
   white-space: pre-line;
 }
 .row,
@@ -964,9 +1043,14 @@ h1 span {
   max-height: calc(100% - 144px);
   overflow: auto;
   touch-action: pan-y;
-  background: #061915ef;
-  border-radius: 16px;
-  width: min(232px, 80vw);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--glass-shadow);
+  text-shadow: var(--glass-text-shadow);
+  width: min(268px, 80vw);
   padding: 13px;
 }
 #finder label {
@@ -1527,14 +1611,14 @@ h1 span {
   gap: .45em;
   width: min(375px, 44vw);
   padding: .75em 1em;
-  border: 1px solid #ffc8767d;
+  border: 1px solid var(--glass-border);
   border-radius: 12px;
-  background: #0d231fa3;
-  backdrop-filter: blur(4.5px);
-  -webkit-backdrop-filter: blur(4.5px);
-  text-shadow: 0 1px 3px #061512, 0 1px 5px #0009;
+  background: var(--glass-surface);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  text-shadow: var(--glass-text-shadow);
   color: #fff5dc;
-  box-shadow: 0 7px 24px #0005;
+  box-shadow: var(--glass-shadow);
   text-align: center;
   font-size: 14px;
   line-height: 1.35;
@@ -1583,7 +1667,7 @@ h1 span {
   width: 100%;
   padding: .5em .8em;
   border-radius: 7px;
-  background: #ffbf6c;
+  background: var(--glass-action);
   color: #1c2d25;
   text-shadow: none;
   font-size: .9em;
@@ -1615,4 +1699,226 @@ h1 span {
   .gate-tasks { padding: .3em .1em; gap: .15em; }
   .gate-task { grid-template-columns: 1.05em 2.25em minmax(0,1fr); }
   .gate-action { padding: .42em .6em; }
+}
+
+/* A categorized game configuration screen, not a single vertical list. */
+#choices.settings-shell { width: min(740px, 100%); gap: .8em; }
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+}
+#choices .settings-tab {
+  justify-content: flex-start;
+  gap: .6em;
+  min-width: 0;
+  min-height: 42px;
+  padding: .62em .8em;
+  text-align: left;
+  font-size: .9em;
+  border-radius: 8px;
+}
+.settings-tab svg { color: #ffcf91; width: 1.15em; height: 1.15em; }
+#choices .settings-tab.active {
+  color: #192e26;
+  background: var(--glass-action);
+  border-color: #ffe2b2;
+  text-shadow: none;
+  box-shadow: 0 2px 10px #ffb75c22;
+}
+#choices .settings-tab.active svg { color: #192e26; }
+.settings-content {
+  border-top: 1px solid #ffc87652;
+  padding-top: .75em;
+  min-width: 0;
+}
+.settings-pane { display: grid; gap: .65em; min-width: 0; }
+.settings-pane[hidden] { display: none; }
+.settings-section-heading {
+  display: flex;
+  gap: .65em;
+  align-items: center;
+}
+.settings-section-heading > svg {
+  width: 1.6em;
+  height: 1.6em;
+  color: #ffc977;
+  flex-shrink: 0;
+}
+.settings-section-heading strong {
+  display: block;
+  font: 800 1.45em/1 'Barlow Condensed',sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .025em;
+}
+.settings-section-heading small {
+  display: block;
+  font: 700 .69em/1.35 Manrope,sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #f5eed9b8;
+}
+.vehicle-select {
+  display: grid;
+  grid-template-columns: 1.2em minmax(0,1fr) minmax(120px,42%);
+  gap: .6em;
+  font-size: .9em;
+}
+.vehicle-select svg { color: #ffc977; width: 1.15em; }
+.vehicle-select #vehicle { max-width: 100%; width: 100%; }
+.settings-pane .garage {
+  background: radial-gradient(ellipse at 50% 88%,#4b746585,#17372e80 70%);
+  border: 1px solid #ffc87635;
+  padding: 4px;
+}
+.settings-pane .garage img { max-height: 142px; width: 76%; }
+.settings-grid, .settings-bindings {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px;
+}
+.setting-card {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: .35em .6em;
+  border: 1px solid #ffc8763d;
+  border-radius: 9px;
+  padding: .75em .85em;
+  background: #0d231f4d;
+  min-width: 0;
+}
+.setting-title { display:flex;align-items:center;gap:.42em;min-width:0;font-size:.85em; }
+.setting-title svg { width:1.1em;height:1.1em;color:#ffd18d;flex:none; }
+.setting-card > small {
+  grid-column: 1/-1;
+  color: #f5eed9bd;
+  font: 700 .68em/1.35 Manrope,sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.setting-value {
+  grid-column: 2;
+  grid-row: 1;
+  font: 500 .7em/1 'IBM Plex Mono',monospace;
+  color: #ffd18d;
+}
+.setting-card input[type='range'],.setting-card select {
+  grid-column: 1/-1;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.setting-card input[type='range'] {height: 20px; margin: 0; accent-color: #ffbf6c;}
+.setting-card select {font-size:.84em;min-height:36px;padding: .45em .55em;}
+.setting-card.toggle-card { grid-template-columns:minmax(0,1fr) auto; }
+.setting-card.toggle-card > small { grid-column:1; grid-row:2; }
+.setting-card.toggle-card input {
+  grid-column:2;grid-row:2;
+  appearance:none;
+  display:block;
+  width:38px;height:22px;max-width:none;margin:0;
+  position:relative;cursor:pointer;
+  border:1px solid #ffc87680;border-radius:20px;
+  background:#132c28aa;
+}
+.setting-card.toggle-card input::before{
+  content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;
+  border-radius:50%;background:#d8d8bb;transition:transform .16s;
+}
+.setting-card.toggle-card input:checked {background:var(--glass-action);border-color:#ffdb9d;}
+.setting-card.toggle-card input:checked::before {background:#123027;transform:translateX(16px);}
+#choices .binding-tile {
+  display:flex;justify-content:space-between;align-items:center;
+  min-width:0;min-height:44px;text-align:left;font-size:.80em;padding:.65em .7em;
+}
+.binding-tile kbd {
+  flex:none;
+  font:500 .84em/1.2 'IBM Plex Mono',monospace;
+  border:1px solid #ffc87680;border-radius:5px;padding:.45em .55em;color:#ffd18d;
+}
+#choices .binding-active {border-color:#ffc977;background-color:#345740aa;}
+#choices .save-tile {min-width:0;justify-content:flex-start;text-align:left;gap:.7em;padding:.8em;}
+.save-tile > svg {color:#ffc977;}
+.save-tile span {min-width:0;}
+.save-tile strong,.save-tile small {display:block;}
+.save-tile strong {font-size:.9em;}
+.save-tile small,.settings-note {font:700 .66em/1.45 Manrope,sans-serif;letter-spacing:0;text-transform:none;color:#f5eed9bb;}
+.settings-footer {
+  border-top:1px solid #ffc87640;
+  display:flex;align-items:center;justify-content:space-between;gap:.5em;
+  padding-top:.7em;
+}
+.settings-footer small {
+  font:700 .69em/1.25 Manrope,sans-serif;letter-spacing:0;text-transform:none;
+  color:#a6f1c7;display:flex;align-items:center;gap:.3em;
+}
+.settings-footer small svg {height:1.1em;width:1.1em;flex:none;}
+.settings-footer .primary {min-width:120px;min-height:40px;padding:.6em 1.2em;}
+.pause-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+#choices .pause-grid button {
+  min-width:0;min-height:48px;justify-content:flex-start;text-align:left;
+  font-size:.89em;padding:.75em;gap:.55em;
+}
+.pause-grid button svg,.pause-profile button svg {color:#ffc977;flex:none;}
+.pause-grid .primary svg {color:#1c2d25;}
+.pause-profile {display:grid;grid-template-columns:76px repeat(2,minmax(0,1fr));gap:8px;}
+#choices .pause-profile button {min-width:0;font-size:.8em;padding:.65em .55em;gap:.4em;}
+@media (min-width: 950px) {
+  .pause-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media(max-width:520px) {
+  #choices.settings-shell {gap:.6em;}
+  .settings-tabs {gap:5px;}
+  #choices .settings-tab {font-size:.78em;padding:.56em .45em;gap:.3em;min-height:39px;}
+  .settings-grid,.settings-bindings {gap:6px;}
+  .setting-card {padding:.6em .5em;gap:.3em;}
+  .setting-title {font-size:.78em;gap:.3em;}
+  .setting-card > small {font-size:.64em;}
+  .setting-value {font-size:.65em;}
+  .settings-footer .primary {min-width:88px;padding:.5em .7em;}
+  .pause-profile {grid-template-columns:50px repeat(2,minmax(0,1fr));}
+  .pause-profile .portrait {width:48px;height:48px;}
+  #choices .pause-profile button {font-size:.72em;}
+  #choices .pause-grid button {font-size:.81em;padding:.6em;}
+}
+@media(max-width:360px) {
+  .settings-tabs {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .settings-grid,.settings-bindings {grid-template-columns:1fr;}
+  .vehicle-select {grid-template-columns:1.1em minmax(0,1fr);}
+  .vehicle-select #vehicle {grid-column:1/-1;}
+}
+@media(max-height:440px) and (orientation:landscape) {
+  #choices.settings-shell {gap:.48em;}
+  #choices .settings-tab {min-height:36px;padding:.44em .65em;}
+  .settings-pane .garage img {max-height:100px;}
+  .settings-pane {gap:.4em;}
+}
+/* Keep category navigation and Done available on short screens. Only the
+   selected category scrolls, rather than pushing the action off-screen. */
+#choices.settings-shell {
+  overflow: hidden;
+  gap: .55em;
+  padding: clamp(14px, 2vw, 24px);
+}
+#choices.settings-shell > .row:first-child { min-height: 32px; }
+#choices.settings-shell #close { width: 32px; height: 32px; }
+#choices.settings-shell h2 { font-size: 2.05em; }
+#choices.settings-shell > .settings-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #d6b77b88 #0b1d1c;
+}
+.settings-pane .garage img { max-height: 128px; }
+@media (max-height:440px) and (orientation:landscape) {
+  #choices.settings-shell {gap:.35em;padding:12px 16px;}
+  #choices.settings-shell > .row:first-child {min-height:26px;}
+  #choices.settings-shell #close {width:28px;height:28px;}
+  #choices.settings-shell h2 {font-size:1.65em;}
+  #choices .settings-tab {min-height:32px;}
+  .settings-footer {padding-top:.35em;}
+  .settings-footer .primary {min-height:32px;padding:.4em .9em;}
 }

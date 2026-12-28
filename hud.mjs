@@ -184,6 +184,7 @@ try {
     await drive.keyboard.up(' ')
     await drive.getByTitle('Pause').click()
     await click(drive,'Settings')
+    await drive.getByRole('tab',{name:'Gameplay'}).click()
     await drive.locator('#speedUnit').selectOption('mph')
     assert.equal(await drive.evaluate(()=>JSON.parse(localStorage.options).speedUnit),'mph')
     await click(drive,'Done')
