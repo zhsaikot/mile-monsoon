@@ -1,3 +1,4 @@
+import { terrainView } from './terrainView'
 import { woodland } from './undergrowth'
 let understory: ReturnType<typeof woodland>
 import { fieldStudies } from './field'
@@ -252,7 +253,7 @@ function strip(
     }
   }
   const g = new T.BufferGeometry()
-  if (ground) g.userData.row = 6 * n
+
   if (ground) g.setAttribute('cutWidth', new T.Float32BufferAttribute(cuts, 1))
   if (ground)
     g.setAttribute('trailOffset', new T.Float32BufferAttribute(offsets, 1))
@@ -260,6 +261,8 @@ function strip(
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   g.setIndex(idx)
+  if (ground)
+    groundTiles.push({ start: from, end: to, select: terrainView(g, n) })
   g.computeVertexNormals()
   const m = new T.Mesh(
     g,
@@ -276,6 +279,35 @@ function strip(
   scene.add(m)
   m.receiveShadow = true
   chunks.push({ start: from, end: to, parts: [m] })
+}
+const groundTiles: {
+  start: number
+  end: number
+  select: ReturnType<typeof terrainView>
+}[] = []
+const frustum = new T.Frustum(),
+  reflected = new T.Frustum(),
+  vp = new T.Matrix4(),
+  flip = new T.Matrix4()
+function selectGround(eye: T.Camera, focus: number, range: number) {
+  eye.updateMatrixWorld()
+  vp.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)
+  frustum.setFromProjectionMatrix(vp)
+  // A planar water reflection uses the same view with world Y mirrored.
+  const river = watersides.find((d) => Math.abs(focus - d) < 220)
+  if (river !== undefined) {
+    flip.makeScale(1, -1, 1).setPosition(0, 2 * channel(river)!.level, 0)
+    reflected.setFromProjectionMatrix(vp.multiply(flip))
+  }
+  for (const { start, end, select } of groundTiles) {
+    if (start >= focus + range || end <= focus - range) continue
+    select(
+      frustum,
+      river === undefined ? null : reflected,
+      Math.max(0, Math.floor((focus - range - start) / 2)),
+      Math.min((end - start) / 2, Math.ceil((focus + range - start) / 2)),
+    )
+  }
 }
 function landscape() {
   for (let j = -200; j < routeEnd + 200; j += 200) {
@@ -651,6 +683,7 @@ export async function setup() {
  }`,
     }),
   )
+  sky.renderOrder = 1000
   scene.add(sky)
   const points = Array.from({ length: 3600 }, () => rand() * 36 - 18)
   rain = new T.Points(
@@ -715,16 +748,6 @@ export function render(
             : 120
           : range
       m.visible = start < focus + limit && end > focus - limit
-      if (m.visible && m instanceof T.Mesh && m.geometry.userData.row) {
-        const row = m.geometry.userData.row
-        const radius = Math.min(range, rainAt(t) ? 135 : range)
-        const first = Math.max(0, Math.floor((focus - radius - start) / 2))
-        const last = Math.min(
-          (end - start) / 2,
-          Math.ceil((focus + radius - start) / 2),
-        )
-        m.geometry.setDrawRange(row * first, row * Math.max(0, last - first))
-      }
     }
   const q = opt.quality,
     key = [innerWidth, innerHeight, q].join()
@@ -1019,6 +1042,7 @@ export function render(
         sun,
       )
       renderer.setRenderTarget(mirror)
+      selectGround(rear, focus, range)
       renderer.render(scene, rear)
       renderer.setRenderTarget(null)
     }
@@ -1030,6 +1054,7 @@ export function render(
   rain.position.copy(camera.position)
   rain.position.y -= (frame++ * 0.36) % 12
   optics(wet, night)
+  selectGround(camera, focus, range)
   renderer.render(scene, camera)
   if (seated) interior!.draw(renderer, t, light, wet, seconds, opt.paint, route)
 }
@@ -1059,6 +1084,7 @@ export function compose(t: Trip, e: Exposure, verify = false) {
       return overhead(t, places, 0, 0, false, false, { ...view, omit })
     const o = omit ? scene.getObjectByName('study-' + omit) : null
     if (o) o.visible = false
+    selectGround(lens, t.pd, rainAt(t) ? 135 : forestRange())
     renderer.render(scene, lens)
     if (o) o.visible = true
   }
@@ -1189,5 +1215,6 @@ export function raiseCamera(t: Trip, raise: number) {
     actor.position.z,
   )
   maps.forest.update(eye, t.pd, forestRange(), sightline.value, sun)
+  selectGround(eye, t.pd, rainAt(t) ? 135 : forestRange())
   renderer.render(scene, eye)
 }

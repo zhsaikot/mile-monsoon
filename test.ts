@@ -674,3 +674,29 @@ import { clearTrunks, hitsTrunk, registerTrunk } from './src/trip.ts'
   clearTrunks()
   console.log('Walking, driving, save escape and complementary forest transitions passed')
 }
+
+import { terrainView } from './src/terrainView.ts'
+{
+  const g = new THREE.PlaneGeometry(32, 10, 32, 10)
+  const original = g.index!.array.slice()
+  const select = terrainView(g, 32)
+  const frustumAt = (x: number) => {
+    const eye = new THREE.OrthographicCamera(-4, 4, 6, -6, 0.1, 20)
+    eye.position.set(x, 0, 10)
+    eye.updateMatrixWorld()
+    return new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse),
+    )
+  }
+  const left = frustumAt(-8), right = frustumAt(8)
+  select(left, null, 0, 10)
+  assert.equal(g.drawRange.count, original.length / 2)
+  const version = g.index!.version
+  select(left, null, 0, 10)
+  assert.equal(g.index!.version, version)
+  select(left, right, 0, 10)
+  assert.deepEqual(g.index!.array.slice().sort(), original.sort())
+  select(right, null, 1, 4)
+  assert.equal(g.drawRange.count, 3 * 16 * 6)
+  console.log('Terrain culling, cached indices, reflection coverage and range passed')
+}

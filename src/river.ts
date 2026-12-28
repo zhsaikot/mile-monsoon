@@ -168,6 +168,30 @@ export function rivers(scene: T.Scene, gravel: T.Material, low: boolean) {
     u.ripples.value = waves
     water.rotation.x = -Math.PI / 2
     water.position.set(0, channel(origin)!.level, -origin)
+    // Long, thin rivers have a very loose bounding sphere. Avoid a full
+    // reflected scene pass if no section of the surface reaches the screen.
+    const sections: T.Box3[] = []
+    for (let row = 0; row < 224; row += 16) {
+      const box = new T.Box3()
+      for (let i = row * 2; i < (row + 17) * 2; i++)
+        box.expandByPoint(
+          new T.Vector3().fromBufferAttribute(geo.attributes.position, i),
+        )
+      sections.push(box.expandByScalar(0.01))
+    }
+    const drawReflection = water.onBeforeRender,
+      view = new T.Frustum(),
+      vp = new T.Matrix4()
+    water.onBeforeRender = function (...args) {
+      const eye = args[2]
+      view.setFromProjectionMatrix(
+        vp
+          .multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse)
+          .multiply(water.matrixWorld),
+      )
+      if (sections.some((box) => view.intersectsBox(box)))
+        drawReflection.apply(water, args)
+    }
     scene.add(water)
     return { origin, water, bank, u }
   })

@@ -451,15 +451,33 @@ export function createForest(
     mesh.castShadow = level === 0
     if (mesh.castShadow) mesh.customDepthMaterial = depth
     scene.add(mesh)
-    return { mesh, fade }
+    return {
+      mesh,
+      fade,
+      slots: new Array<Tree>(size),
+      first: size,
+      last: -1,
+      fadeFirst: size,
+      fadeLast: -1,
+    }
   })
   function emit(tree: Tree, level: number, coverage: number) {
-    const { mesh, fade } = batches[level * species + tree.kind]
+    const batch = batches[level * species + tree.kind]
+    const { mesh, fade } = batch
     if (mesh.count >= fade.count || coverage === 0) return
     const i = mesh.count++
-    mesh.setMatrixAt(i, tree.matrix)
-    mesh.setColorAt(i, tree.color)
-    fade.setX(i, coverage)
+    if (batch.slots[i] !== tree) {
+      batch.slots[i] = tree
+      batch.first = Math.min(batch.first, i)
+      batch.last = i
+      mesh.setMatrixAt(i, tree.matrix)
+      mesh.setColorAt(i, tree.color)
+    }
+    if (fade.getX(i) !== Math.fround(coverage)) {
+      batch.fadeFirst = Math.min(batch.fadeFirst, i)
+      batch.fadeLast = i
+      fade.setX(i, coverage)
+    }
   }
   const beam = new T.Vector3(),
     offset = new T.Vector3()
@@ -541,13 +559,25 @@ export function createForest(
         } else emit(tree, level, coverage)
       }
     }
-    for (const { mesh, fade } of batches) {
+    for (const batch of batches) {
+      const { mesh, fade, first, last, fadeFirst, fadeLast } = batch
       mesh.visible = mesh.count > 0
-      if (!mesh.visible) continue
-      for (const a of [mesh.instanceMatrix, mesh.instanceColor!, fade]) {
-        a.clearUpdateRanges()
-        a.addUpdateRange(0, mesh.count * a.itemSize)
-        a.needsUpdate = true
+      if (last >= first) {
+        for (const attr of [mesh.instanceMatrix, mesh.instanceColor!]) {
+          attr.addUpdateRange(
+            first * attr.itemSize,
+            (last - first + 1) * attr.itemSize,
+          )
+          attr.needsUpdate = true
+        }
+        batch.first = fade.count
+        batch.last = -1
+      }
+      if (fadeLast >= fadeFirst) {
+        fade.addUpdateRange(fadeFirst, fadeLast - fadeFirst + 1)
+        fade.needsUpdate = true
+        batch.fadeFirst = fade.count
+        batch.fadeLast = -1
       }
     }
   }
