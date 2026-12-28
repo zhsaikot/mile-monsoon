@@ -1512,30 +1512,107 @@ h1 span {
   .meters.driving-meter { font-size: .70em; }
 }
 
-/* Keep the story warning outside the steering and pedal zones. */
+/* A short approach banner expands into a centered checkpoint guide.
+   No modal pause or keyboard trap: the driver can always back away. */
+/* The global button display rule otherwise overrides the HTML hidden state. */
+#hud .story-gate[hidden] { display: none !important; }
 #hud .story-gate:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 13vh;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: .45em;
+  width: min(375px, 44vw);
+  padding: .75em 1em;
+  border: 1px solid #ffc8767d;
+  border-radius: 12px;
+  background: #0d231fa3;
+  backdrop-filter: blur(4.5px);
+  -webkit-backdrop-filter: blur(4.5px);
+  text-shadow: 0 1px 3px #061512, 0 1px 5px #0009;
+  color: #fff5dc;
+  box-shadow: 0 7px 24px #0005;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: normal;
+  cursor: pointer;
+}
+#hud .story-gate.near-gate {
+  top: 44%;
+  transform: translate(-50%,-50%);
+  width: min(450px, 88vw);
+  gap: .55em;
+  padding: 1.05em 1.2em .85em;
+}
+#hud .story-gate:hover { background: #122d27b0; }
+#hud .story-gate.at-limit {
+  border-color: #ff9b69a0;
+  box-shadow: 0 8px 28px #0006, 0 0 16px #ff883415;
+}
+.gate-eyebrow {
+  font: 500 .84em/1.25 'IBM Plex Mono', monospace;
+  letter-spacing: .09em;
+  color: #ffc977;
+}
+.gate-eyebrow > span { font-size: 1.25em; }
+.story-gate.at-limit .gate-eyebrow { color: #ffac8f; }
+.gate-heading {
+  font: 800 1.9em/.95 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .015em;
+  margin: .05em 0;
+  white-space: nowrap;
+}
+.gate-description { font-size: .91em; color: #f6e8cb; }
+.gate-tasks {
   display: grid;
   gap: .35em;
-  width: min(265px, 40vw);
-  padding: .8em 1em;
-  border: 1px solid #ffbf5477;
-  border-left: 4px solid #ffbf54;
-  background: #091e1bf5;
-  color: #fff5dc;
-  font-size: 14px;
-  line-height: 1.3;
+  width: 100%;
   text-align: left;
-  white-space: normal;
-  box-shadow: 0 5px 16px #0004;
+  border-top: 1px solid #ffe3a52a;
+  border-bottom: 1px solid #ffe3a52a;
+  padding: .6em .25em;
 }
-.story-gate strong {
-  font: 700 .9em 'IBM Plex Mono', monospace;
-  text-transform: uppercase;
-  color: #ffbf54;
+.gate-task { grid-template-columns: 1.15em 3.2em minmax(0,1fr); }
+.gate-action {
+  font-weight: 700;
+  width: 100%;
+  padding: .5em .8em;
+  border-radius: 7px;
+  background: #ffbf6c;
+  color: #1c2d25;
+  text-shadow: none;
+  font-size: .9em;
 }
-.story-gate b { color: #ffce7c; font-size: .92em; }
-#hud .story-gate.at-limit { border-left-color: #ff926e; }
-.story-gate.at-limit strong { color: #ffab8b; }
+.gate-footer { color: #dccfb6; font-size: .71em; }
+/* The expanded guide already contains the same checklist; avoid duplication. */
+#hud.gate-expanded .assignment { display: none; }
 @media (max-width: 850px), (pointer: coarse) {
-  #hud .story-gate:not([hidden]) { font-size: 12px; padding: .6em; gap: .2em; }
+  #hud .story-gate:not([hidden]) { font-size: 12px; padding: .65em .85em; }
+  #hud .story-gate.near-gate { width:min(345px,88vw); top:43%; gap:.35em; }
+  .gate-heading { font-size:1.65em; }
+  .gate-task { grid-template-columns: 1.05em 2.55em minmax(0,1fr); }
+  .gate-tasks { padding:.35em .15em; gap:.22em; }
+}
+@media (max-width: 540px) {
+  #hud .story-gate:not(.near-gate) { top: 21vh; width: min(230px,70vw); }
+  #hud .story-gate.near-gate { top:47%; }
+  .gate-heading { font-size:clamp(15px,4.65vw,20px); }
+}
+/* Small portrait phones: reserve the lower-right driving gauge and pedals. */
+@media (max-width: 420px) and (orientation: portrait) {
+  #hud .story-gate.near-gate {
+    top: 38%;
+    width: min(345px, 90vw);
+    font-size: 11px;
+    padding: .55em .75em;
+    gap: .25em;
+  }
+  .gate-tasks { padding: .3em .1em; gap: .15em; }
+  .gate-task { grid-template-columns: 1.05em 2.25em minmax(0,1fr); }
+  .gate-action { padding: .42em .6em; }
 }

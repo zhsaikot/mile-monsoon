@@ -1,5 +1,5 @@
 import { photographer, fabric } from './appearance'
-import { chapters } from './assignments'
+import { chapters, gateRoads } from './assignments'
 import { fieldLite } from './field'
 import { garage } from './garage'
 import { opt } from './main'
@@ -299,6 +299,15 @@ export function overhead(
     rect('#172623', lane - 0.737, -at - dir * l * 0.32, 1.474, 0.44)
   }
   fieldLite(c, d, view?.omit)
+  // Same road cross sections as the 3D barricade, with no gate in Free Drive.
+  for (const gate of gateRoads(t)) {
+    if (Math.abs(d - gate.d) > far) continue
+    rect('#362d23', gate.x - gate.width / 2, -gate.d - .30, gate.width, .60)
+    for (let k=0;k<12;k++)
+      rect(k%2?'#fff1ca':'#ed6b2f',gate.x-gate.width/2+k*gate.width/12,-gate.d-.20,gate.width/12,.40)
+    oval('#ffc55c',gate.x-gate.width*.46,-gate.d,.23)
+    oval('#ffc55c',gate.x+gate.width*.46,-gate.d,.23)
+  }
   c.translate(t.x, -t.d)
   c.rotate(t.a)
   rect('#222727', -1.12, -2.22, 2.24, 4.44)

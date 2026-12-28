@@ -206,19 +206,57 @@ try {
     await seed(gate, { ...t, d, x: road(d), a: Math.atan(road(d + 1) - road(d)) })
     const warning = gate.locator('#storyGate')
     await warning.waitFor()
-    assert.match(await warning.textContent(), /6 m.*2 more photos.*Surma Ghat.*Malnicherra Tea/)
+    assert.match(await warning.textContent(), /6 M.*2 more photos.*Surma Ghat.*Malnicherra Tea/)
+    assert.equal(await warning.locator('.gate-task').count(),3)
+    assert.equal(await warning.locator('.gate-task.completed .mission-title').innerText(),'Keane Bridge')
+    assert.equal(await gate.locator('#brief').isVisible(),false)
+    const checkGateLayout=async (p)=>{
+      const layout=await p.evaluate(()=>{
+        const b=s=>document.querySelector(s)?.getBoundingClientRect().toJSON()
+        const el=document.querySelector('#storyGate')
+        return {gate:b('#storyGate'),heading:b('.gate-heading'),meters:b('.meters'),left:b('#left'),right:b('#right'),w:innerWidth,h:innerHeight,background:getComputedStyle(el).backgroundColor,blur:getComputedStyle(el).backdropFilter}
+      })
+      const {gate:g,w,h}=layout
+      assert.ok(Math.abs(g.x+g.width/2-w/2)<2,'Gate not centered: '+JSON.stringify(layout))
+      assert.ok(g.top>=0 && g.bottom<=h,'Gate clipped: '+JSON.stringify(layout))
+      assert.ok(layout.heading.left>=g.left && layout.heading.right<=g.right,'Heading overflow: '+JSON.stringify(layout))
+      assert.ok(layout.blur.includes('blur'))
+      const alpha=Number(layout.background.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([.\d]+)\)/)?.[1])
+      assert.ok(alpha>.35 && alpha<.78,'Expected mid-opacity glass: '+layout.background)
+      for(const key of ['left','right','meters']){
+        const b=layout[key]
+        if(b?.width && b?.height) assert.ok(!(g.left<b.right && g.right>b.left && g.top<b.bottom && g.bottom>b.top), 'Gate overlaps '+key+': '+JSON.stringify(layout))
+      }
+    }
+    await checkGateLayout(gate)
     await gate.keyboard.down('w')
     await gate.waitForSelector('#storyGate.at-limit', {timeout:10000})
     await gate.waitForTimeout(900)
     await gate.keyboard.up('w')
     assert.equal(await label(gate, '#driveSpeed'), '0')
+    assert.match(await warning.innerText(),/ZONE LOCKED/)
+    assert.equal(await warning.locator('.mission-reference').count(),3)
+    await checkGateLayout(gate)
     await gate.keyboard.down('s')
-    await gate.waitForSelector('#storyGate:not(.at-limit)', {timeout:10000})
+    await gate.waitForSelector('#storyGate:not(.at-limit)', {timeout:25000})
     await gate.keyboard.up('s')
     await warning.click()
     await gate.getByText('Show search area', {exact:true}).waitFor()
     await gate.close()
-    console.log('Story warning, automatic stop, reversing and mission hints passed.')
+    for (const [w,h] of [[640,380],[390,844],[320,568]]) {
+      const p=await page(w,h,true)
+      await seed(p,{...fresh(),d:194.5,x:road(194.5),a:Math.atan(road(195.5)-road(194.5))})
+      await p.waitForSelector('#storyGate.at-limit')
+      await checkGateLayout(p)
+      await p.close()
+      console.log('Centered gate layout passed',w,h)
+    }
+    const unlocked=await page(1280,720)
+    await seed(unlocked,{...t,d:195,x:road(195),roll:[0,1,2].map(i=>({...t.roll[0],id:'test-photo-000'+i,task:i,hash:'test-hash-'+i}))})
+    await unlocked.waitForSelector('#hudCash')
+    assert.equal(await unlocked.locator('#storyGate').isVisible(),false)
+    await unlocked.close()
+    console.log('Story warning, automatic stop, reversing, mission hints and unlock passed.')
     const low = await page(1280, 720)
     await seed(low, { ...fresh(), money: 12000, fuel: 12.2 })
     await visible(low, '12,000', '13%')
@@ -231,6 +269,7 @@ try {
     await seed(empty, { ...fresh(true), money: 0, fuel: 0 })
     await visible(empty, '0', '0%')
     assert.equal(await empty.locator('.mission-step').count(),0)
+    assert.equal(await empty.locator('#storyGate').count(),0)
     assert.equal(
       await empty.locator('#hudFuelCard').getAttribute('data-level'),
       'low',

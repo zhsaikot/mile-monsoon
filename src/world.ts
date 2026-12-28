@@ -6,6 +6,7 @@ import {
   chapters,
   locate,
   zoneAt,
+  gateRoads,
   type Visible,
   type Exposure,
 } from './assignments'
@@ -167,6 +168,45 @@ function sign(
   mesh.position.set(x, y, z)
   p.add(mesh)
   return mesh
+}
+// A physical-looking road closure uses the same story boundary as the
+// progressive brake. It is decorative; the existing progression rules remain authoritative.
+const storyBarricades: T.Group[] = []
+function buildStoryBarricades() {
+  for (let n = 0; n < 3; n++) {
+    const g = new T.Group()
+    g.name = 'story-road-barricade-' + n
+    const reflector = 0xffe4a7, hazard = 0xea6028
+    for (const side of [-1, 1]) {
+      box(g, 0x343c37, side * 4.6, .12, 0, 0.88, .24, 1.18)
+      box(g, hazard, side * 4.6, .78, 0, .26, 1.48, .29)
+      box(g, 0x352f25, side * 4.6, 1.54, 0, .37, .11, .36)
+      const beacon = box(g, 0xffb64b, side * 4.6, 1.69, 0, .30, .25, .30)
+      beacon.material = new T.MeshStandardMaterial({color:0xffb64b, emissive:0xff7f19, emissiveIntensity:.8})
+    }
+    for (const y of [.55, 1.12]) {
+      box(g, 0xffe4a7, 0, y, 0, 9.5, .34, .16)
+      for (let k = 0; k < 13; k++) {
+        const m = box(g, k % 2 ? reflector : hazard, -4.55 + k * .7, y, .09, .64, .28, .03)
+        if (k % 2 === 0) m.rotation.z = -.36
+      }
+    }
+    sign(g, 'ROAD CLOSED', 0, 1.78, .10, 3.15, .79, '#a94425')
+    g.visible = false
+    scene.add(g)
+    storyBarricades.push(g)
+  }
+}
+function updateStoryBarricades(t: Trip, focus: number) {
+  const roads = gateRoads(t)
+  for (let i=0;i<storyBarricades.length;i++) {
+    const g = storyBarricades[i], road = roads[i]
+    g.visible = Boolean(road && Math.abs(road.d-focus)<125)
+    if (g.visible) {
+      g.position.set(road.x, road.y, -road.d)
+      g.scale.x = road.width / 10
+    }
+  }
 }
 import { fleet } from './fleet'
 let selectCar: Awaited<ReturnType<typeof fleet>>
@@ -706,6 +746,7 @@ export async function setup() {
   animate = people(scene, places)
   local = scenery(scene, maps.stone.map)
   studies = fieldStudies(scene)
+  buildStoryBarricades()
   await Promise.all([vehicle(), texturesReady()])
 }
 const solarTint = new T.Color()
@@ -736,6 +777,7 @@ export function render(
   animate(t, dt, seconds)
   const focus = t.mode === 'drive' ? t.d : t.pd
   studies(focus)
+  updateStoryBarricades(t, focus)
   updateLife(t, focus, seconds)
   local(focus, t.time, seconds, t)
   const range = rainAt(t) ? 135 : forestRange()

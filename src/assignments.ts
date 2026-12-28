@@ -1,4 +1,4 @@
-import { km, road, terrain, channel, mooring, type Trip } from './trip'
+import { km, road, base, fork, spurAt, trailX, trackBed, terrain, channel, mooring, type Trip } from './trip'
 export type Exposure = {
   lens: string
   zoom: number
@@ -523,6 +523,22 @@ export function boundary(t: Trip) {
   const z = frontier(t)
   return z >= km.length - 1 ? Infinity : (km[z] + km[z + 1]) / 2
 }
+// The stop line is unchanged; the visual fence sits a car-length ahead
+// so a parked 4x4 never intersects it. Cover alternate road/trail crossings.
+export function gateRoads(t: Trip) {
+  const edge = boundary(t)
+  if (!Number.isFinite(edge)) return []
+  const d = edge + 3.8
+  const roads = [{ x: road(d), d, width: 10, y: trackBed(road(d), d) }]
+  const add = (x: number, width: number) => {
+    if (roads.every(r => Math.abs(r.x - x) > (r.width + width) / 2))
+      roads.push({ x, d, width, y: trackBed(x, d) })
+  }
+  if (fork(d)) add(base(d), 8.8)
+  if (spurAt(d)) add(trailX(d), 6.5)
+  return roads
+}
+
 
 export type Visible = {
   index: number

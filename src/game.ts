@@ -347,6 +347,7 @@ function portrait(id: number, custom = true) {
 }
 function controls() {
   hud.classList.toggle('drive-hud', t.mode === 'drive')
+  hud.classList.remove('gate-expanded')
   hud.innerHTML =
     '<div class="nav"><div id="routeInfo"></div></div><div class="right-hud"><div class="cluster" id="buttons"></div>' +
     '<div class="trip-status" aria-label="Trip resources">' +
@@ -404,7 +405,7 @@ function controls() {
     )
     book.id = 'brief'
     book.title = 'Photo hints'
-    const gate = button('', hints, 'story-gate', hud.querySelector<HTMLElement>('.right-hud')!)
+    const gate = button('', hints, 'story-gate', hud)
     gate.id = 'storyGate'
     gate.hidden = true
   }
@@ -521,21 +522,37 @@ function updateGate() {
   const gate = document.getElementById('storyGate')
   if (!gate) return
   const left = boundary(t) - focusD()
-  gate.hidden = left > 80
+  gate.hidden = !Number.isFinite(left) || left > 80
+  const near = !gate.hidden && left <= 12
+  hud.classList.toggle('gate-expanded', near)
   if (gate.hidden) return
   const z = frontier(t)
-  const remaining = chapters[z].length - earned(t, z).length
+  const list = earned(t,z)
+  const remaining = chapters[z].length - list.length
   const stopped = left <= 1
-  const key = [z, remaining, stopped ? 0 : Math.ceil(left)].join('-')
+  const key = [z, list.map(f=>f.task).join(','), stopped ? 0 : Math.ceil(left), near].join('-')
   if (gate.dataset.state === key) return
   gate.dataset.state = key
   gate.classList.toggle('at-limit', stopped)
+  gate.classList.toggle('near-gate', near)
   gate.innerHTML =
-    '<strong>' + (stopped ? 'Road locked' : 'Locked road ahead · ' + Math.ceil(left) + ' m') +
-    '</strong><span>Take ' + remaining + (remaining === 1 ? ' more photo' : ' more photos') +
-    ' at ' + stops[z] + ' to unlock ' + stops[z + 1] +
-    '.</span><b>View missions & hints →</b>'
+    '<span class="gate-eyebrow"><span aria-hidden="true">⚠</span> ' +
+    (stopped ? 'ZONE LOCKED' : 'LOCKED ROAD AHEAD · ' + Math.ceil(left) + ' M') + '</span>' +
+    (near ? '<strong class="gate-heading">Complete your photos first</strong>' : '') +
+    '<span class="gate-description">Take ' + remaining + (remaining === 1 ? ' more photo' : ' more photos') +
+    ' at ' + stops[z] + ' to unlock ' + stops[z+1] + '.</span>' +
+    (near ? '<span class="gate-tasks">' + chapters[z].map((v,i) => {
+      const done = list.some(f => f.task === i)
+      const position = (i*50) + '% ' + (z/(chapters.length-1)*100) + '%'
+      return '<span class="gate-task mission-step' + (done?' completed':'') + '" data-completed="'+done+'">' +
+        '<span class="mission-check" aria-hidden="true">' +(done?'✓':'')+'</span>' +
+        '<span class="mission-reference" aria-hidden="true" style="background-position:'+position+'"></span>' +
+        '<span class="mission-title">'+v.title+'</span></span>'
+    }).join('') + '</span><span class="gate-action">View missions &amp; hints →</span><small class="gate-footer">Reverse or turn back to the open zone</small>' : '')
+  gate.setAttribute('aria-label', (stopped?'Zone locked. ':'Locked road ahead. ') + remaining + ' photos remaining. ' +
+    chapters[z].map((v,i)=>v.title+': '+(list.some(f=>f.task===i)?'complete':'not complete')).join('. ')+'. Open photo hints.')
 }
+
 function update() {
   updateGate()
   const cash = $('hudCash'),
