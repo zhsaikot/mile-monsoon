@@ -21,10 +21,7 @@ const visible = async (p, cash, fuel) => {
   await p.waitForSelector('#hudCash', { timeout: 90000 })
   assert.equal(await label(p, '#hudCash'), cash)
   assert.equal(await label(p, '#hudFuel'), fuel)
-  assert.equal(
-    await p.locator('#hudFuelFill').evaluate((e) => e.style.width),
-    fuel,
-  )
+  assert.equal(await p.locator('.trip-resource svg').count(), 2)
 }
 async function page(width, height, touch = false, mode = 'lite') {
   const p = await browser.newPage({
@@ -77,6 +74,8 @@ async function layout(p) {
     return {
       nav: box('.nav'),
       cluster: box('.cluster'),
+      right: box('.right-hud'),
+      status: box('.trip-status'),
       brief: box('.assignment'),
       cash: box('#hudCash'),
       fuel: box('#hudFuel'),
@@ -85,8 +84,10 @@ async function layout(p) {
       h: innerHeight,
     }
   })
-  assert.ok(boxes.nav.right <= boxes.cluster.left + 1, JSON.stringify(boxes))
-  assert.ok(boxes.cash.right <= boxes.fuel.left, JSON.stringify(boxes))
+  assert.ok(boxes.nav.right <= boxes.right.left + 1, JSON.stringify(boxes))
+  assert.ok(boxes.status.top >= boxes.cluster.bottom - 1, JSON.stringify(boxes))
+  assert.ok(boxes.status.right <= boxes.w && boxes.status.left >= boxes.right.left - 1, JSON.stringify(boxes))
+  assert.ok(boxes.cash.right <= boxes.fuel.left || boxes.cash.bottom <= boxes.fuel.top, JSON.stringify(boxes))
   assert.ok(boxes.nav.left >= 0 && boxes.nav.right <= boxes.w)
   if (boxes.brief)
     assert.ok(boxes.brief.bottom < boxes.meters.top + 1, JSON.stringify(boxes))
