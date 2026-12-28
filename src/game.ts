@@ -177,10 +177,8 @@ function bearing(x: number, d: number) {
   return arrow + ' ' + Math.ceil(distance(x, d)) + ' m'
 }
 function objective() {
-  if (boundary(t) - focusD() < 42)
-    return (
-      'Road locked · Finish ' + stops[frontier(t)] + ' photos · Tap checklist'
-    )
+  if (boundary(t) - focusD() <= 1)
+    return 'Turn back to ' + stops[frontier(t)]
 
   if (t.mode === 'drive') {
     if (
@@ -406,6 +404,9 @@ function controls() {
     )
     book.id = 'brief'
     book.title = 'Photo hints'
+    const gate = button('', hints, 'story-gate', hud.querySelector<HTMLElement>('.right-hud')!)
+    gate.id = 'storyGate'
+    gate.hidden = true
   }
   const prompt = button('', interact, 'prompt', hud)
   prompt.id = 'prompt'
@@ -516,7 +517,27 @@ function controls() {
   update()
 }
 const creditFormat = new Intl.NumberFormat('en-US')
+function updateGate() {
+  const gate = document.getElementById('storyGate')
+  if (!gate) return
+  const left = boundary(t) - focusD()
+  gate.hidden = left > 80
+  if (gate.hidden) return
+  const z = frontier(t)
+  const remaining = chapters[z].length - earned(t, z).length
+  const stopped = left <= 1
+  const key = [z, remaining, stopped ? 0 : Math.ceil(left)].join('-')
+  if (gate.dataset.state === key) return
+  gate.dataset.state = key
+  gate.classList.toggle('at-limit', stopped)
+  gate.innerHTML =
+    '<strong>' + (stopped ? 'Road locked' : 'Locked road ahead · ' + Math.ceil(left) + ' m') +
+    '</strong><span>Take ' + remaining + (remaining === 1 ? ' more photo' : ' more photos') +
+    ' at ' + stops[z] + ' to unlock ' + stops[z + 1] +
+    '.</span><b>View missions & hints →</b>'
+}
 function update() {
+  updateGate()
   const cash = $('hudCash'),
     fuel = $('hudFuel'),
     card = $('hudFuelCard')
@@ -2252,7 +2273,13 @@ function controlsInput() {
 }
 function tick() {
   const { throttle, turn, brake } = controlsInput()
+  const edge = boundary(t)
   step(t, throttle, turn, brake, 1 / 60, opt.vehicle)
+  // Brake only towards a locked chapter. Reversing away stays unrestricted.
+  if (t.mode === 'drive' && t.d < edge && t.d > prior.d && edge - t.d < 80) {
+    const limit = Math.sqrt(10 * (edge - t.d))
+    if (Math.abs(t.v) > limit) t.v = Math.sign(t.v) * limit
+  }
   if (t.mode === 'walk')
     walk(
       t,
@@ -2260,7 +2287,6 @@ function tick() {
       throttle + stickY,
       runningOnFoot || held.has('sprint'),
     )
-  const edge = boundary(t)
   if (focusD() > edge) {
     if (t.mode === 'drive') {
       t.x = prior.x

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { fresh } from './src/trip.ts'
+import { fresh, road } from './src/trip.ts'
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
@@ -201,6 +201,24 @@ try {
     assert.equal(await completed.locator('.mission-step.completed .mission-check').innerText(),'✓')
     await completed.close()
     console.log('Saved mission completion correctly sets only its own checkbox.')
+    const gate = await page(844, 390, true)
+    const d = 189
+    await seed(gate, { ...t, d, x: road(d), a: Math.atan(road(d + 1) - road(d)) })
+    const warning = gate.locator('#storyGate')
+    await warning.waitFor()
+    assert.match(await warning.textContent(), /6 m.*2 more photos.*Surma Ghat.*Malnicherra Tea/)
+    await gate.keyboard.down('w')
+    await gate.waitForSelector('#storyGate.at-limit', {timeout:10000})
+    await gate.waitForTimeout(900)
+    await gate.keyboard.up('w')
+    assert.equal(await label(gate, '#driveSpeed'), '0')
+    await gate.keyboard.down('s')
+    await gate.waitForSelector('#storyGate:not(.at-limit)', {timeout:10000})
+    await gate.keyboard.up('s')
+    await warning.click()
+    await gate.getByText('Show search area', {exact:true}).waitFor()
+    await gate.close()
+    console.log('Story warning, automatic stop, reversing and mission hints passed.')
     const low = await page(1280, 720)
     await seed(low, { ...fresh(), money: 12000, fuel: 12.2 })
     await visible(low, '12,000', '13%')

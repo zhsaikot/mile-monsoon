@@ -1511,3 +1511,31 @@ h1 span {
   .mission-step { grid-template-columns: 1.05em 2.5em minmax(0, 1fr); }
   .meters.driving-meter { font-size: .70em; }
 }
+
+/* Keep the story warning outside the steering and pedal zones. */
+#hud .story-gate:not([hidden]) {
+  display: grid;
+  gap: .35em;
+  width: min(265px, 40vw);
+  padding: .8em 1em;
+  border: 1px solid #ffbf5477;
+  border-left: 4px solid #ffbf54;
+  background: #091e1bf5;
+  color: #fff5dc;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 5px 16px #0004;
+}
+.story-gate strong {
+  font: 700 .9em 'IBM Plex Mono', monospace;
+  text-transform: uppercase;
+  color: #ffbf54;
+}
+.story-gate b { color: #ffce7c; font-size: .92em; }
+#hud .story-gate.at-limit { border-left-color: #ff926e; }
+.story-gate.at-limit strong { color: #ffab8b; }
+@media (max-width: 850px), (pointer: coarse) {
+  #hud .story-gate:not([hidden]) { font-size: 12px; padding: .6em; gap: .2em; }
+}
