@@ -64,6 +64,7 @@ export const opt = {
   rack: false,
   carrier: false,
   quality: 'Medium',
+  speedUnit: 'km/h',
   sound: false,
   engine: 45,
   fx: 55,
@@ -88,6 +89,7 @@ export const opt = {
 try {
   Object.assign(opt, JSON.parse(localStorage.options || '{}'))
 } catch {}
+if (opt.speedUnit !== 'mph') opt.speedUnit = 'km/h'
 if (!Number.isInteger(opt.vehicle) || !garage[opt.vehicle]) opt.vehicle = 0
 export function mix(
   drive?: import('./sound').DriveInput,
@@ -255,6 +257,7 @@ export function settings(back: () => void) {
     fx: 'Tires, doors & footsteps',
     nature: 'Ambience',
     quality: 'Graphics',
+    speedUnit: 'Speed units',
     motion: 'Reduced motion',
     scale: 'Text size',
     sensitivity: 'Camera sensitivity',
@@ -267,7 +270,9 @@ export function settings(back: () => void) {
       entries[k] +
       (k === 'quality'
         ? '<select><option>Low</option><option>Medium</option><option>High</option></select>'
-        : typeof v === 'boolean'
+        : k === 'speedUnit'
+          ? '<select id="speedUnit"><option value="km/h">KM/H</option><option value="mph">MPH</option></select>'
+          : typeof v === 'boolean'
           ? '<input type="checkbox">'
           : '<input type="range" min="' +
             (['scale', 'sensitivity'].includes(k) ? 70 : 0) +

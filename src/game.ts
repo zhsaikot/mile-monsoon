@@ -34,7 +34,8 @@ import { garage } from './garage'
 const vehicleName = () => garage[opt.vehicle][1]
 import { sights, bengali } from './sylhet'
 import { cast } from './people'
-import { door, gearLabel } from './sound'
+import { door, gearLabel, engineRPM } from './sound'
+import { motors } from './powertrain'
 import { walk, previousPose, samplePose } from './motion'
 import {
   lightweight,
@@ -347,6 +348,7 @@ function portrait(id: number, custom = true) {
   return pic
 }
 function controls() {
+  hud.classList.toggle('drive-hud', t.mode === 'drive')
   hud.innerHTML =
     '<div class="nav"><div id="routeInfo"></div></div><div class="right-hud"><div class="cluster" id="buttons"></div>' +
     '<div class="trip-status" aria-label="Trip resources">' +
@@ -357,6 +359,24 @@ function controls() {
     icon('Fuel') +
     '<div><span>Fuel</span><b id="hudFuel"></b></div></div>' +
     '</div></div><div class="meters"></div><div class="touch" id="left" style="left:2vw"></div><div class="touch" id="right" style="right:2vw"></div>'
+  if (t.mode === 'drive') {
+    const meters = hud.querySelector('.meters')!
+    meters.classList.add('driving-meter')
+    meters.innerHTML =
+      '<div class="drive-dial">' +
+      '<svg class="drive-ring" viewBox="0 0 120 120" aria-hidden="true">' +
+      '<path class="speed-track" pathLength="100" d="M24 96 A51 51 0 1 1 96 96"/>' +
+      '<path class="speed-ticks" pathLength="100" d="M28 92 A45.3 45.3 0 1 1 92 92"/>' +
+      '<path id="driveSpeedArc" pathLength="100" d="M24 96 A51 51 0 1 1 96 96"/>' +
+      '<path class="rpm-track" pathLength="100" d="M33 93 A39 39 0 0 1 87 93"/>' +
+      '<path id="driveRpmArc" pathLength="100" d="M33 93 A39 39 0 0 1 87 93"/>' +
+      '</svg>' +
+      '<div class="drive-gears"><b id="driveGear">P</b><small id="driveRange">4H</small></div>' +
+      '<div class="drive-speed"><strong id="driveSpeed">0</strong><small id="driveUnit">KM/H</small></div>' +
+      '<div class="drive-rpm"><strong id="driveRpm">0</strong><span> RPM</span></div>' +
+      '</div><div class="drive-throttle"><div><span>THROTTLE</span><b id="driveThrottle">0%</b></div><div class="throttle-track" aria-hidden="true"><i id="driveThrottleFill"></i></div></div>' +
+      '<small id="driveSurface" class="drive-surface">Asphalt</small>'
+  }
   if (t.mode !== 'drive')
     hud
       .querySelector('.meters')!
@@ -519,23 +539,27 @@ function update() {
   if (brief) {
     const z = Math.min(zone(), frontier(t)),
       list = earned(t, z)
-    const key = z + '-' + list.length
+    const key = z + '-' + list.map(f => f.task).join(',')
     if (brief.dataset.key !== key) {
       brief.dataset.key = key
+      brief.setAttribute('aria-label', 'Photography tasks, ' + list.length + ' of 3. ' +
+        chapters[z].map((v, i) => v.title + ': ' +
+          (list.some(f => f.task === i) ? 'complete' : 'not complete')).join('. ') + '. Open photo hints.')
       brief.innerHTML =
-        '<small>' +
-        stops[z] +
-        ' · ?</small><strong>Photography · ' +
+        '<div class="mission-header"><strong>Photography tasks</strong><b>' +
         list.length +
-        '/3</strong>' +
+        '/3</b></div><small class="mission-zone">' +
+        stops[z] +
+        ' · Photo hints ↗</small>' +
         chapters[z]
-          .map(
-            (v, i) =>
-              '<span>' +
-              (list.some((f) => f.task === i) ? '✓ ' : '○ ') +
-              v.title +
-              '</span>',
-          )
+          .map((v, i) => {
+            const done = list.some((f) => f.task === i)
+            const position = (i * 50) + '% ' + (z / (chapters.length - 1) * 100) + '%'
+            return '<span class="mission-step' + (done ? ' completed' : '') +
+              '" data-completed="' + done + '"><span class="mission-check" aria-hidden="true">' +
+              (done ? '✓' : '') + '</span><span class="mission-reference" aria-hidden="true" style="background-position:' +
+              position + '"></span><span class="mission-title">' + v.title + '</span></span>'
+          })
           .join('') +
         (list.length === 3
           ? '<small>Next · ' + stops[frontier(t)] + '</small>'
@@ -549,9 +573,6 @@ function update() {
     dir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N'][
       Math.round(deg / 45)
     ]
-  const speed = Math.round(Math.abs(t.v) * 3.6),
-    gear =
-      (t.crawl ? 'Crawl' : gearLabel(t.v, t.low)) + (t.locked ? ' · Lock' : '')
   $('routeInfo').innerHTML =
     '<small>Day ' +
     t.day +
@@ -565,24 +586,41 @@ function update() {
     (rainAt(t) ? 'Rain' : mist(t) > 0.35 ? 'Fog' : stops[zone()]) +
     '</small><br>' +
     objective()
-  hud.querySelector('.meters')!.innerHTML =
-    t.mode === 'boat'
-      ? '<b>' +
-        Math.round(Math.abs(t.boatSpeed) * 3.6) +
-        '</b><small>km/h · Boat<br>' +
-        vehicleName() +
-        ' · ' +
-        Math.round(distance(t.x, t.d)) +
-        ' m</small>'
-      : drive
+  if (drive) {
+    const { throttle, brake } = controlsInput()
+    const operable = t.fuel > 0 && depthAt(t.x, t.d, rainAt(t)) <= wading[opt.vehicle]
+    const rpm = operable ? Math.round(engineRPM() / 50) * 50 : 0
+    const maxRpm = opt.vehicle === 1 ? 5800 : motors[opt.vehicle].up + 700
+    const pressure = brake || t.v * throttle < 0 ? 0 : Math.round(Math.abs(throttle) * 100)
+    const moving = Math.abs(t.v) >= 0.14
+    const gear = !moving ? 'P' : t.v < 0 ? 'R' : t.low || t.crawl ? 'D1' : gearLabel(t.v, false)
+    const set = (id: string, value: string) => {
+      const el = $(id)
+      if (el.textContent !== value) el.textContent = value
+    }
+    set('driveSpeed', String(Math.round(Math.abs(t.v) * (opt.speedUnit === 'mph' ? 2.236936 : 3.6))))
+    set('driveUnit', opt.speedUnit.toUpperCase())
+    set('driveRpm', creditFormat.format(rpm))
+    set('driveGear', gear)
+    set('driveRange', (t.crawl ? 'CRAWL' : t.low ? '4L' : '4H') + (t.locked ? ' · LOCK' : ''))
+    set('driveThrottle', pressure + '%')
+    set('driveSurface', (brake ? 'BRAKE · ' : '') + surface(t.x, t.d, rainAt(t)))
+    // Speed sweep is scaled to the normal paved-road limit (24 m/s).
+    $('driveSpeedArc').style.strokeDasharray = clamp(Math.abs(t.v) / 24 * 100, 0, 100) + ' 100'
+    $('driveRpmArc').style.strokeDasharray = clamp(rpm / maxRpm * 100, 0, 100) + ' 100'
+    $('driveThrottleFill').style.width = pressure + '%'
+  } else {
+    hud.querySelector('.meters')!.innerHTML =
+      t.mode === 'boat'
         ? '<b>' +
-          speed +
-          '</b><small>km/h · ' +
-          gear +
-          '<br>' +
-          surface(t.x, t.d, rainAt(t)) +
-          '</small>'
+          Math.round(Math.abs(t.boatSpeed) * 3.6) +
+          '</b><small>km/h · Boat<br>' +
+          vehicleName() +
+          ' · ' +
+          Math.round(distance(t.x, t.d)) +
+          ' m</small>'
         : '<small>Phone ' + Math.ceil(t.phone) + '% ☏</small>'
+  }
   const n = nearest(),
     pr = $('prompt')
   pr.hidden = false

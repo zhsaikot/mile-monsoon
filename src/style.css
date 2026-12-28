@@ -1237,3 +1237,277 @@ h1 span {
     width: 190px;
   }
 }
+
+/* World-first HUD: transparent driving gauge and a feathered reading scrim. */
+#hud .nav {
+  isolation: isolate;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  backdrop-filter: none;
+  box-shadow: none;
+  text-shadow: 0 1px 2px #000, 0 2px 5px #000c, 0 0 3px #071511;
+}
+/* No rectangular panel: the translucent layer and blur fade into the world.
+   It does not alter the navigation hit area or the approved driving gauge. */
+#hud .nav::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3vh -2.25rem -1.65rem -2vw;
+  pointer-events: none;
+  background: #071917a0;
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000c 56%, #0007 76%, transparent 100%), linear-gradient(to bottom, #000 0%, #000 61%, #0008 81%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000c 56%, #0007 76%, transparent 100%), linear-gradient(to bottom, #000 0%, #000 61%, #0008 81%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+#routeInfo {
+  font-size: .92em;
+  line-height: 1.5;
+}
+#routeInfo small {
+  color: #fff5dc;
+  opacity: .94;
+}
+#hud .assignment {
+  position: static;
+  margin-top: .95em;
+  width: max-content;
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: grid;
+  align-items: start;
+  justify-content: start;
+  gap: .35em;
+  font-size: 14px;
+  line-height: 1.28;
+  text-shadow: inherit;
+}
+#hud .assignment:hover, #hud .assignment:active {
+  background: transparent;
+  transform: none;
+}
+.mission-header {
+  display: flex;
+  align-items: baseline;
+  gap: .65em;
+}
+#hud .assignment .mission-header strong {
+  color: #fff5dc;
+  font-size: 1.14em;
+  font-weight: 700;
+}
+.mission-header b {
+  font: 500 .85em/1 'IBM Plex Mono', monospace;
+  color: #a6f1c7;
+}
+#hud .assignment .mission-zone {
+  color: #ffd18d;
+  font-size: .8em;
+  margin-bottom: .28em;
+}
+/* References are a static atlas rendered from the game's original 3D models.
+   The checkbox is a status indicator, never a way to bypass photo validation. */
+.mission-step {
+  font-weight: 700;
+  display: grid;
+  grid-template-columns: 1.05em 2.85em minmax(0, 1fr);
+  align-items: center;
+  gap: .48em;
+  color: #fff5dc;
+  min-width: 0;
+}
+.mission-check {
+  display: grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  border: 1.5px solid #fff5dce0;
+  border-radius: 3px;
+  background: #07191745;
+  box-shadow: 0 1px 4px #061611b0;
+  font: 700 1em/1 Manrope, sans-serif;
+}
+.mission-reference {
+  display: block;
+  aspect-ratio: 10 / 7;
+  background-color: #213b2d;
+  background-image: url('/mission-references.webp');
+  background-size: 300% 1300%;
+  background-repeat: no-repeat;
+  border-radius: 5px;
+  outline: 1px solid #f9eed047;
+  box-shadow: 0 1px 3px #08161499;
+}
+.mission-step .mission-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.mission-step.completed .mission-check {
+  color: #113426;
+  background: #a6f1c7;
+  border-color: #a6f1c7;
+  text-shadow: none;
+}
+.mission-step.completed .mission-title {
+  color: #a6f1c7;
+}
+.meters.driving-meter {
+  left: auto;
+  right: 2vw;
+  bottom: 4vh;
+  display: block;
+  width: 8.4em;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: #fff5dc;
+  text-shadow: 0 1px 3px #000, 0 2px 7px #000, 0 0 2px #061611;
+}
+.drive-dial {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.drive-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  filter: drop-shadow(0 1px 1px #071511) drop-shadow(0 1px 2px #000);
+}
+.speed-track {
+  stroke: #fff5dc80;
+  stroke-width: 3.1;
+}
+.speed-ticks {
+  stroke: #fff5dccc;
+  stroke-width: 2.8;
+  stroke-dasharray: .7 4.3;
+}
+#driveSpeedArc {
+  stroke: #a6f1c7;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 0 100;
+}
+.rpm-track, #driveRpmArc {
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.rpm-track { stroke: #fff5dc55; }
+#driveRpmArc {
+  stroke: #ffd18d;
+  stroke-dasharray: 0 100;
+}
+.drive-gears, .drive-speed, .drive-rpm {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: .25em;
+  line-height: 1;
+}
+.drive-gears {
+  top: 20%;
+}
+.drive-gears b {
+  font: 800 1.32em/1 'Barlow Condensed', sans-serif;
+  color: #ffd18d;
+}
+.drive-gears small {
+  font: 500 .59em/1 'IBM Plex Mono', monospace;
+  color: #a6f1c7;
+}
+.drive-speed {
+  top: 38%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .08em;
+}
+.drive-speed strong {
+  font: 800 2.95em/.87 'Barlow Condensed', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.drive-speed small {
+  font: 500 .6em/1 'IBM Plex Mono', monospace;
+  letter-spacing: .1em;
+}
+.drive-rpm {
+  top: 90%;
+  font: 500 .64em/1 'IBM Plex Mono', monospace;
+  color: #ffd18d;
+}
+.drive-rpm strong { font-weight: 500; }
+.drive-throttle {
+  margin: .2em .3em 0;
+}
+.drive-throttle > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.drive-throttle span, .drive-throttle b {
+  font: 500 .61em/1 'IBM Plex Mono', monospace;
+  letter-spacing: .03em;
+}
+.drive-throttle b { color: #a6f1c7; }
+.throttle-track {
+  height: .22em;
+  margin-top: .25em;
+  background: repeating-linear-gradient(90deg,#fff5dc70 0 8%,transparent 8% 10%);
+  filter: drop-shadow(0 1px 1px #000);
+}
+.throttle-track i {
+  height: 100%;
+  width: 0;
+  display: block;
+  background: repeating-linear-gradient(90deg,#a6f1c7 0 8%,transparent 8% 10%);
+}
+.drive-surface {
+  display: block;
+  margin-top: .35em;
+  text-align: center;
+  font: 500 .58em/1.2 'IBM Plex Mono', monospace;
+  text-transform: uppercase;
+}
+.inside .meters.driving-meter { visibility: visible; }
+@media (pointer: coarse), (max-width: 850px) {
+  #hud .nav { max-width: 53vw; }
+  #hud .assignment {
+    font-size: 12px;
+    gap: .26em;
+    margin-top: .7em;
+  }
+  .meters.driving-meter {
+    bottom: calc(6vh + 78px);
+    font-size: .76em;
+    width: 8.4em;
+  }
+  .drive-hud .prompt, .drive-hud.inside .prompt {
+    left: 2vw;
+    right: auto;
+    bottom: calc(6vh + 78px);
+    max-width: 45vw;
+  }
+}
+@media (max-height: 400px) and (pointer: coarse), (max-height: 400px) and (max-width: 850px) {
+  #hud .assignment { font-size: 11px; gap: .2em; }
+  .mission-step { grid-template-columns: 1.05em 2.5em minmax(0, 1fr); }
+  .meters.driving-meter { font-size: .70em; }
+}
