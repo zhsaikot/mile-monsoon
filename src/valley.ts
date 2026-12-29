@@ -243,6 +243,12 @@ export function surfaces(scene: T.Scene) {
   }
 }
 type Surfaces = ReturnType<typeof surfaces>
+function marketClearance(x: number, d: number) {
+  const along = routeMark(1120) - d
+  if (along < 3 || along > 24) return false
+  const offset = x - road(d)
+  return offset >= -14 && offset <= -5
+}
 export function foliage(mat: T.MeshBasicMaterial) {
   const pos: number[] = [],
     bases: number[] = [],
@@ -260,6 +266,7 @@ export function foliage(mat: T.MeshBasicMaterial) {
     angle: number,
     tint: number,
   ) {
+    if (marketClearance(x,d)) return
     const rows = 1,
       index = pos.length / 3
     for (let k = 0; k <= rows; k++) {
@@ -318,7 +325,7 @@ export function grove(
       (bank && x < bank.far ? 1.53 : -Math.sign(x - road(d)) * 0.49)
     const w = h * (type === 1 ? 0.68 : 0.72 + rand() * 0.25)
     const tint = 0.45 + rand() * 0.51
-    trees.add(type, x, y, d, w, h, a, tint)
+    if (!marketClearance(x,d)) trees.add(type, x, y, d, w, h, a, tint)
   }
   // Raise the foliage above a solid trunk so the chase camera fits under it.
   for (const [i, { x, d, h }] of swampTrees.entries()) {

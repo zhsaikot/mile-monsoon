@@ -1,5 +1,6 @@
 import { routeMark } from './route.ts'
 import { chapters } from './assignments'
+import { bazarStock, bazarLabels, counterStock } from './shopGoods'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
@@ -797,16 +798,11 @@ export function scenery(scene: T.Scene, stone: T.Texture | null) {
           )
         box(wood, x, y + 0.553, z, 1.18, 1.13, 3.38)
         obstacles.push([road(d) + x, d - z, 0.61, 1.75])
-        for (let j = 0; j < 40; j++)
-          part(
-            new T.IcosahedronGeometry(0.14, 0),
-            [0x8ca839, 0xe99927, 0xc74223, 0xc7b457][
-              (i + Math.floor(j / 20)) % 4
-            ],
-            x + 0.31 * Math.cos(j),
-            y + 1.23 + 0.16 * Math.sin(j) ** 2,
-            z + 1.46 * Math.sin(7 * j),
-          )
+        const stock = counterStock(bazarStock[i], 3.24)
+        stock.position.set(x, y + 1.118, z)
+        group.add(stock)
+        sign(bazarLabels[i], x + 1.55, y + 2.13, z, 2.4, .36, Math.PI / 2)
+
       }
     }
     if (d === routeMark(1770) || d === routeMark(1470) || d === routeMark(2500)) {

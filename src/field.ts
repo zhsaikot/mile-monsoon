@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { chapters, type Subject } from './assignments'
-import { terrain, channel } from './trip'
+import { terrain, channel, road, km } from './trip'
+import { citrusStock, bazarStock, stockLite } from './shopGoods'
 // Each field study has one world transform and one silhouette shared by both renderers.
 type Part = {
   shape: string
@@ -50,7 +51,7 @@ function study(s: Subject) {
     add('pole', 0x523422, x, r * 1.52, z, r * 1.85, 0.02, r * 1.85)
     for (let i = 0; i < 11; i++)
       oval(
-        0x92ae35,
+        [0xa4bc42, 0xa9ae36, 0xd2bf45, 0x7d9a32][i % 4],
         x + r * 0.63 * Math.cos(i * 2.4),
         r * 1.6,
         z + r * 0.63 * Math.sin(i * 2.4),
@@ -315,6 +316,7 @@ export function fieldStudies(scene: T.Scene) {
       -s.d,
     )
     for (const p of study(s)) {
+      if (s.kind === 'baskets' && p.shape === 'oval') continue
       if (!paints.has(p.colour))
         paints.set(
           p.colour,
@@ -336,6 +338,10 @@ export function fieldStudies(scene: T.Scene) {
       m.castShadow = m.receiveShadow = true
       root.add(m)
     }
+    if (s.kind === 'baskets') {
+      for (const [x,z,r] of [[-.45,0,.44],[.38,.12,.36],[.08,-.63,.29]])
+        root.add(citrusStock(x, r*1.48, z, r, 11))
+    }
     scene.add(root)
     return { root, s }
   })
@@ -351,6 +357,21 @@ export function fieldLite(
   for (const s of chapters.flat()) {
     if (Math.abs(d - s.d) > 110 || s.key === omit) continue
     c.save()
+    if (s.kind === 'market') {
+      for (let i=0; i<4; i++) {
+        const d = km[3] - 7 - i*4.1, x = road(d) - 9.6
+        c.save()
+        c.translate(x,-d)
+        for(let j=-5;j<=5;j++){
+          c.fillStyle=j%2?'#ffe3a1':['#05865c','#b83621','#db9927','#156d93'][i]
+          c.fillRect(-1.46,j*.343-.175,2.92,.35)
+        }
+        stockLite(c,bazarStock[i],3.24)
+        c.restore()
+      }
+      c.restore()
+      continue
+    }
     c.translate(s.kind === 'bridge' ? -35 : s.x, -s.d)
     for (const p of study(s)) {
       c.fillStyle = '#' + p.colour.toString(16).padStart(6, '0')

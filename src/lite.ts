@@ -2,6 +2,7 @@ import { routeMark } from './route.ts'
 import { photographer, fabric } from './appearance'
 import { chapters, gateRoads } from './assignments'
 import { fieldLite } from './field'
+import { hubStock, stockLite } from './shopGoods'
 import { garage } from './garage'
 import { opt } from './main'
 import {
@@ -266,6 +267,14 @@ export function overhead(
           1.58,
           0.6,
         )
+      const kind = hubStock[i]
+      if (kind) {
+        c.save()
+        c.translate(p.x + side * 1.24, -p.d)
+        c.scale(-side, 1)
+        stockLite(c, kind)
+        c.restore()
+      }
       oval('#ffc066', p.x, -p.d, 0.46)
       oval('#452d25', p.x, -p.d, 0.29)
     }

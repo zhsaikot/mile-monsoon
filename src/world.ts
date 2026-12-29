@@ -3,6 +3,7 @@ import { terrainView } from './terrainView'
 import { woodland } from './undergrowth'
 let understory: ReturnType<typeof woodland>
 import { fieldStudies } from './field'
+import { hubStock, counterStock } from './shopGoods'
 import {
   chapters,
   locate,
@@ -598,30 +599,28 @@ function hubs() {
         ).rotation.z = s * 0.24
       sign(g, label.split(' · ')[1], s * 0.91, 2.38, 0, 4, 0.92).rotation.y =
         (-s * Math.PI) / 2
-      for (let k = 0; k < 15; k++)
-        shape(
-          g,
-          round,
-          k % 3 ? orange : 0x91aa38,
-          s * 1.22,
-          1,
-          k * 0.25 - 1.7,
-          0.145,
-          0.16,
-          0.15,
-        )
+      const kind = hubStock[i]
+      if (kind) {
+        const stock = counterStock(kind)
+        stock.position.set(s * 1.24, .95, 0)
+        stock.rotation.y = s > 0 ? Math.PI : 0
+        g.add(stock)
+      }
       obstacles.push([x, d, 0.34, 0.32])
     }
+    // Align the small proprietor placard with the shopfront instead of
+    // letting it intersect the large category sign.
+    const shop = Boolean(hubStock[i])
     sign(
       g,
       label.split(' · ')[0],
-      0,
-      2.11,
-      0.6,
+      shop ? s * .88 : 0,
+      shop ? 1.76 : 2.11,
+      shop ? 0 : .6,
       label.split(' · ')[0].length > 9 ? 2.1 : 1.15,
-      0.29,
+      shop ? .25 : .29,
       '#133b32',
-    )
+    ).rotation.y = shop ? (-s * Math.PI) / 2 : 0
   }
   for (const [i, d] of km.entries()) {
     const x = road(d - 21) + 5.8
