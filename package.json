@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node --experimental-strip-types test.ts",
+    "test": "node --experimental-strip-types test.ts && node --experimental-strip-types traffic-test.ts",
     "dev": "vite",
     "build": "vite build --base=./ && node cache.js && node standalone.js",
     "preview": "vite preview",

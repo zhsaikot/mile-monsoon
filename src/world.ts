@@ -40,6 +40,8 @@ let optics: ReturnType<typeof atmosphere>
 let dawn: T.Texture
 let maps: ReturnType<typeof surfaces>
 import { lite, overhead } from './lite'
+import type { TrafficSimulation } from './traffic'
+let trafficState: TrafficSimulation | undefined
 export let lightweight = false
 import * as T from 'three'
 import {
@@ -771,8 +773,10 @@ export function render(
   dt = 1 / 60,
   binocular = false,
   route = '',
+  traffic?: TrafficSimulation,
 ) {
-  if (lightweight) return overhead(t, places, cam, yaw, braking, binocular)
+  trafficState = traffic
+  if (lightweight) return overhead(t, places, cam, yaw, braking, binocular, undefined, traffic)
   seconds += dt
   animate(t, dt, seconds)
   const focus = t.mode === 'drive' ? t.d : t.pd
@@ -907,7 +911,7 @@ export function render(
     body,
     wheels,
     brakes,
-  } = selectCar(opt.vehicle, t, focus, seconds, opt.quality === 'Low', opt)
+  } = selectCar(opt.vehicle, t, focus, opt.quality === 'Low', opt, traffic)
   contactPose.value.set(t.x, t.d, c, s)
   car.position.set(t.x, y, -t.d)
   car.rotation.y = -a
@@ -1089,6 +1093,12 @@ export function render(
       renderer.setRenderTarget(null)
     }
   } else camera.lookAt(aim)
+  if (drive && !opt.motion && traffic && traffic.shake > .01) {
+    const q = traffic.shake * .085
+    camera.position.x += Math.sin(seconds * 65) * q
+    camera.position.y += Math.cos(seconds * 49) * q * .63
+    camera.rotateZ(Math.sin(seconds * 51) * q * .2)
+  }
   sightline.value.set(t.x, y + 1.42, -t.d, drive && cam === 0 ? 1 : 0)
   maps.forest.update(camera, focus, range, sightline.value, sun)
   lastMode = state
@@ -1123,7 +1133,7 @@ export function compose(t: Trip, e: Exposure, verify = false) {
   const hidden: T.Object3D[] = []
   const draw = (omit?: string) => {
     if (lightweight)
-      return overhead(t, places, 0, 0, false, false, { ...view, omit })
+      return overhead(t, places, 0, 0, false, false, { ...view, omit }, trafficState)
     const o = omit ? scene.getObjectByName('study-' + omit) : null
     if (o) o.visible = false
     selectGround(lens, t.pd, rainAt(t) ? 135 : forestRange())

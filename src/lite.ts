@@ -1,4 +1,5 @@
 import { routeMark } from './route.ts'
+import { trafficHulls, type TrafficSimulation } from './traffic'
 import { photographer, fabric } from './appearance'
 import { chapters, gateRoads } from './assignments'
 import { fieldLite } from './field'
@@ -41,6 +42,7 @@ export function overhead(
   brake: boolean,
   binocular = false,
   view?: { heading: number; tilt: number; fov: number; omit?: string },
+  traffic?: TrafficSimulation,
 ) {
   const w = innerWidth,
     h = innerHeight
@@ -297,16 +299,17 @@ export function overhead(
     c.stroke()
   }
   if (t.camp) oval('#ee8e35', road(t.camp) + 10, -t.camp, 2)
-  for (let i = 0; i < 10; i++) {
-    const dir = i % 2 ? 1 : -1,
-      phase = dir * t.riverClock * 10 + i * 76 + 46,
-      at = phase + Math.round((d - phase) / 760) * 760
-    if (at < routeStart || at > routeEnd || Math.abs(at - d) > far) continue
-    const lane = road(at) - dir * 2.15
-    if (Math.hypot(lane - t.x, at - t.d) < 4) continue
-    const l = i === 7 ? 7 : i === 8 ? 1.7 : 4
-    rect(garage[(i + 1) % garage.length][2], lane - 0.81, -at - l / 2, 1.62, l)
-    rect('#172623', lane - 0.737, -at - dir * l * 0.32, 1.474, 0.44)
+  for (const car of traffic?.cars ?? []) {
+    if (car.d < routeStart || car.d > routeEnd || Math.abs(car.d - d) > far) continue
+    const { w, l } = trafficHulls[car.id]
+    c.save()
+    c.translate(car.x, -car.d)
+    c.rotate(car.a)
+    rect(garage[(car.id + 1) % garage.length][2], -w/2, -l/2, w, l)
+    rect('#172623', -w*.39, -l*.32, w*.78, l*.44)
+    rect(car.braking ? '#ff2613' : '#a32924', -w*.42, l*.44, w*.84, .13)
+    if (Object.values(car.damage).some(n=>n>.08)) rect('#3c302a', -w*.35, -l/2, w*.7, .15)
+    c.restore()
   }
   fieldLite(c, d, view?.omit)
   // Same road cross sections as the 3D barricade, with no gate in Free Drive.

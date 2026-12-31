@@ -1,4 +1,6 @@
 import { routeMark } from './route.ts'
+import type { TrafficSimulation } from './traffic'
+import { applyDamage } from './damageVisual'
 import * as T from 'three'
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -612,10 +614,12 @@ export async function fleet(
       scene.add(other)
       const tires = wheels.map((w) => other.children[root.children.indexOf(w)])
       const lenses = brakes.map((m) => m.material)
+      const tailLights: T.MeshStandardMaterial[] = []
       other.traverse((m) => {
         if (m instanceof T.Mesh && lenses.includes(m.material)) {
           m.material = m.material.clone()
           m.material.emissive.set(0x950800)
+          tailLights.push(m.material)
         }
       })
       // At longer distances use one batched silhouette, without the interior or chrome.
@@ -651,7 +655,7 @@ export async function fleet(
       lod.addLevel(other, 0)
       lod.addLevel(far, 74)
       scene.add(lod)
-      return { other: lod, tires }
+      return { other: lod, tires, shell: other.children[0] as T.Group, tailLights }
     })
   const rescue = localVehicle('classic', env)
   scene.add(rescue.root)
@@ -731,9 +735,9 @@ export async function fleet(
     id: number,
     t: Trip,
     focus: number,
-    clock: number,
     low: boolean,
     custom = { paint: '#40494e', gold: false, rack: false, carrier: false },
+    traffic?: TrafficSimulation,
   ) => {
     if (id === 1) {
       for (const m of paints)
@@ -763,39 +767,19 @@ export async function fleet(
     for (const model of models) model.root.visible = model === active
     for (const l of lights)
       if (l.parent !== active.root) active.root.add(l, l.target)
-    cars.forEach(({ other, tires }, i) => {
-      const dir = i % 2 ? 1 : -1
-      const phase = dir * clock * 10 + i * 76 + 46
-      const d = phase + Math.round((focus - phase) / 760) * 760
-      other.visible =
-        d > -16 && d < routeEnd && Math.abs(focus - d) < (low ? 85 : 165)
-      if (!other.visible) return
-      const lane = -dir * 2.15
-      let offset = lane
-      for (const [px, pd] of [
-        [t.x, t.d],
-        ...(t.mode === 'walk' ? [[t.px, t.pd]] : []),
-      ]) {
-        const delta = px - road(pd) - lane
-        if (Math.abs(delta) < 2.55) {
-          const shift = clamp((28 - Math.abs(d - pd)) / 21, 0, 1)
-          offset +=
-            (delta > 0 ? -1 : 1) *
-            (2.55 - Math.abs(delta)) *
-            shift *
-            shift *
-            (3 - 2 * shift)
-        }
-      }
-      other.position.set(road(d) + offset, height(d) + 0.06, -d)
+    if (traffic) applyDamage(active.body, traffic.damage)
+    cars.forEach(({ other, tires, shell, tailLights }, i) => {
+      const c = traffic?.cars[i]
+      other.visible = !!c && c.d > -18 && c.d < routeEnd && Math.abs(focus - c.d) < (low ? 85 : 165)
+      if (!c || !other.visible) return
+      other.position.set(c.x, height(c.d) + 0.06, -c.d)
       other.rotation.set(
-        dir * Math.atan(height(d + 0.5) - height(d - 0.5)),
-        (dir < 0 ? Math.PI : 0) - Math.atan(road(d + 0.5) - road(d - 0.5)),
-        0,
-        'YXZ',
+        c.dir * Math.atan(height(c.d + .5) - height(c.d - .5)),
+        -c.a, 0, 'YXZ',
       )
-      for (const wheel of tires)
-        wheel.rotation.x = (-clock * 10) / wheel.userData.radius
+      for (const m of tailLights) m.emissive.set(c.braking ? 0xff2800 : 0x950800)
+      if (Math.abs(focus-c.d)<75) applyDamage(shell,c.damage)
+      for (const wheel of tires) wheel.rotation.x = -c.travel / wheel.userData.radius
     })
     return active
   }

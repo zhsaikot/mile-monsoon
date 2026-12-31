@@ -36,7 +36,8 @@ import { garage } from './garage'
 const vehicleName = () => garage[opt.vehicle][1]
 import { sights, bengali } from './sylhet'
 import { cast } from './people'
-import { door, gearLabel, engineRPM } from './sound'
+import { door, gearLabel, engineRPM, impactSound } from './sound'
+import { TrafficSimulation } from './traffic'
 import { motors } from './powertrain'
 import { walk, previousPose, samplePose } from './motion'
 import {
@@ -92,6 +93,7 @@ import {
   dialog,
 } from './main'
 import { write } from './save'
+const traffic = new TrafficSimulation()
 let binocular = false
 let prior: ReturnType<typeof previousPose>
 let stickX = 0,
@@ -2031,10 +2033,12 @@ function meet(i: number) {
       mark('charge')
       resume()
     })
-    button('Repair · 160', () => {
-      if (t.condition === 100) return toast('Already in good condition')
-      if (!pay(t, 160)) return toast('Not enough credits')
+    button(t.free ? 'Repair · Free' : 'Repair · 160', () => {
+      if (t.condition === 100 && !Object.values(traffic.damage).some(Boolean))
+        return toast('Already in good condition')
+      if (!t.free && !pay(t, 160)) return toast('Not enough credits')
       t.condition = 100
+      traffic.clearDamage()
       resume()
     })
   }
@@ -2344,6 +2348,14 @@ function tick() {
       t.boatSpeed = 0
     }
   }
+  for (const hit of traffic.update(t, prior, opt.vehicle, 1 / 60, edge)) {
+    auto = false
+    impactSound(hit.strength, opt.fx)
+    const severity = hit.strength > .52 ? 'Heavy collision' :
+      hit.strength > .18 ? 'Collision' : 'Light contact'
+    toast(severity + (hit.damage ? ' · Condition ' + Math.ceil(t.condition) + '%' :
+      hit.strength > .18 ? ' · Body damage' : ' · Scrape'))
+  }
 }
 let samples: number[] = []
 function loop(now: number) {
@@ -2380,6 +2392,7 @@ function loop(now: number) {
     dt,
     binocular,
     inSeat() ? navigation() : '',
+    traffic,
   )
   const shore = channel(focusD())
   mix(
@@ -2422,11 +2435,12 @@ export async function launch(state: Trip) {
     t.winch = -1
     t.gps = -1
   }
+  traffic.reset(t, opt.vehicle)
   cam = yaw = pitch = carry = 0
   running = true
   bind()
   resume()
-  render(t, cam, 0, 0, false, true)
+  render(t, cam, 0, 0, false, true, 1 / 60, false, '', traffic)
   requestAnimationFrame(loop)
   if (migrated)
     return toast(

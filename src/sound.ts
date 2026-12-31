@@ -111,6 +111,28 @@ export function door(level: number) {
   src.connect(vol).connect(ctx.destination)
   src.start()
 }
+// Original one-shot synthetic impact: metal scrape plus a short damped thud.
+export function impactSound(strength: number, fx: number) {
+  if (!ctx || !enabled || !master || fx <= 0) return
+  const ac = ctx, now = ac.currentTime, power = Math.min(1, Math.max(.04,strength))
+  const len = .16 + power*.24, buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate*len), ac.sampleRate)
+  const samples = buffer.getChannelData(0)
+  let seed = 149
+  for(let i=0;i<samples.length;i++){
+    const t=i/ac.sampleRate
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const n=seed/4294967296*2-1
+    samples[i]=(.43*n*Math.exp(-t*(12-power*5))+
+      .57*Math.sin(2*Math.PI*(77*t-78*t*t))*Math.exp(-t*18))*Math.min(1,t*350)
+  }
+  const src=ac.createBufferSource(), filter=ac.createBiquadFilter(), gain=ac.createGain()
+  src.buffer=buffer; filter.type='lowpass'; filter.frequency.value=900+power*2400
+  gain.gain.setValueAtTime((fx/100)*(.2+power*.32),now)
+  gain.gain.exponentialRampToValueAtTime(.0001,now+len)
+  src.connect(filter).connect(gain).connect(master)
+  src.start()
+  src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()}
+}
 let motor = new Engine()
 export function gearLabel(v: number, low: boolean) {
   return motor.display(v, low)
