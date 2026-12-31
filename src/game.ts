@@ -74,6 +74,8 @@ import {
   pay,
   deliver,
   recover,
+  repairCost,
+  repairVehicle,
   clear,
   type Trip,
 } from './trip'
@@ -349,6 +351,44 @@ function portrait(id: number, custom = true) {
   }
   return pic
 }
+function cosmeticDamage() {
+  return Object.values(traffic.damage).some(Boolean)
+}
+const repairPrice = () => t.free ? 'Free' : repairCost + ' credits'
+function repairNow(onSuccess?: () => void) {
+  const result = repairVehicle(t, cosmeticDamage())
+  if (result === 'healthy') return toast('Vehicle is already in good condition')
+  if (result === 'insufficient') return toast('Repair needs ' + repairCost + ' credits · Not enough credits')
+  traffic.clearDamage()
+  save()
+  if (onSuccess) onSuccess()
+  else update()
+  toast('Vehicle repaired · Condition 100%' + (t.free ? '' : ' · −' + repairCost + ' credits'))
+}
+function updateRepair() {
+  const b = document.getElementById('roadsideRepair') as HTMLButtonElement | null
+  if (!b) return
+  b.hidden = t.condition >= 100 && !cosmeticDamage()
+  hud.classList.toggle('repair-active', !b.hidden)
+  if (b.hidden) return
+  // Put the CTA immediately below an expanded checkpoint instead of letting
+  // its button cover the repair action on compact portrait phones.
+  const gate = document.getElementById('storyGate')
+  if (innerWidth <= 420 && innerHeight > innerWidth && gate && !gate.hidden &&
+      hud.classList.contains('gate-expanded')) {
+    const top = Math.round(gate.getBoundingClientRect().bottom + 8) + 'px'
+    if (b.style.getPropertyValue('--roadside-top') !== top)
+      b.style.setProperty('--roadside-top',top)
+  }
+  const state = t.condition < 100 ? 'Condition ' + Math.ceil(t.condition) + '%' : 'Body damage'
+  const label = 'Repair · ' + repairPrice()
+  const value = label + ' | ' + state
+  if (b.dataset.state === value) return
+  b.dataset.state = value
+  b.innerHTML = icon('Wrench') + '<span><strong>' + label + '</strong><small>' + state + '</small></span>'
+  b.setAttribute('aria-label', 'Roadside repair, ' + repairPrice() + ', ' + state)
+  b.title = 'Repair vehicle here · ' + repairPrice()
+}
 function controls() {
   hud.classList.toggle('drive-hud', t.mode === 'drive')
   hud.classList.remove('gate-expanded')
@@ -400,6 +440,9 @@ function controls() {
   if (t.mode === 'drive') add('Camera', 'Camera', camera)
   else add('Camera', 'Take photo', photo)
   add('Pause', 'Pause', pause)
+  const repair = button('', () => repairNow(), 'roadside-repair', hud.querySelector<HTMLElement>('.right-hud')!)
+  repair.id = 'roadsideRepair'
+  repair.hidden = true
   if (!t.free && frontier(t) < chapters.length) {
     const book = button(
       '',
@@ -563,6 +606,7 @@ function updateGate() {
 
 function update() {
   updateGate()
+  updateRepair()
   const mini = document.getElementById('minimapCanvas') as HTMLCanvasElement | null
   if (mini) {
     drawMinimap(mini,t)
@@ -822,6 +866,10 @@ function pause() {
   button(icon('Map')+' Map & route', map,'',actions)
   button(icon('BookOpen')+' Journey diary', diary,'',actions)
   button(icon('Backpack')+' Backpack & vehicle', bag,'',actions)
+  const service = button(icon('Wrench')+' Roadside repair · ' + repairPrice(), () => repairNow(pause), '', actions)
+  service.id = 'pauseRepair'
+  service.title = 'Repair anywhere; vehicle and mission position unchanged'
+  service.setAttribute('aria-label', 'Roadside repair · ' + repairPrice())
   button(
     icon('RotateCcw')+' Recover ' +
       vehicleName() +
@@ -2033,14 +2081,7 @@ function meet(i: number) {
       mark('charge')
       resume()
     })
-    button(t.free ? 'Repair · Free' : 'Repair · 160', () => {
-      if (t.condition === 100 && !Object.values(traffic.damage).some(Boolean))
-        return toast('Already in good condition')
-      if (!t.free && !pay(t, 160)) return toast('Not enough credits')
-      t.condition = 100
-      traffic.clearDamage()
-      resume()
-    })
+    button('Repair · ' + repairPrice(), () => repairNow(resume))
   }
   if ([3, 7, 8].includes(i)) {
     if (i === 8) {

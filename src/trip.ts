@@ -851,6 +851,16 @@ export function pay(t: Trip, cost: number, item?: string) {
   if (item) t.bag.push(item)
   return true
 }
+
+// Garage and roadside service share one price and one atomic outcome.
+// The plan, position, fuel, photos and Story gates are never changed.
+export const repairCost = 160
+export function repairVehicle(t: Trip, cosmeticDamage = false) {
+  if (t.condition >= 100 && !cosmeticDamage) return 'healthy' as const
+  if (!t.free && !pay(t, repairCost)) return 'insufficient' as const
+  t.condition = 100
+  return 'repaired' as const
+}
 export function deliver(t: Trip) {
   if (t.parcel !== 'active' || !t.bag.includes('Parcel')) return false
   t.bag.splice(t.bag.indexOf('Parcel'), 1)

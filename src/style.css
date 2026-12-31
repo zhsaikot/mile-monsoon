@@ -1980,3 +1980,36 @@ h1 span {
   }
   #hud.gate-expanded .minimap { visibility: hidden; }
 }
+
+/* A compact, one-tap local vehicle service. Only visible when repair is needed;
+   the pause-menu action remains available from every travel mode. */
+#hud .roadside-repair[hidden] { display:none !important; }
+#hud .roadside-repair {
+  min-height: 44px; max-width:100%; align-self:flex-end;
+  display:flex; justify-content:flex-start; text-align:left;
+  gap:.48em; padding:.52em .74em;
+  color:#ffe1a3; background:#182921e8; border:1px solid #f6bc648c;
+  box-shadow:0 3px 13px #0005; border-radius:8px;
+}
+#hud .roadside-repair:hover { background:#394331; }
+#hud .roadside-repair svg { width:1.24em; height:1.24em; }
+#hud .roadside-repair span {display:flex; min-width:0; flex-direction:column; gap:.2em;}
+#hud .roadside-repair strong {font:800 .78em/1.15 Manrope,sans-serif;}
+#hud .roadside-repair small {font:500 .66em/1.2 'IBM Plex Mono',monospace;color:#f1e3c2;}
+@media(max-width:850px), (pointer:coarse) {
+  #hud .roadside-repair {font-size:.77rem;padding:.48em .57em;gap:.38em;}
+}
+
+@media (max-width:420px) and (orientation:portrait) {
+  #hud.gate-expanded .roadside-repair:not([hidden]) {
+    position:fixed; left:50%; top:var(--roadside-top,55vh); right:auto;
+    transform:translateX(-50%); max-width:72vw; white-space:nowrap;
+    z-index:5;
+  }
+  #hud.gate-expanded .roadside-repair:not([hidden]):active {transform:translateX(-50%) scale(.97);}
+}
+@media (max-width:520px) and (orientation:portrait) {
+  #hud.repair-active:not(.gate-expanded) ~ #toast {
+    top:42%; max-width:72vw; font-size:.88em;
+  }
+}

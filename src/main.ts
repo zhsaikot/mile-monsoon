@@ -41,6 +41,7 @@ import {
   MousePointer2,
   Database,
   CloudSun,
+  Wrench,
 } from 'lucide'
 import { fresh, restore, type Trip } from './trip'
 import { read, write, picture } from './save'
@@ -82,6 +83,7 @@ const icons = {
   MousePointer2,
   Database,
   CloudSun,
+  Wrench,
 }
 export const icon = (n: keyof typeof icons) => createElement(icons[n]).outerHTML
 export const menu = document.querySelector('#menu') as HTMLElement,
